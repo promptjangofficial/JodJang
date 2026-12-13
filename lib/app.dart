@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
 import 'features/settings/settings.dart';
 import 'l10n/gen/strings.dart';
 import 'shell/app_frame.dart';
 import 'state/providers.dart';
-import 'theme/onyx_theme.dart';
+import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
-import 'ui/effects.dart';
 import 'ui/toast.dart';
 
 /// Opens the data and starts the app. The saved settings are read first, so
 /// the first frame is already in the right language.
-Future<void> startOnyx(OnyxDatabase db) async {
+Future<void> startApp(AppDatabase db) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
   final ledger = Ledger(db);
@@ -26,40 +26,57 @@ Future<void> startOnyx(OnyxDatabase db) async {
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
       ],
-      child: const OnyxApp(),
+      child: const JodJangApp(),
     ),
   );
 }
 
-class OnyxApp extends ConsumerWidget {
-  const OnyxApp({super.key});
+class JodJangApp extends ConsumerWidget {
+  const JodJangApp({super.key});
 
-  static final _theme = onyxTheme();
-  static final _clear = OnyxColors.onyx.ground.withValues(alpha: 0);
+  static final _light = appTheme(AppColors.light);
+  static final _dark = appTheme(AppColors.night);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    return Effects(
-      full: settings.fullEffects,
-      child: MaterialApp(
-        title: 'Onyx',
-        debugShowCheckedModeBanner: false,
-        scaffoldMessengerKey: toastKey,
-        theme: _theme,
-        locale: settings.locale,
-        localizationsDelegates: Strings.localizationsDelegates,
-        supportedLocales: Strings.supportedLocales,
-        builder: (context, child) => AnnotatedRegion(
-          value: SystemUiOverlayStyle.light.copyWith(
-            statusBarColor: _clear,
-            systemNavigationBarColor: _clear,
-            systemNavigationBarContrastEnforced: false,
+    return MaterialApp(
+      title: 'JodJang',
+      debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: toastKey,
+      theme: _light,
+      darkTheme: _dark,
+      themeMode: settings.theme,
+      themeAnimationDuration: Motion.move,
+      themeAnimationCurve: Motion.curve,
+      locale: settings.locale,
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      builder: (context, child) {
+        final c = context.colors;
+        final clear = c.bg.withValues(alpha: 0);
+        final media = MediaQuery.of(context);
+        return AnnotatedRegion(
+          value:
+              (c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                  .copyWith(
+                    statusBarColor: clear,
+                    systemNavigationBarColor: clear,
+                    systemNavigationBarContrastEnforced: false,
+                  ),
+          child: MediaQuery(
+            data: media.copyWith(
+              disableAnimations:
+                  media.disableAnimations || !settings.fullEffects,
+            ),
+            child: ParrotHome(
+              stage: ref.watch(parrotStageProvider),
+              child: child!,
+            ),
           ),
-          child: child!,
-        ),
-        home: const AppFrame(),
-      ),
+        );
+      },
+      home: const AppFrame(),
     );
   }
 }

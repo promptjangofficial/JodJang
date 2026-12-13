@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../art/landscape.dart';
+import '../art/parrot_stage.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
 import '../data/wallet_type.dart';
@@ -10,30 +12,38 @@ import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
 import '../features/history/entry_list.dart';
 import '../features/home/home_tabs.dart';
+import '../features/home/scene.dart';
 import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
 import '../features/wallets/wallet_editor.dart';
 import '../features/wallets/wallets_tab.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
+import '../money/money.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
-import '../ui/card.dart';
-import '../ui/glass.dart';
+import '../ui/effects.dart';
 import '../ui/names.dart';
+import '../ui/press.dart';
 import '../ui/tabs.dart';
 import 'wheel.dart';
 
 enum Place { home, history, wallets, settings }
 
-/// The four places and the add button between them. A floating dock on a
-/// phone, the same dock standing at the side on a tablet, where the entry form
-/// also stays open when there is room for it.
+/// The four places and the add button between them: a bar at the bottom of a
+/// phone, at the side of a tablet, where the entry form also stays open when
+/// there is room for it. The parrot lives on top of all of it.
 class AppFrame extends ConsumerStatefulWidget {
   const AppFrame({super.key});
 
   /// Height the dock takes from the bottom of a phone screen.
-  static const double dockSpace = 76;
+  static const double dockSpace = 70;
+
+  /// Width it takes from the side of a tablet.
+  static const double railSpace = 92;
+
+  /// Width of the entry form beside the page.
+  static const double formSpace = 404;
 
   @override
   ConsumerState<AppFrame> createState() => _AppFrameState();
@@ -53,14 +63,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   );
 
   static const _icons = {
-    Place.home: (Icons.layers_outlined, Icons.layers),
-    Place.history: (Icons.notes_rounded, Icons.notes_rounded),
+    Place.home: (Icons.home_outlined, Icons.home_rounded),
+    Place.history: (Icons.receipt_long_outlined, Icons.receipt_long_rounded),
     Place.wallets: (
       Icons.account_balance_wallet_outlined,
-      Icons.account_balance_wallet,
+      Icons.account_balance_wallet_rounded,
     ),
-    Place.settings: (Icons.tune_rounded, Icons.tune_rounded),
+    Place.settings: (Icons.settings_outlined, Icons.settings_rounded),
   };
+
+  /// What the parrot says next when it is tapped.
+  int _remark = 0;
 
   @override
   void initState() {
@@ -100,6 +113,33 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     });
   }
 
+  String _sayNext(Strings s) {
+    final today = ref.read(todayProvider);
+    String baht(Money m) => '฿${m.abs.digits}';
+    final day = ref.read(totalsProvider(Period.day.around(today))).value;
+    final month = ref.read(totalsProvider(Period.month.around(today))).value;
+    final last = ref
+        .read(
+          entriesProvider((
+            filter: (kind: null, walletId: null, range: allDays),
+            limit: 6,
+          )),
+        )
+        .value
+        ?.firstOrNull;
+    final lines = [
+      if (last == null) s.sayHello,
+      if (day != null)
+        day.expense.isZero ? s.sayNothingToday : s.sayToday(baht(day.expense)),
+      if (last != null) s.sayLast(s.entryTitle(last), baht(last.amount)),
+      if (month != null && !month.expense.isZero)
+        s.sayMonth(baht(month.expense)),
+      s.sayMove,
+      if (DayPart.at(DateTime.now().hour) == DayPart.night) s.sayNight,
+    ];
+    return lines[_remark++ % lines.length];
+  }
+
   List<PlaceTab> _tabs(Strings s) {
     const periods = [Period.week, Period.month, Period.year, Period.all];
     final periodNames = [
@@ -114,7 +154,6 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           PlaceTab(
             label: s.tabOverview,
             builder: (_) => OverviewTab(
-              onWallets: () => _go(Place.wallets, 0),
               onSpending: () => _go(Place.home, 1),
               onHistory: () => _go(Place.history, 0),
             ),
@@ -202,11 +241,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       Place.settings: s.navSettings,
     };
     Widget item(Place p) => Expanded(
-      child: _DockItem(
-        icon: p == _place ? _icons[p]!.$2 : _icons[p]!.$1,
-        label: names[p]!,
-        selected: p == _place,
-        onTap: () => _go(p),
+      child: Perch(
+        name: p.name,
+        fixed: true,
+        side: rail ? PerchSide.right : PerchSide.top,
+        size: rail ? 74 : 54,
+        child: _DockItem(
+          icon: p == _place ? _icons[p]!.$2 : _icons[p]!.$1,
+          label: names[p]!,
+          selected: p == _place,
+          onTap: () => _go(p),
+        ),
       ),
     );
     final add = WheelButton(
@@ -215,27 +260,23 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       onTap: _openEntry,
       actions: [
         WheelAction(
-          icon: Icons.pie_chart_outline_rounded,
+          picture: 'investment',
           label: s.wheelSpending,
           onChosen: () => _go(Place.home, 1),
         ),
         WheelAction(
-          icon: Icons.south_west_rounded,
+          picture: 'payments',
           label: s.income,
           onChosen: () => _openEntry(kind: EntryKind.income),
         ),
+        WheelAction(picture: 'bag', label: s.expense, onChosen: _openEntry),
         WheelAction(
-          icon: Icons.north_east_rounded,
-          label: s.expense,
-          onChosen: _openEntry,
-        ),
-        WheelAction(
-          icon: Icons.swap_horiz_rounded,
+          picture: 'transfer',
           label: s.transfer,
           onChosen: () => _openEntry(kind: EntryKind.transfer),
         ),
         WheelAction(
-          icon: Icons.account_balance_wallet_outlined,
+          picture: 'wallet',
           label: s.wheelWallet,
           onChosen: () => showWalletEditor(context),
         ),
@@ -249,82 +290,91 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       item(Place.settings),
     ];
 
-    final page = AnimatedSwitcher(
-      duration: media.disableAnimations ? Duration.zero : Motion.quick,
-      child: KeyedSubtree(
-        key: ValueKey(_place),
-        child: PlaceTabs(
-          tabs: _tabs(s),
-          index: _tab[_place]!,
-          onChanged: (i) => setState(() => _tab[_place] = i),
+    final page = NotificationListener<ScrollNotification>(
+      onNotification: (_) {
+        ref.read(parrotStageProvider).moved();
+        return false;
+      },
+      child: AnimatedSwitcher(
+        duration: Effects.span(context, Motion.move),
+        switchInCurve: Motion.curve,
+        transitionBuilder: slideIn,
+        child: KeyedSubtree(
+          key: ValueKey(_place),
+          child: PlaceTabs(
+            tabs: _tabs(s),
+            index: _tab[_place]!,
+            onChanged: (i) => setState(() => _tab[_place] = i),
+          ),
         ),
       ),
     );
 
-    final Widget body;
-    if (rail) {
-      final height = (media.size.height - media.padding.vertical - Space.l)
-          .clamp(0.0, 460.0);
-      body = Row(
-        children: [
-          SizedBox(
-            width: 84 + media.padding.left,
-            child: SafeArea(
-              right: false,
-              child: Padding(
-                padding: const EdgeInsets.only(left: Space.s),
-                child: Center(
-                  child: SizedBox(
-                    height: height,
-                    width: 76,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Positioned.fill(
-                          child: Glass(
-                            radius: 34,
-                            child: Column(children: dockItems),
-                          ),
-                        ),
-                        add,
-                      ],
-                    ),
+    final dock = ColoredBox(
+      color: context.colors.surface,
+      child: rail
+          ? Padding(
+              padding: EdgeInsets.only(
+                left: media.padding.left,
+                top: media.padding.top,
+                bottom: media.padding.bottom,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 520),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Column(children: dockItems),
+                      add,
+                    ],
                   ),
                 ),
               ),
+            )
+          : Padding(
+              padding: EdgeInsets.only(
+                left: Space.s + media.padding.left,
+                right: Space.s + media.padding.right,
+                bottom: media.padding.bottom,
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Row(children: dockItems),
+                  add,
+                ],
+              ),
             ),
-          ),
+    );
+
+    final Widget body;
+    if (rail) {
+      body = Row(
+        children: [
+          SizedBox(width: AppFrame.railSpace + media.padding.left, child: dock),
           Expanded(child: page),
           if (_twoPane)
             Offstage(
               offstage: !beside,
-              child: SafeArea(
-                left: false,
-                child: Container(
-                  width: 400,
-                  padding: EdgeInsets.fromLTRB(
-                    0,
-                    Space.s,
-                    Space.m,
-                    Space.m +
-                        (media.viewInsets.bottom - media.padding.bottom).clamp(
-                          0,
-                          double.infinity,
-                        ),
+              child: Container(
+                width: AppFrame.formSpace + media.padding.right,
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: context.colors.border, width: 2),
                   ),
-                  child: OnyxCard(
-                    padding: EdgeInsets.zero,
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeTop: true,
-                      removeBottom: true,
-                      child: EntryForm(
-                        key: ValueKey(_form.number),
-                        kind: _form.kind,
-                        entry: _form.entry,
-                        onClose: _form.entry == null ? null : _openEntry,
-                        onDone: _form.entry == null ? null : _openEntry,
-                      ),
+                ),
+                child: SafeArea(
+                  left: false,
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+                    child: EntryForm(
+                      key: ValueKey(_form.number),
+                      kind: _form.kind,
+                      entry: _form.entry,
+                      onClose: _form.entry == null ? null : _openEntry,
+                      onDone: _form.entry == null ? null : _openEntry,
                     ),
                   ),
                 ),
@@ -333,37 +383,18 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ],
       );
     } else {
-      const height = AppFrame.dockSpace - Space.s;
-      body = Stack(
+      body = Column(
         children: [
-          // Pages scroll under the dock but can be scrolled clear of it.
-          Positioned.fill(
-            child: MediaQuery(
-              data: media.copyWith(
-                padding: media.padding.copyWith(
-                  bottom: media.padding.bottom + AppFrame.dockSpace,
-                ),
-              ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
               child: page,
             ),
           ),
-          Positioned(
-            left: Space.m,
-            right: Space.m,
-            bottom: media.padding.bottom + Space.s,
-            height: height,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: Glass(
-                    radius: height / 2,
-                    child: Row(children: dockItems),
-                  ),
-                ),
-                add,
-              ],
-            ),
+          SizedBox(
+            height: AppFrame.dockSpace + media.padding.bottom,
+            child: dock,
           ),
         ],
       );
@@ -374,7 +405,35 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         // The keyboard only ever belongs to a form, which makes room for it
         // by itself.
         resizeToAvoidBottomInset: false,
-        body: body,
+        body: Listener(
+          onPointerDown: (e) =>
+              ref.read(parrotStageProvider).touched(e.position),
+          child: Stack(
+            children: [
+              Positioned.fill(child: body),
+              Positioned.fill(
+                child: ParrotLayer(
+                  homes: [
+                    if (_place == Place.home) HomeScene.branch,
+                    _place.name,
+                  ],
+                  page: EdgeInsets.only(
+                    top: media.padding.top + 52,
+                    left: rail ? AppFrame.railSpace + media.padding.left : 0,
+                    right: beside
+                        ? AppFrame.formSpace + media.padding.right
+                        : 0,
+                    bottom: rail
+                        ? 0
+                        : AppFrame.dockSpace + media.padding.bottom,
+                  ),
+                  drowsy: DayPart.at(DateTime.now().hour) == DayPart.night,
+                  remark: () => _sayNext(s),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -395,29 +454,43 @@ class _DockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? context.colors.light : context.colors.textSoft;
-    return Semantics(
+    final c = context.colors;
+    final color = selected ? c.text : c.textSoft;
+    return Press(
+      style: PressStyle.marks,
       selected: selected,
-      button: true,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 40,
-        child: SizedBox.expand(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 22, color: color),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textScaler: MediaQuery.textScalerOf(context)
-                    .clamp(maxScaleFactor: 1.2),
-                style: context.type.labelMedium!.copyWith(color: color),
+      onTap: onTap,
+      child: SizedBox.expand(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: Effects.span(context, Motion.quick),
+              curve: Motion.curve,
+              width: 52,
+              height: 30,
+              decoration: BoxDecoration(
+                color: selected
+                    ? c.coralSoft
+                    : c.coralSoft.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(15),
               ),
-            ],
-          ),
+              child: Icon(
+                icon,
+                size: 22,
+                color: selected ? c.coralStrong : color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(context)
+                  .clamp(maxScaleFactor: 1.2),
+              style: context.type.labelMedium!.copyWith(color: color),
+            ),
+          ],
         ),
       ),
     );

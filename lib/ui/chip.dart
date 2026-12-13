@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../art/pictures.dart';
 import '../theme/tokens.dart';
+import 'press.dart';
 
-/// One choice out of a few. The chosen one is solid light.
+/// One choice out of a few. The chosen one is filled with the main colour.
 class ChoiceTile extends StatelessWidget {
   const ChoiceTile({
     super.key,
@@ -10,54 +12,53 @@ class ChoiceTile extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.icon,
+    this.picture,
+    this.color,
   });
 
   final String label;
   final IconData? icon;
+
+  /// A drawing instead of an icon.
+  final String? picture;
   final bool selected;
   final VoidCallback onTap;
+
+  /// What it looks like when not chosen. On a card this should be the page.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = selected ? c.ground : c.text;
-    return Semantics(
+    final ink = selected ? AppColors.night.text : c.text;
+    return Press(
+      style: PressStyle.wave,
       selected: selected,
-      button: true,
-      child: AnimatedContainer(
-        duration: Motion.quick,
-        decoration: BoxDecoration(
-          color: selected ? c.light : c.raised,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon case final icon?) ...[
-                      Icon(icon, size: 18, color: color),
-                      if (label.isNotEmpty) const SizedBox(width: Space.s),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.type.labelLarge!.copyWith(color: color),
-                      ),
-                    ),
-                  ],
+      color: selected ? c.main : color ?? c.surface,
+      radius: 22,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (picture case final picture?)
+                Art(picture, size: 24)
+              else if (icon case final icon?)
+                Icon(icon, size: 18, color: ink),
+              if ((picture != null || icon != null) && label.isNotEmpty)
+                const SizedBox(width: Space.s),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.labelLarge!.copyWith(color: ink),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),

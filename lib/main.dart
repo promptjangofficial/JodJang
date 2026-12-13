@@ -6,5 +6,5 @@ import 'data/database.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  startOnyx(OnyxDatabase(driftDatabase(name: 'onyx')));
+  startApp(AppDatabase(driftDatabase(name: 'jodjang')));
 }

@@ -77,7 +77,7 @@ typedef CategoryTotal = ({CategoryRow? category, Money total});
 class Ledger {
   Ledger(this.db, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
 
-  final OnyxDatabase db;
+  final AppDatabase db;
   final DateTime Function() _now;
 
   static const _uuid = Uuid();

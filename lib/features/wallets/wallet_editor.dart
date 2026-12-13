@@ -9,6 +9,7 @@ import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/big_button.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
@@ -128,7 +129,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                     for (final (name, type) in _ready)
                       if (!used.contains(name))
                         ChoiceTile(
-                          icon: walletIcon(type),
+                          picture: walletPicture(type),
                           label: name,
                           selected: _name.text == name,
                           onTap: () => setState(() {
@@ -167,7 +168,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                       children: [
                         for (final type in WalletType.values)
                           ChoiceTile(
-                            icon: walletIcon(type),
+                            picture: walletPicture(type),
                             label: s.walletTypeName(type),
                             selected: type == _type,
                             onTap: () => setState(() => _type = type),
@@ -248,12 +249,6 @@ class SaveBar extends StatelessWidget {
       Space.m,
       MediaQuery.paddingOf(context).bottom + Space.m,
     ),
-    child: SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: onSave,
-        child: Text(Strings.of(context).save),
-      ),
-    ),
+    child: BigButton(label: Strings.of(context).save, onTap: onSave),
   );
 }

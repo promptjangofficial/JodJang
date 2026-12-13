@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/providers.dart';
@@ -12,6 +12,7 @@ class Settings {
   final Map<String, String> saved;
 
   static const _language = 'language';
+  static const _theme = 'theme';
   static const _effects = 'effects';
   static const _started = 'started';
   static const _lastWallet = 'lastWallet';
@@ -21,6 +22,13 @@ class Settings {
     final code? => Locale(code),
     null => null,
   };
+  ThemeMode get theme => switch (saved[_theme]) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+
+  /// Whether things may move.
   bool get fullEffects => saved[_effects] != 'light';
 
   /// Whether the app has been opened before.
@@ -43,6 +51,9 @@ class SettingsNotifier extends Notifier<Settings> {
 
   Future<void> setLocale(Locale? locale) =>
       _set(Settings._language, locale?.languageCode);
+
+  Future<void> setTheme(ThemeMode mode) =>
+      _set(Settings._theme, mode == ThemeMode.system ? null : mode.name);
 
   Future<void> setFullEffects(bool full) =>
       _set(Settings._effects, full ? null : 'light');

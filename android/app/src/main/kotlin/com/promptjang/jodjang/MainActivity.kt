@@ -1,4 +1,4 @@
-package com.promptjang.onyx
+package com.promptjang.jodjang
 
 import android.app.Activity
 import android.content.Intent
@@ -16,7 +16,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "onyx/files")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/files")
             .setMethodCallHandler { call, result ->
                 if (waiting != null) {
                     result.error("busy", "A file picker is already open", null)

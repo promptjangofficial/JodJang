@@ -3,13 +3,15 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/app.dart';
-import 'package:onyx/data/database.dart';
-import 'package:onyx/data/ledger.dart';
-import 'package:onyx/data/wallet_type.dart';
-import 'package:onyx/features/settings/settings.dart';
-import 'package:onyx/preview.dart';
-import 'package:onyx/state/providers.dart';
+import 'package:jodjang/app.dart';
+import 'package:jodjang/art/parrot.dart';
+import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/preview.dart';
+import 'package:jodjang/state/providers.dart';
+import 'package:jodjang/theme/tokens.dart';
 
 const phone = Size(393, 852);
 const tablet = Size(1152, 720);
@@ -25,7 +27,7 @@ Future<Ledger> open(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final ledger = Ledger(
-    OnyxDatabase(
+    AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
         closeStreamsSynchronously: true,
@@ -42,7 +44,7 @@ Future<Ledger> open(
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
       ],
-      child: const OnyxApp(),
+      child: const JodJangApp(),
     ),
   );
   await tester.pumpAndSettle();
@@ -344,5 +346,49 @@ void main() {
     await tap(tester, find.text('Cash').last);
     await tap(tester, find.byTooltip('Edit wallet'));
     expect(find.text('Hide wallet'), findsNothing);
+  });
+
+  testWidgets('a resting home page draws nothing, parrot and all', (
+    tester,
+  ) async {
+    await open(tester, phone, samples: true);
+    expect(find.byType(Parrot), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('the total is right before the parrot has landed', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, addButton);
+    await tap(tester, find.text('Income').last);
+    await tap(tester, find.text('9'));
+    await tap(tester, saveKey);
+    expect(await entries(tester, ledger), hasLength(1));
+    expect(find.text('฿9', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('the theme can be chosen and is remembered', (tester) async {
+    final ledger = await open(tester, phone);
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    for (final (label, dark) in [('Dark', true), ('Light', false)]) {
+      await tap(tester, find.text(label));
+      expect(tester.element(find.text(label)).colors.dark, dark);
+    }
+    expect((await read(tester, ledger.preferences()))['theme'], 'light');
+  });
+
+  testWidgets('everything works with animation off', (tester) async {
+    final ledger = await open(tester, phone, samples: true);
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Animation'));
+    final before = (await entries(tester, ledger)).length;
+    await tap(tester, addButton);
+    await tap(tester, find.text('5'));
+    await tap(tester, saveKey);
+    expect(await entries(tester, ledger), hasLength(before + 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/data/day.dart';
+import 'package:jodjang/data/day.dart';
 
 void main() {
   const sunday = Day(20261213);

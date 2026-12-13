@@ -19,7 +19,7 @@ class GeneralTab extends ConsumerWidget {
     final change = ref.read(settingsProvider.notifier);
     return CardPage(
       cards: [
-        OnyxCard(
+        FlatCard(
           title: s.language,
           child: Wrap(
             spacing: Space.s,
@@ -32,13 +32,40 @@ class GeneralTab extends ConsumerWidget {
               ])
                 ChoiceTile(
                   label: label,
+                  color: c.bg,
                   selected: settings.locale == locale,
                   onTap: () => change.setLocale(locale),
                 ),
             ],
           ),
         ),
-        OnyxCard(
+        FlatCard(
+          title: s.theme,
+          child: Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              for (final (label, icon, mode) in [
+                (
+                  s.themeSystem,
+                  Icons.brightness_auto_rounded,
+                  ThemeMode.system,
+                ),
+                (s.themeLight, Icons.light_mode_outlined, ThemeMode.light),
+                (s.themeDark, Icons.dark_mode_outlined, ThemeMode.dark),
+              ])
+                ChoiceTile(
+                  label: label,
+                  icon: icon,
+                  color: c.bg,
+                  selected: settings.theme == mode,
+                  onTap: () => change.setTheme(mode),
+                ),
+            ],
+          ),
+        ),
+        FlatCard(
+          onTap: () => change.setFullEffects(!settings.fullEffects),
           child: MergeSemantics(
             child: Row(
               children: [
@@ -55,10 +82,13 @@ class GeneralTab extends ConsumerWidget {
                 Switch(
                   value: settings.fullEffects,
                   onChanged: change.setFullEffects,
-                  activeThumbColor: c.ground,
-                  activeTrackColor: c.light,
+                  activeThumbColor: c.bg,
+                  activeTrackColor: c.coral,
                   inactiveThumbColor: c.textSoft,
-                  inactiveTrackColor: c.slab,
+                  inactiveTrackColor: c.bg,
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    c.border.withValues(alpha: settings.fullEffects ? 0 : 1),
+                  ),
                 ),
               ],
             ),

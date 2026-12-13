@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/parrot.dart';
+import '../../art/parrot_stage.dart';
+import '../../art/pictures.dart';
 import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
@@ -12,8 +15,11 @@ import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/chip.dart';
+import '../../ui/effects.dart';
+import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/press.dart';
 import '../../ui/toast.dart';
 import '../settings/settings.dart';
 import '../wallets/wallet_editor.dart';
@@ -111,6 +117,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final s = Strings.of(context);
     final ledger = ref.read(ledgerProvider);
     final settings = ref.read(settingsProvider.notifier);
+    final stage = ParrotStage.maybeOf(context);
     final draft = EntryDraft(
       kind: _kind,
       amount: _amount.value,
@@ -128,6 +135,16 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       } else {
         final id = await ledger.addEntry(draft);
         unawaited(settings.setLastWallet(from));
+        // The money is written down already; the parrot only shows it.
+        stage?.carry(
+          from: _kind == EntryKind.income ? null : from,
+          to: switch (_kind) {
+            EntryKind.income => from,
+            EntryKind.transfer => to,
+            EntryKind.expense => null,
+          },
+          after: widget.onDone == null ? Duration.zero : Motion.move,
+        );
         showToast(
           '${s.saved}  ฿${draft.amount.digits}',
           action: s.undo,
@@ -195,6 +212,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     (null, null) => ref.read(todayProvider),
   };
 
+  /// Beside a page the parrot is already on that page.
+  bool get _twoPane =>
+      MediaQuery.sizeOf(context).width >= Breakpoints.twoPane &&
+      widget.onDone == null;
+
   void _setKind(EntryKind kind) => setState(() {
     if (kind == _kind) return;
     _kind = kind;
@@ -218,10 +240,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       title: widget.entry == null ? s.addEntry : s.editEntry,
       actions: [
         if (widget.entry case final e?)
-          IconButton(
-            tooltip: s.delete,
-            onPressed: () => _delete(e),
-            icon: const Icon(Icons.delete_outline_rounded),
+          RoundButton(
+            label: s.delete,
+            onTap: () => _delete(e),
+            icon: Icons.delete_outline_rounded,
           ),
       ],
     );
@@ -268,7 +290,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           children: [
             for (final w in wallets)
               ChoiceTile(
-                icon: walletIcon(w.row.type),
+                picture: walletPicture(w.row.type),
                 label: s.wallet(w.row),
                 selected: w.id == chosen,
                 onTap: () => onChosen(w.id),
@@ -349,7 +371,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
               children: [
                 header,
                 kinds,
-                _Sum(amount: _amount, kind: _kind),
+                _Sum(
+                  amount: _amount,
+                  kind: _kind,
+                  parrot: widget.onClose != null && !_twoPane,
+                ),
                 choices,
                 details,
                 if (!typing) keypad,
@@ -361,7 +387,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           children: [
             header,
             kinds,
-            _Sum(amount: _amount, kind: _kind),
+            _Sum(
+              amount: _amount,
+              kind: _kind,
+              parrot: widget.onClose != null && !_twoPane,
+            ),
             Expanded(child: SingleChildScrollView(child: choices)),
             details,
             if (!typing) keypad,
@@ -401,21 +431,25 @@ class _Kinds extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: c.light.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(16),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(23),
       ),
       child: Stack(
         children: [
           AnimatedAlign(
-            duration: Motion.quick,
+            duration: Effects.span(context, Motion.move),
             curve: Motion.curve,
             alignment: Alignment(-1 + all.indexOf(kind).toDouble(), 0),
             child: FractionallySizedBox(
               widthFactor: 1 / all.length,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.kind(kind).withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(13),
+                  color: switch (kind) {
+                    EntryKind.expense => Dye.coral,
+                    EntryKind.income => Dye.sky,
+                    EntryKind.transfer => Dye.yellow,
+                  },
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: const SizedBox.expand(),
               ),
@@ -437,7 +471,7 @@ class _Kinds extends StatelessWidget {
                           child: Text(
                             s.kind(k),
                             style: context.type.labelLarge!.copyWith(
-                              color: k == kind ? c.kind(k) : c.textSoft,
+                              color: k == kind ? Dye.navy : c.textSoft,
                             ),
                           ),
                         ),
@@ -453,55 +487,98 @@ class _Kinds extends StatelessWidget {
   }
 }
 
-/// What has been typed, and the result when it is a sum.
-class _Sum extends StatelessWidget {
-  const _Sum({required this.amount, required this.kind});
+/// What has been typed, and the result when it is a sum. The parrot repeats
+/// every digit.
+class _Sum extends StatefulWidget {
+  const _Sum({required this.amount, required this.kind, required this.parrot});
 
   final AmountInput amount;
   final EntryKind kind;
+  final bool parrot;
+
+  @override
+  State<_Sum> createState() => _SumState();
+}
+
+class _SumState extends State<_Sum> {
+  bool _talks = false;
+  Timer? _quiet;
+
+  @override
+  void didUpdateWidget(_Sum old) {
+    super.didUpdateWidget(old);
+    if (!widget.parrot || old.amount.text == widget.amount.text) return;
+    _talks = true;
+    _quiet?.cancel();
+    _quiet = Timer(const Duration(milliseconds: 170), () {
+      if (mounted) setState(() => _talks = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _quiet?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final amount = widget.amount;
     final empty = amount.text.isEmpty;
-    final big = context.type.displayLarge!;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.m),
       child: SizedBox(
-        height: 88,
-        width: double.infinity,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+        height: 92,
+        child: Row(
           children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '฿',
-                        style: TextStyle(
-                          color: c.kind(kind).withValues(alpha: 0.8),
+            if (widget.parrot) ...[
+              PerchedParrot(
+                size: 84,
+                width: 88,
+                pose: _talks ? ParrotPose.talking : ParrotPose.perched,
+                look: empty ? Offset.zero : const Offset(0.9, 0.3),
+              ),
+              const SizedBox(width: Space.s),
+            ],
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '฿',
+                              style: TextStyle(color: c.kind(widget.kind)),
+                            ),
+                            TextSpan(
+                              text: empty ? '0' : amount.shown,
+                              style: TextStyle(
+                                color: empty ? c.textSoft : c.text,
+                              ),
+                            ),
+                          ],
                         ),
+                        style: context.type.displayLarge,
                       ),
-                      TextSpan(
-                        text: empty ? '0' : amount.shown,
-                        style: TextStyle(color: empty ? c.textSoft : c.text),
-                      ),
-                    ],
+                    ),
                   ),
-                  style: big,
-                ),
+                  if (amount.isSum)
+                    Text(
+                      '= ${amount.value.digits}',
+                      style: context.type.titleMedium!.copyWith(
+                        color: c.textSoft,
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (amount.isSum)
-              Text(
-                '= ${amount.value.digits}',
-                style: context.type.titleMedium!.copyWith(color: c.textSoft),
-              ),
           ],
         ),
       ),
@@ -547,47 +624,35 @@ class _Categories extends StatelessWidget {
                   width: width,
                   child: Padding(
                     padding: const EdgeInsets.all(3),
-                    child: Semantics(
-                      button: true,
+                    child: Press(
                       selected: category.id == chosen,
-                      child: Material(
-                        color: category.id == chosen
-                            ? c.light
-                            : c.light.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(16),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => onChosen(category.id),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 4,
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(
-                                  categoryIcon(category),
-                                  size: 22,
+                      color: category.id == chosen ? c.coralSoft : c.surface,
+                      border: category.id == chosen
+                          ? c.coral
+                          : c.coral.withValues(alpha: 0),
+                      onTap: () => onChosen(category.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 2,
+                        ),
+                        child: Column(
+                          children: [
+                            Art(category.icon, size: 38),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                s.category(category),
+                                maxLines: 1,
+                                style: context.type.labelMedium!.copyWith(
                                   color: category.id == chosen
-                                      ? c.ground
-                                      : c.text,
+                                      ? c.text
+                                      : c.textSoft,
                                 ),
-                                const SizedBox(height: 4),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    s.category(category),
-                                    maxLines: 1,
-                                    style: context.type.labelMedium!.copyWith(
-                                      color: category.id == chosen
-                                          ? c.ground
-                                          : c.textSoft,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ),

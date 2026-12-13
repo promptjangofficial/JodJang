@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/jar.dart';
 import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
-import '../../ui/amount.dart';
 import '../../ui/card.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
+import '../home/scene.dart';
 import 'wallet_editor.dart';
-import 'wallet_mark.dart';
-import 'wallet_page.dart';
 
 /// Wallets as cards, of one type or all of them.
 class WalletsTab extends ConsumerWidget {
@@ -58,59 +57,56 @@ class _WalletCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final c = context.colors;
-    final bands = ref.watch(bandsProvider);
-    final have = bands.fold(
+    final wallets = ref.watch(walletsProvider);
+    final jar = jarOf(wallet, wallets);
+    final have = wallets.fold(
       0,
       (sum, w) => w.balance.satang > 0 ? sum + w.balance.satang : sum,
     );
     final share = have == 0 ? 0.0 : wallet.balance.satang / have;
-    return OnyxCard(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => WalletPage(id: wallet.id)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return FlatCard(
+      onTap: () => openWallet(context, wallet.id),
+      child: Row(
         children: [
-          Row(
-            children: [
-              WalletMark(band: bands.indexWhere((w) => w.id == wallet.id)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
+          Jar(
+            level: jar.level,
+            lid: jar.lid,
+            picture: walletPicture(wallet.row.type),
+            width: 66,
+          ),
+          const SizedBox(width: Space.m),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   s.wallet(wallet.row),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.type.titleMedium,
                 ),
-              ),
-              Icon(walletIcon(wallet.row.type), size: 20, color: c.textSoft),
-            ],
-          ),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Amount(
-              wallet.balance,
-              style: context.type.headlineMedium!.copyWith(
-                fontWeight: FontWeight.w400,
-                fontVariations: const [FontVariation('wght', 400)],
-              ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CountedAmount(
+                    wallet.balance,
+                    style: context.type.headlineMedium!.copyWith(
+                      color: wallet.balance.isNegative ? c.expense : null,
+                    ),
+                  ),
+                ),
+                Text(
+                  wallet.row.hidden
+                      ? s.walletTypeName(wallet.row.type)
+                      : wallet.balance.isNegative
+                      ? s.owed
+                      : s.shareOfTotal(s.percent(share)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.bodySmall,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: Space.s),
-          if (!wallet.row.hidden) ...[
-            ProgressLine(share),
-            const SizedBox(height: 6),
-          ],
-          Text(
-            wallet.row.hidden
-                ? s.walletTypeName(wallet.row.type)
-                : wallet.balance.isNegative
-                ? s.owed
-                : s.shareOfTotal(s.percent(share)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.bodySmall,
           ),
         ],
       ),
@@ -122,15 +118,14 @@ class _AddCard extends StatelessWidget {
   const _AddCard();
 
   @override
-  Widget build(BuildContext context) => OnyxCard(
+  Widget build(BuildContext context) => FlatCard(
     padding: EdgeInsets.zero,
     onTap: () => showWalletEditor(context),
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.add_rounded),
-          const SizedBox(height: Space.xs),
+          Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
           Text(Strings.of(context).addWallet, style: context.type.titleMedium),
         ],
       ),

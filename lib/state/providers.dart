@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../art/parrot_stage.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
@@ -103,3 +104,6 @@ final categoryTotalsProvider = StreamProvider.autoDispose
       (ref, q) =>
           ref.watch(ledgerProvider).watchCategoryTotals(q.kind, q.range),
     );
+
+/// The one parrot of the app.
+final parrotStageProvider = Provider((_) => ParrotStage());

@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'effects.dart';
+import 'press.dart';
 
 /// One tab at the top of a place, with the smaller tabs inside it.
 class PlaceTab {
@@ -21,8 +25,8 @@ class PlaceTab {
   final Widget Function(int sub) builder;
 }
 
-/// A place in the app: tabs like a browser's at the top, sub-tabs below them,
-/// then the content. Swiping moves between the top tabs. The number of top
+/// A place in the app: tabs at the top with a coral line under the open one,
+/// sub-tabs below them, then the content. Swiping moves between the top tabs. The number of top
 /// tabs has to stay the same; give another place another key.
 class PlaceTabs extends StatefulWidget {
   const PlaceTabs({
@@ -111,7 +115,9 @@ class _PlaceTabsState extends State<PlaceTabs>
         ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: Motion.quick,
+            duration: Effects.span(context, Motion.move),
+            switchInCurve: Motion.curve,
+            transitionBuilder: slideIn,
             child: KeyedSubtree(key: ValueKey(tab.subs[sub]), child: content),
           ),
         ),
@@ -120,8 +126,23 @@ class _PlaceTabsState extends State<PlaceTabs>
   }
 }
 
-/// Browser tabs. The chosen one opens into the page below: the line under the
-/// strip runs up and around it.
+/// New content rises a little as it appears. What it replaces is gone at once,
+/// so the two are never mixed up.
+Widget slideIn(Widget child, Animation<double> animation) => AnimatedBuilder(
+  animation: animation,
+  child: child,
+  builder: (_, child) => animation.status == AnimationStatus.reverse
+      ? const SizedBox.shrink()
+      : Opacity(
+          opacity: animation.value,
+          child: Transform.translate(
+            offset: Offset(0, 20 * (1 - animation.value)),
+            child: child,
+          ),
+        ),
+);
+
+/// The names of the tabs. A coral line runs along to the open one.
 class _TabStrip extends StatefulWidget {
   const _TabStrip({required this.labels, required this.controller});
 
@@ -134,8 +155,8 @@ class _TabStrip extends StatefulWidget {
 
 class _TabStripState extends State<_TabStrip> {
   static const double _height = 44;
-  static const double _side = 20;
-  static const double _start = Space.m;
+  static const double _side = 12;
+  static const double _start = Space.xs;
 
   final _scroll = ScrollController();
   List<({double left, double right})> _spans = const [];
@@ -168,7 +189,7 @@ class _TabStripState extends State<_TabStrip> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final style = context.type.titleMedium!;
+    final style = context.type.titleMedium!.copyWith(fontSize: 17);
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     var x = _start;
     _spans = [
@@ -190,23 +211,23 @@ class _TabStripState extends State<_TabStrip> {
       child: LayoutBuilder(
         builder: (context, box) {
           _viewport = box.maxWidth;
-          final needed = x + _start;
-          final width = needed > _viewport ? needed : _viewport;
           final animation = widget.controller.animation!;
           return SingleChildScrollView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             child: SizedBox(
-              width: width,
+              width: math.max(x + _start, _viewport),
               child: AnimatedBuilder(
                 animation: animation,
                 builder: (context, _) {
-                  final at = animation.value.clamp(0, _spans.length - 1);
+                  final at = animation.value.clamp(0.0, _spans.length - 1.0);
                   return CustomPaint(
-                    painter: _StripPainter(
+                    painter: _LinePainter(
                       spans: _spans,
-                      at: at.toDouble(),
-                      light: c.light,
+                      at: at,
+                      inset: _side,
+                      color: c.coral,
                     ),
                     child: Stack(
                       children: [
@@ -216,25 +237,22 @@ class _TabStripState extends State<_TabStrip> {
                             width: _spans[i].right - _spans[i].left,
                             top: 0,
                             bottom: 0,
-                            child: Semantics(
-                              button: true,
+                            child: Press(
+                              style: PressStyle.marks,
                               selected: widget.controller.index == i,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => widget.controller.animateTo(i),
-                                child: Center(
-                                  child: Text(
-                                    label,
-                                    textScaler: scaler,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.visible,
-                                    style: style.copyWith(
-                                      color: Color.lerp(
-                                        c.text,
-                                        c.textSoft,
-                                        (at - i).abs().clamp(0, 1).toDouble(),
-                                      ),
+                              onTap: () => widget.controller.animateTo(i),
+                              child: Center(
+                                child: Text(
+                                  label,
+                                  textScaler: scaler,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.visible,
+                                  style: style.copyWith(
+                                    color: Color.lerp(
+                                      c.text,
+                                      c.textSoft,
+                                      (at - i).abs().clamp(0, 1).toDouble(),
                                     ),
                                   ),
                                 ),
@@ -254,71 +272,44 @@ class _TabStripState extends State<_TabStrip> {
   }
 }
 
-class _StripPainter extends CustomPainter {
-  const _StripPainter({
+class _LinePainter extends CustomPainter {
+  const _LinePainter({
     required this.spans,
     required this.at,
-    required this.light,
+    required this.inset,
+    required this.color,
   });
 
   final List<({double left, double right})> spans;
 
   /// Which tab is open. Between two whole numbers while moving.
   final double at;
-  final Color light;
-
-  static const double _corner = 14;
-  static const double _foot = 8;
+  final double inset;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final a = spans[at.floor()];
     final b = spans[at.ceil()];
     final t = at - at.floor();
-    final left = a.left + (b.left - a.left) * t;
-    final right = a.right + (b.right - a.right) * t;
-    final h = size.height - 0.5;
-
-    final tab = Path()
-      ..moveTo(left - _foot, h)
-      ..quadraticBezierTo(left, h, left, h - _foot)
-      ..lineTo(left, _corner + 1)
-      ..quadraticBezierTo(left, 1, left + _corner, 1)
-      ..lineTo(right - _corner, 1)
-      ..quadraticBezierTo(right, 1, right, _corner + 1)
-      ..lineTo(right, h - _foot)
-      ..quadraticBezierTo(right, h, right + _foot, h);
-    canvas.drawPath(
-      tab,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [light.withValues(alpha: 0.15), light.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
-
-    final line = Path()
-      ..moveTo(0, h)
-      ..lineTo(left - _foot, h)
-      ..addPath(tab, Offset.zero)
-      ..moveTo(right + _foot, h)
-      ..lineTo(size.width, h);
-    final centre = (left + right) / 2;
-    canvas.drawPath(
-      line,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = RadialGradient(
-          colors: [light.withValues(alpha: 0.5), light.withValues(alpha: 0.1)],
-        ).createShader(Rect.fromCircle(center: Offset(centre, 0), radius: 220)),
+    // The front end leads and the back end follows, so the line stretches.
+    final lead = Curves.easeOut.transform(t);
+    final follow = Curves.easeIn.transform(t);
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        a.left + (b.left - a.left) * follow + inset,
+        size.height - 7,
+        a.right + (b.right - a.right) * lead - inset,
+        size.height - 3,
+        const Radius.circular(2),
+      ),
+      Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_StripPainter old) =>
-      old.at != at || old.light != light || old.spans != spans;
+  bool shouldRepaint(_LinePainter old) =>
+      old.at != at || old.color != color || old.spans != spans;
 }
 
 class _SubTabs extends StatelessWidget {
@@ -339,34 +330,28 @@ class _SubTabs extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Space.m),
+        padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: 4),
         child: Row(
           children: [
             for (final (i, label) in labels.indexed)
-              Semantics(
-                button: true,
-                selected: i == index,
-                child: InkWell(
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Press(
+                  style: PressStyle.wave,
+                  selected: i == index,
+                  color: i == index ? c.main : c.surface,
+                  radius: 18,
                   onTap: () => onChanged(i),
-                  borderRadius: BorderRadius.circular(18),
-                  child: AnimatedContainer(
-                    duration: Motion.quick,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: i == index
-                          ? c.light.withValues(alpha: 0.14)
-                          : c.light.withValues(alpha: 0),
-                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
                       label,
                       style: context.type.labelLarge!.copyWith(
                         fontSize: 14,
-                        color: i == index ? c.text : c.textSoft,
+                        color: i == index ? AppColors.night.text : c.textSoft,
                       ),
                     ),
                   ),

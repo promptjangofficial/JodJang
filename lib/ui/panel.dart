@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
-import 'card.dart';
+import 'press.dart';
 
 /// Opens something to fill in: the whole screen on a phone, a card in the
 /// middle on anything wider. It rises from where the thumb is.
@@ -15,7 +15,7 @@ Future<T?> showPanel<T>(
     PageRouteBuilder<T>(
       opaque: false,
       barrierDismissible: true,
-      barrierColor: context.colors.ground.withValues(alpha: 0.72),
+      barrierColor: AppColors.night.bg.withValues(alpha: 0.55),
       transitionDuration: still ? Duration.zero : Motion.move,
       reverseTransitionDuration: still ? Duration.zero : Motion.quick,
       pageBuilder: (context, _, _) {
@@ -36,13 +36,10 @@ Future<T?> showPanel<T>(
                 data: MediaQuery.of(context)
                     .removeViewInsets(removeBottom: true)
                     .removePadding(removeTop: true, removeBottom: true),
-                child: OnyxCard(
-                  padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Corner.l),
                   child: ScaffoldMessenger(
-                    child: Scaffold(
-                      backgroundColor: context.colors.slab.withValues(alpha: 0),
-                      body: Builder(builder: builder),
-                    ),
+                    child: Scaffold(body: Builder(builder: builder)),
                   ),
                 ),
               ),
@@ -88,19 +85,20 @@ class PanelHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(
       top: MediaQuery.paddingOf(context).top + Space.s,
-      left: onClose == null ? Space.m : Space.xs,
-      right: Space.xs,
+      left: Space.m,
+      right: Space.m,
     ),
     child: SizedBox(
       height: 48,
       child: Row(
         children: [
           if (onClose != null)
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              onPressed: onClose,
-              icon: Icon(closeIcon),
+            RoundButton(
+              label: MaterialLocalizations.of(context).closeButtonTooltip,
+              onTap: onClose!,
+              icon: closeIcon,
             ),
+          if (onClose != null) const SizedBox(width: 12),
           Expanded(
             child: Text(
               title ?? '',
@@ -112,6 +110,36 @@ class PanelHeader extends StatelessWidget {
           ...actions,
         ],
       ),
+    ),
+  );
+}
+
+/// A small round button with only an icon.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+
+  /// Read out, and shown when held.
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    excludeFromSemantics: true,
+    child: Press(
+      label: label,
+      style: PressStyle.wave,
+      color: context.colors.surface,
+      radius: 21,
+      onTap: onTap,
+      child: SizedBox.square(dimension: 42, child: Icon(icon, size: 21)),
     ),
   );
 }

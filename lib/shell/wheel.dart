@@ -4,16 +4,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../art/pictures.dart';
 import '../theme/tokens.dart';
 
 class WheelAction {
   const WheelAction({
-    required this.icon,
+    required this.picture,
     required this.label,
     required this.onChosen,
   });
 
-  final IconData icon;
+  final String picture;
 
   /// One short word. It has to fit inside a slice.
   final String label;
@@ -56,10 +57,10 @@ class _WheelButtonState extends State<WheelButton>
   Offset _centre = Offset.zero;
   bool _shown = false;
 
-  static const double _inner = 46;
+  static const double _inner = 44;
 
   double get _outer =>
-      math.min(172, MediaQuery.sizeOf(context).shortestSide / 2 - Space.s);
+      math.min(176, MediaQuery.sizeOf(context).shortestSide / 2 - Space.s);
 
   /// Where the half circle begins, going clockwise.
   double get _from =>
@@ -131,7 +132,6 @@ class _WheelButtonState extends State<WheelButton>
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return PopScope(
       canPop: !_shown,
       onPopInvokedWithResult: (popped, _) {
@@ -169,25 +169,7 @@ class _WheelButtonState extends State<WheelButton>
                       }),
                   ),
             },
-            child: Container(
-              width: WheelButton.size,
-              height: WheelButton.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.light,
-                boxShadow: [
-                  BoxShadow(
-                    color: c.light.withValues(alpha: 0.22),
-                    blurRadius: 18,
-                  ),
-                ],
-              ),
-              child: AnimatedRotation(
-                turns: _shown ? 0.125 : 0,
-                duration: Motion.quick,
-                child: Icon(Icons.add_rounded, size: 32, color: c.ground),
-              ),
-            ),
+            child: _Button(turned: _shown),
           ),
         ),
       ),
@@ -212,7 +194,7 @@ class _WheelButtonState extends State<WheelButton>
           builder: (context, _) {
             final t = Motion.curve.transform(_open.value);
             return ColoredBox(
-              color: c.ground.withValues(alpha: 0.72 * t),
+              color: AppColors.night.bg.withValues(alpha: 0.55 * t),
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -241,6 +223,12 @@ class _WheelButtonState extends State<WheelButton>
                       chosen: _chosen.value == i,
                       opacity: t,
                     ),
+                  // The button again, above the dimmed page.
+                  Positioned(
+                    left: _centre.dx - WheelButton.size / 2,
+                    top: _centre.dy - WheelButton.size / 2,
+                    child: _Button(turned: _shown),
+                  ),
                 ],
               ),
             );
@@ -258,9 +246,9 @@ class _WheelButtonState extends State<WheelButton>
     required double opacity,
   }) {
     final c = context.colors;
-    final color = (chosen ? c.ground : c.text).withValues(alpha: opacity);
-    const width = 64.0;
-    const height = 48.0;
+    final color = (chosen ? c.onCoral : c.text).withValues(alpha: opacity);
+    const width = 66.0;
+    const height = 58.0;
     return Positioned(
       left: at.dx - width / 2,
       top: at.dy - height / 2,
@@ -274,7 +262,15 @@ class _WheelButtonState extends State<WheelButton>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(action.icon, size: 22, color: color),
+            Opacity(
+              opacity: opacity,
+              child: AnimatedScale(
+                scale: chosen ? 1.16 : 1,
+                duration: Motion.quick,
+                curve: Motion.curve,
+                child: Art(action.picture, size: 32),
+              ),
+            ),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -288,6 +284,28 @@ class _WheelButtonState extends State<WheelButton>
       ),
     );
   }
+}
+
+/// The coral circle: a plus, or a cross while the wheel is open.
+class _Button extends StatelessWidget {
+  const _Button({required this.turned});
+
+  final bool turned;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: WheelButton.size,
+    height: WheelButton.size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: context.colors.coral,
+    ),
+    child: AnimatedRotation(
+      turns: turned ? 0.125 : 0,
+      duration: Motion.quick,
+      child: Icon(Icons.add_rounded, size: 34, color: context.colors.onCoral),
+    ),
+  );
 }
 
 class _WheelPainter extends CustomPainter {
@@ -309,7 +327,7 @@ class _WheelPainter extends CustomPainter {
   final int slices;
   final int? chosen;
   final double opacity;
-  final OnyxColors colors;
+  final AppColors colors;
 
   Path _ring(double start, double sweep) => Path()
     ..arcTo(Rect.fromCircle(center: centre, radius: outer), start, sweep, true)
@@ -323,38 +341,15 @@ class _WheelPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final light = colors.light;
-    final ring = _ring(from, math.pi);
-    final area = Rect.fromCircle(center: centre, radius: outer);
     canvas.drawPath(
-      ring,
-      Paint()..color = colors.raised.withValues(alpha: 0.97 * opacity),
+      _ring(from, math.pi),
+      Paint()..color = colors.bg.withValues(alpha: opacity),
     );
-    final slice = math.pi / slices;
     if (chosen case final i?) {
+      final slice = math.pi / slices;
       canvas.drawPath(
         _ring(from + slice * i, slice),
-        Paint()..color = light.withValues(alpha: opacity),
-      );
-    }
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          light.withValues(alpha: 0.45 * opacity),
-          light.withValues(alpha: 0.08 * opacity),
-        ],
-      ).createShader(area);
-    canvas.drawPath(ring, edge);
-    for (var i = 1; i < slices; i++) {
-      final angle = from + slice * i;
-      canvas.drawLine(
-        centre + Offset.fromDirection(angle, inner),
-        centre + Offset.fromDirection(angle, outer),
-        Paint()..color = light.withValues(alpha: 0.08 * opacity),
+        Paint()..color = colors.coral.withValues(alpha: opacity),
       );
     }
   }

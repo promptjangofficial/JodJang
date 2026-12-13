@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/money/money.dart';
+import 'package:jodjang/money/money.dart';
 
 void main() {
   test('groups thousands and hides empty satang', () {

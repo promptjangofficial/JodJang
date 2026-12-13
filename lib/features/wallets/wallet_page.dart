@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/jar.dart';
 import '../../data/day.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
-import '../../ui/amount.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../history/entry_list.dart';
+import '../home/scene.dart';
 import 'wallet_editor.dart';
 
 /// One wallet: its balance and everything that went through it.
@@ -26,6 +27,7 @@ class WalletPage extends ConsumerWidget {
         ?.where((w) => w.id == id)
         .firstOrNull;
     if (wallet == null) return const Scaffold();
+    final jar = jarOf(wallet, ref.watch(walletsProvider));
     return Scaffold(
       body: Column(
         children: [
@@ -34,21 +36,48 @@ class WalletPage extends ConsumerWidget {
             closeIcon: Icons.arrow_back_rounded,
             onClose: () => Navigator.pop(context),
             actions: [
-              IconButton(
-                tooltip: s.editWallet,
-                onPressed: () => showWalletEditor(context, wallet: wallet.row),
-                icon: const Icon(Icons.edit_outlined),
+              RoundButton(
+                label: s.editWallet,
+                onTap: () => showWalletEditor(context, wallet: wallet.row),
+                icon: Icons.edit_outlined,
               ),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.edge,
-              vertical: Space.s,
+            padding: const EdgeInsets.fromLTRB(
+              Space.l,
+              Space.m,
+              Space.l,
+              Space.m,
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Amount(wallet.balance, style: context.type.displayLarge),
+            child: Row(
+              children: [
+                Jar(
+                  level: jar.level,
+                  lid: jar.lid,
+                  picture: walletPicture(wallet.row.type),
+                  width: 78,
+                ),
+                const SizedBox(width: Space.l),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.walletTypeName(wallet.row.type),
+                        style: context.type.bodySmall,
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: CountedAmount(
+                          wallet.balance,
+                          style: context.type.displayLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(

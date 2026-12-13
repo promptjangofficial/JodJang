@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/pictures.dart';
 import '../../data/database.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
@@ -29,20 +30,28 @@ class CategoriesTab extends ConsumerWidget {
       ...all.where((c) => !c.hidden),
       ...all.where((c) => c.hidden),
     ];
-    Widget card(IconData icon, String label, VoidCallback onTap) => OnyxCard(
+    final style = context.type.titleMedium!.copyWith(height: 1.2);
+    Widget card(Widget mark, String label, VoidCallback onTap) => FlatCard(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          Icon(icon, size: 22),
+          mark,
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.type.titleMedium!.copyWith(height: 1.2),
-            ),
+            // A single word must not be broken in two, so it shrinks instead.
+            child: label.contains(' ')
+                ? Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(label, style: style),
+                  ),
           ),
         ],
       ),
@@ -52,7 +61,7 @@ class CategoriesTab extends ConsumerWidget {
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 240,
         mainAxisExtent:
-            40 + MediaQuery.textScalerOf(context).scale(1).clamp(1, 2) * 24,
+            48 + MediaQuery.textScalerOf(context).scale(1).clamp(1, 2) * 24,
         mainAxisSpacing: CardPage.gap,
         crossAxisSpacing: CardPage.gap,
       ),
@@ -60,7 +69,7 @@ class CategoriesTab extends ConsumerWidget {
       itemBuilder: (context, i) {
         if (i == 0) {
           return card(
-            Icons.add_rounded,
+            Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
             s.addCategory,
             () => showCategoryEditor(context, kind: kind),
           );
@@ -69,7 +78,7 @@ class CategoriesTab extends ConsumerWidget {
         return Opacity(
           opacity: c.hidden ? 0.45 : 1,
           child: card(
-            categoryIcon(c),
+            Art(c.icon, size: 40),
             s.category(c),
             () => showCategoryEditor(context, kind: kind, category: c),
           ),

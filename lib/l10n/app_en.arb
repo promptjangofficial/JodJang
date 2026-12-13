@@ -73,13 +73,13 @@
   "addCategory": "Add category",
   "editCategory": "Edit category",
   "categoryName": "Name",
-  "icon": "Icon",
+  "icon": "Picture",
   "hideCategory": "Hide category",
   "showCategory": "Show category",
   "language": "Language",
   "languageSystem": "Same as device",
-  "fullEffects": "Glass and light effects",
-  "fullEffectsBody": "Turn off if Onyx feels slow on this device.",
+  "fullEffects": "Animation",
+  "fullEffectsBody": "Turn off for an app that keeps still.",
   "backupSave": "Save a backup",
   "backupSaveBody": "Everything in one file. Keep a copy somewhere other than this device. Anyone who opens it can read it.",
   "backupRestore": "Restore a backup",
@@ -91,8 +91,8 @@
   "restoreTitle": "Replace everything?",
   "restoreConfirm": "Replace",
   "restored": "Backup restored",
-  "restoreNotBackup": "This file is not an Onyx backup, or it is damaged. Nothing was changed.",
-  "restoreTooNew": "This backup comes from a newer version of Onyx. Update the app first. Nothing was changed.",
+  "restoreNotBackup": "This file is not a JodJang backup, or it is damaged. Nothing was changed.",
+  "restoreTooNew": "This backup comes from a newer version of JodJang. Update the app first. Nothing was changed.",
   "csvDate": "Date",
   "csvTime": "Time",
   "csvAmount": "Amount",
@@ -155,5 +155,40 @@
         "type": "int"
       }
     }
-  }
+  },
+  "theme": "Theme",
+  "themeSystem": "Same as device",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "sayHello": "Tell me what you spent. I'll remember it.",
+  "sayToday": "You spent {amount} today.",
+  "@sayToday": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sayNothingToday": "Nothing spent today. I'm listening.",
+  "sayMonth": "{amount} went out this month.",
+  "@sayMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sayLast": "The last one was {title}, {amount}.",
+  "@sayLast": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sayMove": "Pick me up and put me anywhere you like.",
+  "sayNight": "Sleepy... All the coins are still here."
 }

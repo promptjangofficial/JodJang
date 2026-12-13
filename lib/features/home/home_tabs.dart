@@ -8,21 +8,20 @@ import '../../state/providers.dart';
 import '../../ui/card.dart';
 import '../../ui/page_list.dart';
 import 'home_cards.dart';
+import 'scene.dart';
 
 /// The cards on the home page. The page is drawn from a list of these, so
 /// re-ordering only has to change the list.
-enum HomeCard { stone, month, wallets, spending, latest }
+enum HomeCard { scene, month, spending, latest }
 
 class OverviewTab extends ConsumerWidget {
   const OverviewTab({
     super.key,
-    required this.onWallets,
     required this.onSpending,
     required this.onHistory,
     this.cards = HomeCard.values,
   });
 
-  final VoidCallback onWallets;
   final VoidCallback onSpending;
   final VoidCallback onHistory;
   final List<HomeCard> cards;
@@ -31,13 +30,12 @@ class OverviewTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final month = Period.month.around(ref.watch(todayProvider));
     return CardPage(
-      wide: [if (cards.contains(HomeCard.stone)) StoneCard(onTap: onWallets)],
+      wide: [if (cards.contains(HomeCard.scene)) const HomeScene()],
       cards: [
         for (final card in cards)
           ?switch (card) {
-            HomeCard.stone => null,
+            HomeCard.scene => null,
             HomeCard.month => MonthCard(onTap: onSpending),
-            HomeCard.wallets => WalletsCard(onTap: onWallets),
             HomeCard.spending => CategoriesCard(
               title: Strings.of(context).topSpending,
               kind: EntryKind.expense,
@@ -66,7 +64,7 @@ class ReportTab extends ConsumerWidget {
     final totals = ref.watch(totalsProvider(range)).value ?? noTotals;
     return CardPage(
       wide: [
-        OnyxCard(
+        FlatCard(
           child: Row(
             children: [
               Expanded(

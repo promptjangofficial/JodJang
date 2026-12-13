@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/features/entry/amount_input.dart';
-import 'package:onyx/money/money.dart';
+import 'package:jodjang/features/entry/amount_input.dart';
+import 'package:jodjang/money/money.dart';
 
 AmountInput type(String keys) =>
     keys.split('').fold(const AmountInput(), (a, k) => a.press(k));

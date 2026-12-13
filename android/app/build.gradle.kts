@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.promptjang.onyx"
+    namespace = "com.promptjang.jodjang"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.promptjang.onyx"
+        applicationId = "com.promptjang.jodjang"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

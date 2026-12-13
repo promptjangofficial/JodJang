@@ -2,20 +2,20 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/data/backup.dart';
-import 'package:onyx/data/database.dart';
-import 'package:onyx/data/day.dart';
-import 'package:onyx/data/ledger.dart';
-import 'package:onyx/money/entry_kind.dart';
-import 'package:onyx/money/money.dart';
-import 'package:onyx/preview.dart';
+import 'package:jodjang/data/backup.dart';
+import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/day.dart';
+import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/money/entry_kind.dart';
+import 'package:jodjang/money/money.dart';
+import 'package:jodjang/preview.dart';
 
 void main() {
-  late OnyxDatabase db;
+  late AppDatabase db;
   late Ledger ledger;
 
   setUp(() async {
-    db = OnyxDatabase(NativeDatabase.memory());
+    db = AppDatabase(NativeDatabase.memory());
     ledger = Ledger(db);
     await fillWithSamples(ledger);
   });
@@ -35,7 +35,7 @@ void main() {
 
   test('a backup brings everything back on another device', () async {
     final bytes = await Backup.write(db);
-    final other = OnyxDatabase(NativeDatabase.memory());
+    final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     await Ledger(other).addEntry(
       EntryDraft(
@@ -48,6 +48,16 @@ void main() {
     final backup = Backup.read(bytes);
     expect(backup.walletCount, 5);
     await backup.restoreTo(other);
+    expect(await summary(Ledger(other)), await summary(ledger));
+  });
+
+  test('a backup made under the old name Onyx can be restored', () async {
+    final text = utf8.decode(await Backup.write(db));
+    final old = text.replaceFirst('"app": "jodjang"', '"app": "onyx"');
+    expect(old, isNot(text));
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    await Backup.read(utf8.encode(old)).restoreTo(other);
     expect(await summary(Ledger(other)), await summary(ledger));
   });
 
@@ -85,7 +95,7 @@ void main() {
   });
 
   test('the table quotes text and disarms formulas', () async {
-    final empty = OnyxDatabase(NativeDatabase.memory());
+    final empty = AppDatabase(NativeDatabase.memory());
     addTearDown(empty.close);
     for (final (i, note) in ['a, "b"', '=1+1', 'ข้าว'].indexed) {
       await Ledger(empty).addEntry(

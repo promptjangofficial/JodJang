@@ -1,19 +1,19 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:onyx/data/database.dart';
-import 'package:onyx/data/day.dart';
-import 'package:onyx/data/ledger.dart';
-import 'package:onyx/data/wallet_type.dart';
-import 'package:onyx/money/entry_kind.dart';
-import 'package:onyx/money/money.dart';
+import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/day.dart';
+import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/money/entry_kind.dart';
+import 'package:jodjang/money/money.dart';
 
 void main() {
-  late OnyxDatabase db;
+  late AppDatabase db;
   late Ledger ledger;
   final noon = DateTime(2026, 12, 13, 12);
 
   setUp(() {
-    db = OnyxDatabase(NativeDatabase.memory());
+    db = AppDatabase(NativeDatabase.memory());
     ledger = Ledger(db, clock: () => noon);
   });
   tearDown(() => db.close());

@@ -27,7 +27,12 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
                 AppFrame.dockSpace + Space.s,
               )
             // Beside the dock, so it never covers the keypad on the right.
-            : EdgeInsets.fromLTRB(100, 0, width - 100 - 420, Space.m),
+            : EdgeInsets.fromLTRB(
+                AppFrame.railSpace + Space.m,
+                0,
+                width - AppFrame.railSpace - Space.m - 420,
+                Space.m,
+              ),
         action: action == null
             ? null
             : SnackBarAction(label: action, onPressed: onAction!),

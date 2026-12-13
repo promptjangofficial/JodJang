@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/gen/strings.dart';
 import '../../theme/tokens.dart';
+import '../../ui/press.dart';
 import 'amount_input.dart';
 
 /// Digits, plus and minus, and save under the thumb. Quicker than the system
@@ -38,7 +39,7 @@ class Keypad extends StatelessWidget {
         style: context.type.headlineMedium!.copyWith(
           height: 1,
           color: k == AmountInput.plus || k == AmountInput.minus
-              ? c.textSoft
+              ? c.coralStrong
               : null,
         ),
       ),
@@ -65,7 +66,8 @@ class Keypad extends StatelessWidget {
         _Key(
           height: keyHeight,
           label: s.save,
-          color: onSave == null ? c.raised : c.light,
+          color: onSave == null ? null : c.coral,
+          pops: true,
           onTap: onSave,
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -74,7 +76,7 @@ class Keypad extends StatelessWidget {
               child: Text(
                 s.save,
                 style: context.type.titleMedium!.copyWith(
-                  color: onSave == null ? c.textSoft : c.ground,
+                  color: onSave == null ? c.textSoft : c.onCoral,
                 ),
               ),
             ),
@@ -103,6 +105,7 @@ class _Key extends StatelessWidget {
     this.onLongPress,
     this.color,
     this.label,
+    this.pops = false,
   });
 
   final double height;
@@ -112,31 +115,26 @@ class _Key extends StatelessWidget {
   final Color? color;
   final String? label;
 
+  /// Answers with a ring. Digits only give way, they are tapped too quickly
+  /// for more.
+  final bool pops;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final shape = BorderRadius.circular(16);
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: label,
-      excludeSemantics: label != null,
-      onTap: onTap,
-      child: Container(
-        height: height - 6,
-        margin: const EdgeInsets.all(3),
-        child: Material(
-          color: color ?? c.light.withValues(alpha: 0.05),
-          borderRadius: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTapDown: onTap == null
-                ? null
-                : (_) => HapticFeedback.selectionClick(),
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Center(child: child),
-          ),
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Press(
+        label: label,
+        style: pops ? PressStyle.pop : PressStyle.wave,
+        answers: pops,
+        color: color ?? c.surface,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        onDown: HapticFeedback.selectionClick,
+        child: SizedBox(
+          height: height - 6,
+          child: Center(child: child),
         ),
       ),
     );

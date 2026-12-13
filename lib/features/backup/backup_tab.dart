@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/pictures.dart';
 import '../../data/backup.dart';
 import '../../data/day.dart';
 import '../../l10n/gen/strings.dart';
@@ -63,7 +64,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     final db = ref.read(ledgerProvider).db;
     return _save(
       s,
-      'onyx-backup-$_date.json',
+      'jodjang-backup-$_date.json',
       'application/json',
       () => Backup.write(db),
     );
@@ -73,7 +74,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     final db = ref.read(ledgerProvider).db;
     return _save(
       s,
-      'onyx-$_date.csv',
+      'jodjang-$_date.csv',
       'text/csv',
       () => writeCsv(
         db,
@@ -135,16 +136,15 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     Widget card(
-      IconData icon,
+      String picture,
       String title,
       String body,
       Future<void> Function(Strings) work,
-    ) => OnyxCard(
+    ) => FlatCard(
       onTap: _busy ? null : () => _run(work),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22),
+          Art(picture, size: 52, tinted: true),
           const SizedBox(width: Space.m),
           Expanded(
             child: Column(
@@ -161,19 +161,9 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     );
     return CardPage(
       cards: [
-        card(
-          Icons.file_download_outlined,
-          s.backupSave,
-          s.backupSaveBody,
-          _saveBackup,
-        ),
-        card(
-          Icons.settings_backup_restore_rounded,
-          s.backupRestore,
-          s.backupRestoreBody,
-          _restore,
-        ),
-        card(Icons.table_chart_outlined, s.csvSave, s.csvSaveBody, _saveCsv),
+        card('savings', s.backupSave, s.backupSaveBody, _saveBackup),
+        card('undo', s.backupRestore, s.backupRestoreBody, _restore),
+        card('receipt', s.csvSave, s.csvSaveBody, _saveCsv),
       ],
     );
   }

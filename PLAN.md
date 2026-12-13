@@ -1,8 +1,8 @@
-# Onyx plan
+# JodJang plan
 
 Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 
-`[ ]` to do, `[~]` in progress, `[x]` done and checked on the tablet. Every finished task is committed and pushed.
+`[ ]` to do, `[~]` in progress, `[x]` done and checked on the devices. Every finished task is committed and pushed.
 
 ## Decisions
 
@@ -12,7 +12,10 @@ Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Flutter, Android first. Phone and tablet layouts from the start. |
 | 2026-12-13 | Thai and English from the start. |
 | 2026-12-13 | Offline first. Online features wait for phase 7. |
-| 2026-12-13 | True black background. Glass comes from light and edges. Real blur only on the nav bar or one sheet, and off on weak devices. |
+| 2026-12-13 | ~~True black, glass, light and edges.~~ Replaced by the next three lines: it looked good but had no soul, and the blur cost 7 ms a frame on the phone. |
+| 2026-12-13 | The app is now called JodJang (จดจัง). It is a showcase for PromptJang: an offline app with everything a finance tracker should have. The repo moved to `promptjangofficial/JodJang`. |
+| 2026-12-13 | Design like promptjang.com: flat shapes, navy and coral, Mitr and Prompt, light and dark, no gradients, shadows or blur. More illustration than the site: every category and wallet type has its own drawing. |
+| 2026-12-13 | The parrot from the site lives in the app and shows what happens to the money: wallets are jars on a shelf, and it carries the coin when something is saved. It never makes anyone wait and never scolds. |
 | 2026-12-13 | Bank slips arrive through the share sheet, and the user confirms each one. No folder watching, no reading notifications. |
 | 2026-12-13 | Dock order: Home, History, +, Wallets, Settings. Tap + for the entry page, hold it for the wheel. |
 | 2026-12-13 | Every place has browser-style top tabs and sub-tabs. New features become tabs, not new places. |
@@ -44,10 +47,21 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] P1-9 Home: total, spent today, spent this month, wallets, latest entries
 - [x] P1-12 Dock with centre +, wheel, top tabs and sub-tabs, cards
 - [x] P1-10 Backup to a file and restore, CSV export
-- [~] P1-11 Speed check. Tablet: cold start 0.56 s, 10,000 entries scroll at 2 ms a frame. Phone (Redmi Note 14, 120 Hz, so 8.3 ms a frame): cold start 1.0 to 1.2 s
-  - Glass on: Home 10 ms, History 8 to 9 ms. Glass off: Home 3 ms (slowest tenth 10 ms), History 2.5 ms. The dock's blur costs about 7 ms
-  - [ ] Decide after the owner's phone test: cheaper glass, or glass off on slower phones
-  - [ ] Tapping the words beside the effects switch should turn it too
+- [x] P1-11 Speed check, see the redesign for the current numbers
+
+## Redesign: JodJang
+
+- [x] R-1 New name, app id and repo. Backups made by Onyx can still be restored
+- [x] R-2 Colours for light and dark, type, motion, the three answers to a touch
+- [x] R-3 Drawings for categories and wallet types, all in code, no image files
+- [x] R-4 The parrot: sits, looks, sleeps, talks, flies; can be picked up and put anywhere
+- [x] R-5 Home as a scene that follows the hour, with a jar for every wallet
+- [x] R-6 All pages, forms, dock, rail and wheel in the new style
+- [x] R-7 Theme and animation settings
+- [x] R-8 App icon and start screen
+- [ ] R-9 Show JodJang on promptjang.com, when the owner wants it there
+
+Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms.
 
 ## Phase 2: Daily comfort
 
@@ -86,8 +100,8 @@ Goal: use Onyx every day for real, without needing another app.
 ## Phase 6: Make it yours
 
 - [ ] P6-1 Re-order and hide home sections
-- [ ] P6-2 Themes
-- [ ] P6-3 Illustrations
+- [x] P6-2 Themes: light and dark came with the redesign
+- [x] P6-3 Illustrations: came with the redesign
 
 ## Phase 7: Online
 

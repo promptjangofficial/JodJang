@@ -27,14 +27,17 @@ class Backup {
   final List<CategoryRow> _categories;
   final List<EntryRow> _entries;
 
-  static const _app = 'onyx';
+  static const _app = 'jodjang';
+
+  /// What the app was called before. Its backups can still be restored.
+  static const _oldApp = 'onyx';
   static const _version = 1;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
 
   /// Everything the user has entered. Deleted entries are left out.
-  static Future<Uint8List> write(OnyxDatabase db) => db.transaction(() async {
+  static Future<Uint8List> write(AppDatabase db) => db.transaction(() async {
     final wallets = await db.select(db.wallets).get();
     final categories = await db.select(db.categories).get();
     final entries = await (db.select(
@@ -97,7 +100,9 @@ class Backup {
   static Backup read(List<int> bytes) {
     try {
       final file = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
-      if (file['app'] != _app) throw const NotABackup();
+      if (file['app'] != _app && file['app'] != _oldApp) {
+        throw const NotABackup();
+      }
       if ((file['version']! as int) > _version) throw const BackupTooNew();
       List<T> list<T>(String name, T Function(Map<String, Object?>) read) => [
         for (final item in file[name]! as List<Object?>)
@@ -162,7 +167,7 @@ class Backup {
 
   /// Replaces what is in [db]. When anything does not fit, nothing changes
   /// and [NotABackup] is thrown.
-  Future<void> restoreTo(OnyxDatabase db) async {
+  Future<void> restoreTo(AppDatabase db) async {
     if (_wallets.isEmpty) throw const NotABackup();
     try {
       await db.transaction(() async {
@@ -184,7 +189,7 @@ class Backup {
 /// All entries as a table, oldest first. [header] and the functions give the
 /// words in the language of the app.
 Future<Uint8List> writeCsv(
-  OnyxDatabase db, {
+  AppDatabase db, {
   required List<String> header,
   required String Function(EntryKind) kind,
   required String Function(WalletRow) wallet,

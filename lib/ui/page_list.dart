@@ -18,7 +18,7 @@ class CardPage extends StatelessWidget {
   final List<Widget> wide;
   final List<Widget> cards;
 
-  static const double gap = 12;
+  static const double gap = 14;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

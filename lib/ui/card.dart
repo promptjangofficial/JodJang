@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../art/parrot_stage.dart';
 import '../theme/tokens.dart';
-import 'glass.dart';
+import 'effects.dart';
+import 'press.dart';
 
-/// The building block of every page: a piece of polished stone with a lit
-/// edge. Costs no blur, so a page can hold as many as it needs.
-class OnyxCard extends StatelessWidget {
-  const OnyxCard({
+/// The building block of every page: a flat panel. The parrot can be put down
+/// on top of any of them.
+class FlatCard extends StatelessWidget {
+  const FlatCard({
     super.key,
     required this.child,
     this.title,
     this.trailing,
     this.onTap,
     this.padding = const EdgeInsets.all(Space.m),
-    this.behind,
+    this.color,
   });
 
   final Widget child;
@@ -23,108 +25,75 @@ class OnyxCard extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final EdgeInsets padding;
+  final Color? color;
 
-  /// Drawn under the content, up to the edges of the card.
-  final Widget? behind;
-
-  static const double radius = 24;
+  static const double radius = Corner.l;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final shape = BorderRadius.circular(radius);
-    Widget content = Padding(padding: padding, child: child);
+    final fill = color ?? c.surface;
+    Widget content = child;
     if (title != null) {
       content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              padding.left,
-              padding.top,
-              padding.right,
-              0,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title!,
-                    style: context.type.titleMedium!.copyWith(
-                      color: c.textSoft,
-                    ),
-                  ),
-                ),
-                ?trailing,
-              ],
-            ),
+          Row(
+            children: [
+              Expanded(child: Text(title!, style: context.type.titleMedium)),
+              ?trailing,
+            ],
           ),
-          Padding(
-            padding: padding.copyWith(top: Space.s),
-            child: child,
-          ),
+          const SizedBox(height: Space.s),
+          child,
         ],
       );
     }
-    return ClipRRect(
-      borderRadius: shape,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(c.slab, c.light, 0.07)!,
-              c.slab,
-              Color.lerp(c.slab, c.ground, 0.4)!,
-            ],
-            stops: const [0, 0.45, 1],
-          ),
-        ),
-        child: CustomPaint(
-          foregroundPainter: LitEdge(light: c.light, radius: radius),
-          child: Stack(
-            children: [
-              if (behind case final behind?) Positioned.fill(child: behind),
-              Material(
-                type: MaterialType.transparency,
-                child: onTap == null
-                    ? content
-                    : InkWell(onTap: onTap, child: content),
+    content = Padding(padding: padding, child: content);
+    return Perch(
+      child: onTap == null
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(radius),
               ),
-            ],
-          ),
-        ),
-      ),
+              child: content,
+            )
+          : Press(
+              onTap: onTap,
+              style: PressStyle.marks,
+              color: fill,
+              radius: radius,
+              child: content,
+            ),
     );
   }
 }
 
-/// How far along something is, as a groove filled with light.
+/// How far along something is: a thick flat line.
 class ProgressLine extends StatelessWidget {
-  const ProgressLine(this.value, {super.key, this.color});
+  const ProgressLine(this.value, {super.key, this.color, this.height = 10});
 
   /// From 0 to 1. Anything outside is drawn as empty or full.
   final double value;
   final Color? color;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fill = color ?? c.light;
+    final round = BorderRadius.circular(height / 2);
     return SizedBox(
-      height: 6,
+      height: height,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.light.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(3),
-        ),
+        decoration: BoxDecoration(color: c.border, borderRadius: round),
         child: TweenAnimationBuilder(
-          tween: Tween<double>(end: value.isFinite ? value.clamp(0, 1) : 0),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : Motion.move,
+          tween: Tween<double>(
+            begin: 0,
+            end: value.isFinite ? value.clamp(0, 1) : 0,
+          ),
+          duration: Effects.span(context, Motion.long),
           curve: Motion.curve,
           builder: (_, v, _) => Align(
             alignment: Alignment.centerLeft,
@@ -132,10 +101,8 @@ class ProgressLine extends StatelessWidget {
               widthFactor: v,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(3),
-                  gradient: LinearGradient(
-                    colors: [fill.withValues(alpha: 0.55), fill],
-                  ),
+                  borderRadius: round,
+                  color: color ?? c.coral,
                 ),
                 child: const SizedBox.expand(),
               ),

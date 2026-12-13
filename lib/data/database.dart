@@ -85,8 +85,8 @@ class Preferences extends Table {
 }
 
 @DriftDatabase(tables: [Wallets, Categories, Entries, Preferences])
-class OnyxDatabase extends _$OnyxDatabase {
-  OnyxDatabase(super.executor);
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.executor);
 
   @override
   int get schemaVersion => 1;

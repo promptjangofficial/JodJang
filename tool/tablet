@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, install and look at Onyx on the tablet.
+# Build, install and look at JodJang on the tablet.
 #   tool/tablet run [preview|stress]   build (profile), install, start.
 #                                 preview: sample data. stress: 10,000 entries and frame times
 #   tool/tablet shot NAME         screenshot to build/shots/NAME.png
@@ -9,9 +9,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-SERIAL="${ONYX_DEVICE:-SERIAL}"
+SERIAL="${JODJANG_DEVICE:-SERIAL}"
 ADB=("$ANDROID_HOME/platform-tools/adb" -s "$SERIAL")
-APP=com.promptjang.onyx
+APP=com.promptjang.jodjang
 "${ADB[@]}" get-state >/dev/null 2>&1 || { echo "Device $SERIAL not found. Set the tablet's USB mode to File transfer." >&2; exit 1; }
 sh_() { "${ADB[@]}" shell "$@"; }
 fix_home() { sh_ am force-stop com.miui.home; } # HyperOS keeps stale gesture zones after a size change
@@ -20,7 +20,7 @@ case "${1:-}" in
   run)
     target=lib/main.dart; stress=false
     case "${2:-}" in preview) target=lib/preview.dart ;; stress) target=lib/preview.dart; stress=true ;; esac
-    flutter build apk --profile --target-platform android-arm64 -t "$target" --dart-define=ONYX_STRESS=$stress
+    flutter build apk --profile --target-platform android-arm64 -t "$target" --dart-define=JODJANG_STRESS=$stress
     "${ADB[@]}" install -r build/app/outputs/flutter-apk/app-profile.apk
     sh_ input keyevent KEYCODE_WAKEUP
     sh_ am force-stop $APP; sh_ am start -W -n $APP/.MainActivity | grep -E 'Status|TotalTime' ;;

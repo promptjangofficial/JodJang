@@ -43,7 +43,7 @@ const seedIncome = [
 /// What a new database starts with: a cash wallet, so the first entry can be
 /// made right away, and the ready-made categories. Ids are fixed, so the same
 /// ready-made records match up between devices.
-Future<void> seed(OnyxDatabase db) async {
+Future<void> seed(AppDatabase db) async {
   final now = DateTime.now();
   await db.batch((b) {
     b.insert(

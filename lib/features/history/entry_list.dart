@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/pictures.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -14,6 +15,7 @@ import '../../ui/card.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
+import '../../ui/press.dart';
 import '../entry/open_entry.dart';
 
 /// Entries grouped into a card per day, newest first. Loads more while
@@ -64,7 +66,7 @@ class _EntryListState extends ConsumerState<EntryList> {
       return ListView(
         padding: pageInsets(context),
         children: [
-          OnyxCard(
+          FlatCard(
             child: Empty(title: s.noEntriesTitle, body: s.noEntriesBody),
           ),
         ],
@@ -95,7 +97,7 @@ class _EntryListState extends ConsumerState<EntryList> {
           final net = sum == null ? Money.zero : sum.income - sum.expense;
           return Padding(
             padding: const EdgeInsets.only(bottom: CardPage.gap),
-            child: OnyxCard(
+            child: FlatCard(
               title: s.dayName(day, today),
               trailing: net.isZero
                   ? null
@@ -142,11 +144,12 @@ class EntryRowTile extends StatelessWidget {
       _ when walletId == null => null,
       final to => to.id == walletId ? '+' : '−',
     };
-    return InkWell(
+    return Press(
       onTap: () => openEntry(context, entry: entry),
-      borderRadius: BorderRadius.circular(12),
+      style: PressStyle.marks,
+      radius: Corner.s,
       child: AmountRow(
-        mark: Icon(entryIcon(entry), size: 22, color: context.colors.textSoft),
+        mark: Art(entryPicture(entry), size: 42, tinted: true),
         title: s.entryTitle(entry),
         detail: s.entryDetail(entry),
         amount: Amount(entry.amount, kind: entry.row.kind, sign: sign),

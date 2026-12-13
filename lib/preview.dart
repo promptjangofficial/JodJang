@@ -20,17 +20,17 @@ import 'money/money.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final db = OnyxDatabase(NativeDatabase.memory());
+  final db = AppDatabase(NativeDatabase.memory());
   final ledger = Ledger(db);
   await fillWithSamples(ledger);
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
   }
-  await startOnyx(db);
+  await startApp(db);
 }
 
-const _stress = bool.fromEnvironment('ONYX_STRESS');
+const _stress = bool.fromEnvironment('JODJANG_STRESS');
 
 Future<void> _fillWithThousands(Ledger ledger) =>
     ledger.db.transaction(() async {
@@ -65,7 +65,7 @@ void _logFrames() {
     String ms(double part) =>
         (times[(times.length * part).floor()] / 1000).toStringAsFixed(1);
     debugPrint(
-      'onyx-frames n=${times.length} half=${ms(0.5)}ms 90%=${ms(0.9)}ms '
+      'jodjang-frames n=${times.length} half=${ms(0.5)}ms 90%=${ms(0.9)}ms '
       '99%=${ms(0.99)}ms worst=${(times.last / 1000).toStringAsFixed(1)}ms',
     );
     times.clear();
