@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
+import '../data/rhythm.dart';
 import '../data/wallet_type.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
@@ -78,11 +79,34 @@ extension Names on Strings {
         : '${category(e.category)}, ${wallet(e.wallet)}';
   }
 
+  /// The line something that comes back is recognised by.
+  String repeatTitle(Repeat r) {
+    if (r.row.note.isNotEmpty) return r.row.note;
+    return r.category == null ? kind(r.row.kind) : category(r.category);
+  }
+
+  String repeatWallets(Repeat r) => switch (r.toWallet) {
+    null => wallet(r.wallet),
+    final to => '${wallet(r.wallet)} → ${wallet(to)}',
+  };
+
+  String rhythm(Rhythm rhythm) => switch (rhythm) {
+    Rhythm.week => everyWeek,
+    Rhythm.month => everyMonth,
+    Rhythm.quarter => everyQuarter,
+    Rhythm.year => everyYear,
+  };
+
   /// Today, yesterday, or the date. The year shows when it is another one,
   /// counted the Thai way in Thai.
   String dayName(Day day, Day today) {
     if (day == today) return this.today;
     if (day == today.plusDays(-1)) return yesterday;
+    return dateName(day, today);
+  }
+
+  /// The date, also when it is today.
+  String dateName(Day day, Day today) {
     final date = DateFormat('EEE d MMM', localeName).format(day.date);
     if (day.date.year == today.date.year) return date;
     return '$date ${localeName == 'th' ? day.date.year + 543 : day.date.year}';
@@ -123,6 +147,9 @@ String walletPicture(WalletType type) => switch (type) {
   WalletType.investment => 'investment',
   WalletType.other => 'wallet',
 };
+
+String repeatPicture(Repeat r) =>
+    r.row.kind == EntryKind.transfer ? 'transfer' : r.category?.icon ?? 'other';
 
 String entryPicture(Entry e) => switch (e.row.kind) {
   EntryKind.transfer => 'transfer',

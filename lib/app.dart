@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
+import 'features/repeats/reminders.dart';
 import 'features/settings/settings.dart';
 import 'l10n/gen/strings.dart';
 import 'shell/app_frame.dart';
@@ -15,7 +16,10 @@ import 'ui/toast.dart';
 
 /// Opens the data and starts the app. The saved settings are read first, so
 /// the first frame is already in the right language.
-Future<void> startApp(AppDatabase db) async {
+Future<void> startApp(
+  AppDatabase db, {
+  Reminders reminders = const Reminders(),
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
   final ledger = Ledger(db);
@@ -25,6 +29,7 @@ Future<void> startApp(AppDatabase db) async {
       overrides: [
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
+        remindersProvider.overrideWithValue(reminders),
       ],
       child: const JodJangApp(),
     ),

@@ -275,5 +275,51 @@
   "budgetsEmptyTitle": "No budgets yet",
   "budgetsEmptyBody": "Choose how much to spend in a month, on everything or on one category. It starts again on the 1st.",
   "removeBudget": "Remove budget",
-  "budgetRemoved": "Budget removed"
+  "budgetRemoved": "Budget removed",
+  "recurring": "Recurring",
+  "addRecurring": "Add recurring entry",
+  "editRecurring": "Edit recurring entry",
+  "recurringEmptyTitle": "Nothing recurring yet",
+  "recurringEmptyBody": "Rent, salary, Netflix: set it up once. On the day it waits on the home page until you confirm it.",
+  "recurringAmount": "How much?",
+  "recurringName": "Name",
+  "recurringNameHint": "Rent, Netflix, salary",
+  "howOften": "How often?",
+  "everyWeek": "Every week",
+  "everyMonth": "Every month",
+  "everyQuarter": "Every 3 months",
+  "everyYear": "Every year",
+  "nextTime": "Next time",
+  "remindMe": "Remind me at 9:00",
+  "reminders": "Reminders",
+  "remindNever": "No reminder",
+  "remindSameDay": "On the day",
+  "remindBefore": "{days, plural, =1{1 day before} other{{days} days before}}",
+  "@remindBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderBody": "{amount}, due {date}",
+  "@reminderBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersOff": "Notifications are off",
+  "remindersOffBody": "Tap to turn them on, so reminders can appear.",
+  "openSettings": "Settings",
+  "due": "Due",
+  "confirm": "Confirm",
+  "skipOnce": "Skip this time",
+  "skipped": "Skipped this time",
+  "removeRecurring": "Remove",
+  "recurringRemoved": "Recurring entry removed"
 }

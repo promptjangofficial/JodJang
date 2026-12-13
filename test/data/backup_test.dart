@@ -30,6 +30,9 @@ void main() {
           '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
     for (final b in await l.watchBudgets(allDays).first)
       '${b.category?.seedKey} ${b.limit.satang} ${b.spent.satang}',
+    for (final r in await l.watchRepeats().first)
+      '${r.row.rhythm} ${r.row.firstDay} ${r.row.nextDay} ${r.row.remindDays} '
+          '${r.amount.satang} ${r.wallet.name} ${r.category?.seedKey} ${r.row.note}',
   ];
 
   test('a backup brings everything back on another device', () async {
@@ -60,14 +63,28 @@ void main() {
     expect(await summary(Ledger(other)), await summary(ledger));
   });
 
-  test('a backup from before budgets can be restored', () async {
-    final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
-          ..['version'] = 2
-          ..remove('budgets');
-    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
-    expect(await ledger.watchBudgets(allDays).first, isEmpty);
-    expect(await ledger.watchWallets().first, hasLength(5));
+  test('backups from before budgets and what comes back still fit', () async {
+    for (final (version, missing) in [
+      (2, ['budgets', 'repeats']),
+      (3, ['repeats']),
+    ]) {
+      final file = jsonDecode(
+        utf8.decode(await Backup.write(db)),
+      ) as Map<String, Object?>;
+      file['version'] = version;
+      missing.forEach(file.remove);
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await fillWithSamples(Ledger(other));
+      await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(other);
+      final restored = Ledger(other);
+      expect(
+        await restored.watchBudgets(allDays).first,
+        version == 2 ? isEmpty : isNotEmpty,
+      );
+      expect(await restored.watchRepeats().first, isEmpty);
+      expect(await restored.watchWallets().first, hasLength(5));
+    }
   });
 
   test('files that are not backups are refused', () {

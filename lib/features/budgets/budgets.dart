@@ -73,24 +73,9 @@ class BudgetsTab extends ConsumerWidget {
                 showBudgetEditor(context, category: b.category, limit: b.limit),
             child: BudgetLine(b),
           ),
-        FlatCard(
+        AddCard(
+          label: s.addBudget,
           onTap: () => _add(context, budgets, categories),
-          child: Row(
-            children: [
-              SizedBox.square(
-                dimension: 42,
-                child: Icon(
-                  Icons.add_rounded,
-                  color: context.colors.coral,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(s.addBudget, style: context.type.titleMedium),
-              ),
-            ],
-          ),
         ),
       ],
     );

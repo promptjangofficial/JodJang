@@ -8,6 +8,7 @@ import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
 import 'ledger.dart';
+import 'rhythm.dart';
 import 'wallet_type.dart';
 
 /// The file is not a backup, or something in it is missing or damaged.
@@ -22,12 +23,19 @@ class BackupTooNew implements Exception {
 
 /// The contents of a backup file, read and checked but not yet in use.
 class Backup {
-  Backup._(this._wallets, this._categories, this._entries, this._budgets);
+  Backup._(
+    this._wallets,
+    this._categories,
+    this._entries,
+    this._budgets,
+    this._repeats,
+  );
 
   final List<WalletRow> _wallets;
   final List<CategoryRow> _categories;
   final List<EntryRow> _entries;
   final List<BudgetRow> _budgets;
+  final List<RepeatRow> _repeats;
 
   static const _app = 'jodjang';
 
@@ -35,8 +43,9 @@ class Backup {
   static const _oldApp = 'onyx';
 
   /// Goes up when a file can have something that older versions do not know.
-  /// 2 brought balance corrections, 3 budgets.
-  static const _version = 3;
+  /// 2 brought balance corrections, 3 budgets, 4 what
+  /// comes back.
+  static const _version = 4;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -51,6 +60,9 @@ class Backup {
     final budgets = await (db.select(
       db.budgets,
     )..where((b) => b.deletedAt.isNull())).get();
+    final repeats = await (db.select(
+      db.repeats,
+    )..where((r) => r.deletedAt.isNull())).get();
     final text = const JsonEncoder.withIndent(' ').convert({
       'app': _app,
       'version': _version,
@@ -105,6 +117,23 @@ class Backup {
             ..._times(b.createdAt, b.updatedAt),
           },
       ],
+      'repeats': [
+        for (final r in repeats)
+          {
+            'id': r.id,
+            'kind': r.kind.name,
+            'amount': r.amount,
+            'walletId': r.walletId,
+            'toWalletId': r.toWalletId,
+            'categoryId': r.categoryId,
+            'note': r.note,
+            'rhythm': r.rhythm.name,
+            'firstDay': r.firstDay,
+            'nextDay': r.nextDay,
+            'remindDays': r.remindDays,
+            ..._times(r.createdAt, r.updatedAt),
+          },
+      ],
     });
     return utf8.encode(text);
   });
@@ -120,7 +149,8 @@ class Backup {
       if (file['app'] != _app && file['app'] != _oldApp) {
         throw const NotABackup();
       }
-      if ((file['version']! as int) > _version) throw const BackupTooNew();
+      final version = file['version']! as int;
+      if (version > _version) throw const BackupTooNew();
       List<T> list<T>(String name, T Function(Map<String, Object?>) read) => [
         for (final item in file[name]! as List<Object?>)
           read(item! as Map<String, Object?>),
@@ -170,7 +200,7 @@ class Backup {
             updatedAt: _time(m['updatedAt']),
           ),
         ),
-        (file['version']! as int) < 3
+        version < 3
             ? const []
             : list(
                 'budgets',
@@ -178,6 +208,26 @@ class Backup {
                   id: m['id']! as String,
                   categoryId: m['categoryId'] as String?,
                   amount: m['amount']! as int,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
+        version < 4
+            ? const []
+            : list(
+                'repeats',
+                (m) => RepeatRow(
+                  id: m['id']! as String,
+                  kind: EntryKind.values.byName(m['kind']! as String),
+                  amount: m['amount']! as int,
+                  walletId: m['walletId']! as String,
+                  toWalletId: m['toWalletId'] as String?,
+                  categoryId: m['categoryId'] as String?,
+                  note: m['note']! as String,
+                  rhythm: Rhythm.values.byName(m['rhythm']! as String),
+                  firstDay: m['firstDay']! as int,
+                  nextDay: m['nextDay']! as int,
+                  remindDays: m['remindDays'] as int?,
                   createdAt: _time(m['createdAt']),
                   updatedAt: _time(m['updatedAt']),
                 ),
@@ -202,6 +252,7 @@ class Backup {
       await db.transaction(() async {
         await db.delete(db.entries).go();
         await db.delete(db.budgets).go();
+        await db.delete(db.repeats).go();
         await db.delete(db.categories).go();
         await db.delete(db.wallets).go();
         await db.batch((b) {
@@ -209,6 +260,7 @@ class Backup {
           b.insertAll(db.categories, _categories);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
+          b.insertAll(db.repeats, _repeats);
         });
       });
     } on Object {

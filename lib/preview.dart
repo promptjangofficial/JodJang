@@ -12,7 +12,9 @@ import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 import 'data/database.dart';
+import 'data/day.dart';
 import 'data/ledger.dart';
+import 'data/rhythm.dart';
 import 'data/seed.dart';
 import 'data/wallet_type.dart';
 import 'money/entry_kind.dart';
@@ -124,6 +126,42 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
   await ledger.setBudget('seed-food', const Money.baht(3000));
   await ledger.setBudget('seed-shopping', const Money.baht(1000));
   await ledger.setBudget('seed-transport', const Money.baht(800));
+
+  Future<void> comesBack(
+    int inDays,
+    EntryKind kind,
+    int satang,
+    String wallet,
+    String category,
+    String note, {
+    Rhythm rhythm = Rhythm.month,
+    int? remindDays = 0,
+  }) => ledger.addRepeat(
+    RepeatDraft(
+      kind: kind,
+      amount: Money(satang),
+      walletId: wallet,
+      categoryId: 'seed-$category',
+      note: note,
+      rhythm: rhythm,
+      next: Day.of(today).plusDays(inDays),
+      remindDays: remindDays,
+    ),
+  );
+  await comesBack(-1, out, 59900, kbank, 'phone', 'เน็ตบ้าน');
+  await comesBack(0, out, 14900, next, 'subscriptions', 'Spotify');
+  await comesBack(2, out, 91200, kbank, 'bills', 'ค่าไฟ', remindDays: 3);
+  await comesBack(17, EntryKind.income, 2800000, kbank, 'salary', 'เงินเดือน');
+  await comesBack(
+    140,
+    out,
+    1250000,
+    kbank,
+    'fees',
+    'ประกันรถ',
+    rhythm: Rhythm.year,
+    remindDays: null,
+  );
 
   await add(40, 9, EntryKind.income, 2800000, kbank, category: 'salary');
   await add(38, 12, out, 450000, kbank, category: 'home', note: 'ค่าห้อง');

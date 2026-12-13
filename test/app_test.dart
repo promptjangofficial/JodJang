@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/app.dart';
 import 'package:jodjang/art/parrot.dart';
 import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -26,6 +29,7 @@ Future<Ledger> open(
   Size size, {
   bool samples = false,
   bool started = true,
+  Reminders reminders = const Reminders(),
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -47,6 +51,7 @@ Future<Ledger> open(
       overrides: [
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
+        remindersProvider.overrideWithValue(reminders),
       ],
       child: const JodJangApp(),
     ),
@@ -87,6 +92,26 @@ Future<List<EntryRow>> entries(WidgetTester tester, Ledger ledger) async {
   return rows.where((e) => e.deletedAt == null).toList().reversed.toList();
 }
 
+/// Remembers what Android would have been given.
+class FakeReminders extends Reminders {
+  List<Reminder> all = const [];
+  bool allows = false;
+  VoidCallback? opened;
+
+  @override
+  Future<void> set(List<Reminder> all, {required String channel}) async =>
+      this.all = all;
+
+  @override
+  Future<bool> allowed() async => allows;
+
+  @override
+  Future<bool> allow() async => allows;
+
+  @override
+  void onOpened(VoidCallback? then) => opened = then;
+}
+
 void main() {
   const sizes = {
     'small phone': Size(320, 600),
@@ -103,7 +128,7 @@ void main() {
         ('History', ['Spending', 'Income', 'Transfers']),
         ('Wallets', ['Categories']),
         ('Settings', ['Backup']),
-        ('Home', ['Spending', 'Income', 'Budgets']),
+        ('Home', ['Spending', 'Income', 'Budgets', 'Recurring']),
       ]) {
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
@@ -111,6 +136,11 @@ void main() {
         for (final tab in tabs) {
           await tap(tester, find.text(tab).first);
           expect(tester.takeException(), isNull, reason: '$place, $tab');
+        }
+        if (place == 'Home') {
+          await tap(tester, find.text('Add recurring entry'));
+          expect(tester.takeException(), isNull, reason: 'editor');
+          await tap(tester, find.byTooltip('Close'));
         }
         if (place == 'History') {
           await tap(tester, searchTab);
@@ -450,6 +480,113 @@ void main() {
     expect(find.text('No budgets yet'), findsOneWidget);
     await tap(tester, find.text('Undo'));
     expect(find.text('฿635 left'), findsOneWidget);
+  });
+
+  testWidgets('what comes back is set up, then waits to be confirmed', (
+    tester,
+  ) async {
+    final reminders = FakeReminders();
+    final ledger = await open(tester, phone, reminders: reminders);
+    expect(find.text('Due'), findsNothing);
+    await tap(tester, find.text('Recurring'));
+    await tap(tester, find.text('Add recurring entry'));
+    await tester.enterText(find.byType(TextField).first, '419');
+    await tester.enterText(find.byType(TextField).last, 'Netflix');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Subscriptions'));
+    await tap(tester, find.text('Save'));
+    expect(find.text('Every month, Today'), findsOneWidget);
+    expect(
+      find.text('Notifications are off'),
+      findsWidgets,
+      reason: 'a reminder is on, but Android does not show it',
+    );
+    expect(await entries(tester, ledger), isEmpty);
+
+    final today = Day.of(DateTime.now());
+    final next = Rhythm.month.after(today, today);
+    expect(reminders.all.first.day, today);
+    expect(reminders.all.first.title, 'Netflix');
+    expect(reminders.all.first.body, startsWith('฿419, due '));
+    expect(reminders.all, hasLength(9));
+
+    await tap(tester, find.text('Overview'));
+    expect(find.text('Due'), findsOneWidget);
+    final confirm = find.bySemanticsLabel('Confirm: Netflix');
+    await tap(tester, confirm);
+    expect(find.text('Due'), findsNothing);
+    final saved = (await entries(tester, ledger)).single;
+    expect((saved.amount, saved.note), (41900, 'Netflix'));
+    expect(saved.categoryId, 'seed-subscriptions');
+    expect(reminders.all.first.day, next);
+
+    await tap(tester, find.text('Undo'));
+    expect(confirm, findsOneWidget);
+    expect(await entries(tester, ledger), isEmpty);
+    expect(reminders.all.first.day, today);
+
+    reminders.allows = true;
+    await tap(tester, find.text('Wallets').last);
+    reminders.opened!();
+    await tester.pumpAndSettle();
+    expect(confirm, findsOneWidget, reason: 'a tapped reminder opens Home');
+  });
+
+  testWidgets('what is due can be changed or skipped first', (tester) async {
+    final ledger = await open(tester, phone);
+    final today = Day.of(DateTime.now());
+    final due = today.plusDays(-3);
+    await read(
+      tester,
+      ledger.addRepeat(
+        RepeatDraft(
+          kind: EntryKind.expense,
+          amount: const Money.baht(900),
+          walletId: 'seed-cash',
+          note: 'Power',
+          rhythm: Rhythm.week,
+          next: due,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Power'));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.bySemanticsLabel('Erase last digit'));
+      await tester.pump();
+    }
+    await tester.tap(find.text('8'));
+    await tester.tap(find.text('7'));
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+    await tap(tester, saveKey);
+    final saved = (await entries(tester, ledger)).single;
+    expect((saved.amount, saved.day), (87500, due.number));
+    expect(find.text('Due'), findsNothing, reason: 'next is in four days');
+
+    await tap(tester, find.text('Undo'));
+    await tap(tester, find.text('Power'));
+    await tap(tester, find.byTooltip('Skip this time'));
+    expect(find.text('Due'), findsNothing);
+    expect(await entries(tester, ledger), isEmpty);
+    await tap(tester, find.text('Undo'));
+    expect(find.text('Due'), findsOneWidget);
+
+    await tap(tester, find.text('Recurring'));
+    await tap(tester, find.text('Power'));
+    await tap(tester, find.text('Remove'));
+    expect(find.text('Nothing recurring yet'), findsOneWidget);
+    await tap(tester, find.text('Undo'));
+    expect(find.text('Power'), findsOneWidget);
+
+    await tap(tester, find.text('Power'));
+    await tester.enterText(find.byType(TextField).last, '');
+    await tap(tester, find.text('Save'));
+    expect(
+      find.text('Expense'),
+      findsOneWidget,
+      reason: 'without a name or category it still says what it is',
+    );
   });
 
   testWidgets('language and effects are saved', (tester) async {

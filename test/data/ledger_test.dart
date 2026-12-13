@@ -4,6 +4,7 @@ import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -333,6 +334,107 @@ void main() {
       ledger.setBudget('seed-food', Money.zero),
       throwsA(anything),
     );
+  });
+
+  group('what comes back', () {
+    RepeatDraft rent({int next = 20261231, int? remindDays = 0}) => RepeatDraft(
+      kind: EntryKind.expense,
+      amount: const Money.baht(4500),
+      walletId: 'seed-cash',
+      categoryId: 'seed-home',
+      note: ' ค่าห้อง ',
+      rhythm: Rhythm.month,
+      next: Day(next),
+      remindDays: remindDays,
+    );
+    Future<Repeat> only() async => (await ledger.watchRepeats().first).single;
+    Future<Money> cash() async =>
+        (await ledger.watchWallets().first).single.balance;
+
+    test('adds nothing until it is confirmed, and then once', () async {
+      await ledger.addRepeat(rent());
+      final due = await only();
+      expect(due.row.note, 'ค่าห้อง');
+      expect(await cash(), Money.zero);
+
+      final draft = due.draft(DateTime(2027, 1, 2, 9, 30));
+      expect(draft.happenedAt, DateTime(2026, 12, 31, 9, 30));
+      expect(await ledger.confirmRepeat(due, draft), isNotNull);
+      expect(await ledger.confirmRepeat(due, draft), isNull);
+      expect(await cash(), const Money.baht(-4500));
+      expect((await only()).next, const Day(20270131));
+
+      await ledger.skipRepeat(await only());
+      await ledger.skipRepeat(await only());
+      expect((await only()).next, const Day(20270331));
+      expect(await cash(), const Money.baht(-4500));
+    });
+
+    test('confirming and skipping can be taken back', () async {
+      await ledger.addRepeat(rent());
+      final due = await only();
+      final id = await ledger.confirmRepeat(due, due.draft(noon));
+      await ledger.reopenRepeat(due, entryId: id);
+      expect((await only()).next, due.next);
+      expect(await cash(), Money.zero);
+      expect(await ledger.skipRepeat(due), isTrue);
+      await ledger.reopenRepeat(due);
+      expect((await only()).next, due.next);
+    });
+
+    test('paid ahead is written down now', () async {
+      await ledger.addRepeat(rent());
+      expect((await only()).draft(noon).happenedAt, noon);
+    });
+
+    test('an entry that cannot be saved does not move it on', () async {
+      await ledger.addRepeat(rent());
+      final due = await only();
+      await expectLater(
+        ledger.confirmRepeat(
+          due,
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: Money.zero,
+            walletId: 'seed-cash',
+            happenedAt: noon,
+          ),
+        ),
+        throwsA(anything),
+      );
+      expect((await only()).next, due.next);
+    });
+
+    test(
+      'changing the amount keeps the 31st, changing the day moves it',
+      () async {
+        await ledger.addRepeat(rent());
+        await ledger.skipRepeat(await only());
+        await ledger.skipRepeat(await only());
+        final february = await only();
+        expect(february.next, const Day(20270228));
+        await ledger.changeRepeat(
+          february.row,
+          rent(next: 20270228, remindDays: 3),
+        );
+        expect((await only()).shownFrom, const Day(20270225));
+        await ledger.skipRepeat(await only());
+        expect((await only()).next, const Day(20270331));
+        await ledger.changeRepeat((await only()).row, rent(next: 20270305));
+        await ledger.skipRepeat(await only());
+        expect((await only()).next, const Day(20270405));
+      },
+    );
+
+    test('a removed one is gone, and can come back', () async {
+      final id = await ledger.addRepeat(rent());
+      final due = await only();
+      await ledger.deleteRepeat(id);
+      expect(await ledger.watchRepeats().first, isEmpty);
+      expect(await ledger.confirmRepeat(due, due.draft(noon)), isNull);
+      await ledger.restoreRepeat(id);
+      expect((await only()).next, due.next);
+    });
   });
 
   test('watching picks up new entries', () async {

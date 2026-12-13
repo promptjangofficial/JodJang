@@ -7,6 +7,7 @@ import '../money/money.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
+import 'rhythm.dart';
 import 'wallet_type.dart';
 
 @immutable
@@ -84,6 +85,74 @@ class Budget {
 
   /// Below zero when more was spent.
   Money get left => limit - spent;
+}
+
+/// An entry that comes back, with the wallets and category it points to.
+@immutable
+class Repeat {
+  const Repeat({
+    required this.row,
+    required this.wallet,
+    this.toWallet,
+    this.category,
+  });
+
+  final RepeatRow row;
+  final WalletRow wallet;
+  final WalletRow? toWallet;
+  final CategoryRow? category;
+
+  String get id => row.id;
+  Money get amount => Money(row.amount);
+  Day get next => Day(row.nextDay);
+
+  /// From this day on it waits to be confirmed.
+  Day get shownFrom => next.plusDays(-(row.remindDays ?? 0));
+
+  /// The entry it becomes when nothing is changed. What was due earlier gets
+  /// the day it was due, what is paid ahead gets [now].
+  EntryDraft draft(DateTime now) {
+    final due = next.date;
+    return EntryDraft(
+      kind: row.kind,
+      amount: amount,
+      walletId: row.walletId,
+      toWalletId: row.toWalletId,
+      categoryId: row.categoryId,
+      note: row.note,
+      happenedAt: next.number < Day.of(now).number
+          ? DateTime(due.year, due.month, due.day, now.hour, now.minute)
+          : now,
+    );
+  }
+}
+
+/// Everything the user fills in for something that comes back.
+@immutable
+class RepeatDraft {
+  const RepeatDraft({
+    required this.kind,
+    required this.amount,
+    required this.walletId,
+    required this.rhythm,
+    required this.next,
+    this.toWalletId,
+    this.categoryId,
+    this.note = '',
+    this.remindDays,
+  });
+
+  final EntryKind kind;
+  final Money amount;
+  final String walletId;
+  final String? toWalletId;
+  final String? categoryId;
+  final String note;
+  final Rhythm rhythm;
+  final Day next;
+
+  /// Null for no reminder.
+  final int? remindDays;
 }
 
 /// How many entries there are, and what they add up to.
@@ -479,6 +548,135 @@ class Ledger {
           ),
         );
   }
+
+  // ---------------------------------------------------------------- repeats
+
+  /// Everything that comes back, what is due first on top.
+  Stream<List<Repeat>> watchRepeats() {
+    final from = db.alias(db.wallets, 'f');
+    final to = db.alias(db.wallets, 't');
+    final r = db.repeats;
+    final query =
+        db.select(r).join([
+            innerJoin(from, from.id.equalsExp(r.walletId)),
+            leftOuterJoin(to, to.id.equalsExp(r.toWalletId)),
+            leftOuterJoin(
+              db.categories,
+              db.categories.id.equalsExp(r.categoryId),
+            ),
+          ])
+          ..where(r.deletedAt.isNull())
+          ..orderBy([
+            OrderingTerm.asc(r.nextDay),
+            OrderingTerm.asc(r.createdAt),
+            OrderingTerm.asc(r.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          Repeat(
+            row: row.readTable(r),
+            wallet: row.readTable(from),
+            toWallet: row.readTableOrNull(to),
+            category: row.readTableOrNull(db.categories),
+          ),
+      ],
+    );
+  }
+
+  Future<String> addRepeat(RepeatDraft draft) async {
+    final id = _uuid.v7();
+    await db
+        .into(db.repeats)
+        .insert(
+          _repeatColumns(draft).copyWith(
+            id: Value(id),
+            firstDay: Value(draft.next.number),
+            createdAt: Value(_now()),
+          ),
+        );
+    return id;
+  }
+
+  /// Keeps counting from the same first day, unless the days themselves are
+  /// changed.
+  Future<void> changeRepeat(RepeatRow old, RepeatDraft draft) {
+    final same = draft.next.number == old.nextDay && draft.rhythm == old.rhythm;
+    return (db.update(db.repeats)..where((r) => r.id.equals(old.id))).write(
+      _repeatColumns(draft).copyWith(
+        firstDay: same ? const Value.absent() : Value(draft.next.number),
+      ),
+    );
+  }
+
+  RepeatsCompanion _repeatColumns(RepeatDraft d) {
+    final transfer = d.kind == EntryKind.transfer;
+    return RepeatsCompanion(
+      kind: Value(d.kind),
+      amount: Value(d.amount.satang),
+      walletId: Value(d.walletId),
+      toWalletId: Value(transfer ? d.toWalletId : null),
+      categoryId: Value(transfer ? null : d.categoryId),
+      note: Value(d.note.trim()),
+      rhythm: Value(d.rhythm),
+      nextDay: Value(d.next.number),
+      remindDays: Value(d.remindDays),
+      updatedAt: Value(_now()),
+    );
+  }
+
+  Future<void> deleteRepeat(String id) => _setRepeatDeleted(id, _now());
+
+  Future<void> restoreRepeat(String id) => _setRepeatDeleted(id, null);
+
+  Future<void> _setRepeatDeleted(String id, DateTime? at) =>
+      (db.update(db.repeats)..where((r) => r.id.equals(id))).write(
+        RepeatsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// Adds the entry and moves on to the next day, or does neither. Null when
+  /// this day was already dealt with, such as by a second tap.
+  Future<String?> confirmRepeat(Repeat repeat, EntryDraft draft) =>
+      db.transaction(
+        () async => await skipRepeat(repeat) ? addEntry(draft) : null,
+      );
+
+  /// Moves on to the next day without an entry. False when this day was
+  /// already dealt with.
+  Future<bool> skipRepeat(Repeat repeat) async {
+    final row = repeat.row;
+    final changed =
+        await (db.update(db.repeats)..where(
+              (r) =>
+                  r.id.equals(row.id) &
+                  r.nextDay.equals(row.nextDay) &
+                  r.deletedAt.isNull(),
+            ))
+            .write(
+              RepeatsCompanion(
+                nextDay: Value(
+                  row.rhythm.after(Day(row.firstDay), repeat.next).number,
+                ),
+                updatedAt: Value(_now()),
+              ),
+            );
+    return changed > 0;
+  }
+
+  /// Takes back [confirmRepeat] or [skipRepeat]: it waits again for the day
+  /// it was on.
+  Future<void> reopenRepeat(Repeat repeat, {String? entryId}) => db.transaction(
+    () async {
+      if (entryId != null) await deleteEntry(entryId);
+      await (db.update(db.repeats)..where((r) => r.id.equals(repeat.id))).write(
+        RepeatsCompanion(
+          firstDay: Value(repeat.row.firstDay),
+          nextDay: Value(repeat.row.nextDay),
+          updatedAt: Value(_now()),
+        ),
+      );
+    },
+  );
 
   // ------------------------------------------------------------ preferences
 

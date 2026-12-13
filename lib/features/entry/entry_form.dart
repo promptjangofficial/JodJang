@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/parrot.dart';
 import '../../art/parrot_stage.dart';
-import '../../art/pictures.dart';
-import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -15,15 +12,14 @@ import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/chip.dart';
-import '../../ui/effects.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
-import '../../ui/press.dart';
 import '../../ui/toast.dart';
+import '../repeats/confirm.dart';
 import '../settings/settings.dart';
-import '../wallets/wallet_editor.dart';
 import 'amount_input.dart';
+import 'entry_parts.dart';
 import 'keypad.dart';
 
 /// Everything about one entry. Opens as a page on a phone and stays open
@@ -33,6 +29,7 @@ class EntryForm extends ConsumerStatefulWidget {
     super.key,
     this.kind = EntryKind.expense,
     this.entry,
+    this.repeat,
     this.onClose,
     this.onDone,
   });
@@ -41,6 +38,9 @@ class EntryForm extends ConsumerStatefulWidget {
 
   /// The entry to change. Null makes a new one.
   final Entry? entry;
+
+  /// What came back, to be confirmed with this form.
+  final Repeat? repeat;
 
   /// Shows a close button.
   final VoidCallback? onClose;
@@ -55,7 +55,9 @@ class EntryForm extends ConsumerStatefulWidget {
 class _EntryFormState extends ConsumerState<EntryForm> {
   late EntryKind _kind;
   late AmountInput _amount;
-  late final _note = TextEditingController(text: widget.entry?.row.note);
+  late final _note = TextEditingController(
+    text: widget.entry?.row.note ?? widget.repeat?.row.note,
+  );
 
   /// Keeps the note field, and with it the keyboard, when the form changes
   /// its layout to make room for that keyboard.
@@ -78,6 +80,16 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     _wallet = e?.row.walletId;
     _toWallet = e?.row.toWalletId;
     _category = e?.row.categoryId;
+    if (widget.repeat case final r?) {
+      _kind = r.row.kind;
+      _amount = AmountInput.of(r.amount);
+      _wallet = r.row.walletId;
+      _toWallet = r.row.toWalletId;
+      _category = r.row.categoryId;
+      if (r.next.number < ref.read(todayProvider).number) {
+        _when = r.draft(DateTime.now()).happenedAt;
+      }
+    }
   }
 
   @override
@@ -92,24 +104,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     for (final w in ref.watch(allWalletsProvider).value ?? const <Wallet>[])
       if (!w.row.hidden ||
           w.id == widget.entry?.row.walletId ||
-          w.id == widget.entry?.row.toWalletId)
+          w.id == widget.entry?.row.toWalletId ||
+          w.id == widget.repeat?.row.walletId ||
+          w.id == widget.repeat?.row.toWalletId)
         w,
   ];
-
-  ({String? from, String? to}) _places(List<Wallet> wallets) {
-    if (wallets.isEmpty) return (from: null, to: null);
-    final ids = [for (final w in wallets) w.id];
-    final last = ref.read(settingsProvider).lastWallet;
-    final from = ids.contains(_wallet)
-        ? _wallet!
-        : ids.contains(last)
-        ? last!
-        : ids.first;
-    final to = _toWallet != from && ids.contains(_toWallet)
-        ? _toWallet
-        : ids.where((id) => id != from).firstOrNull;
-    return (from: from, to: to);
-  }
 
   Future<void> _save(String from, String? to) async {
     if (_saving) return;
@@ -128,6 +127,18 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
       day: _when == null && widget.entry != null ? _day : null,
     );
+    if (widget.repeat case final r?) {
+      final done = await confirmRepeat(
+        context,
+        ref,
+        r,
+        draft,
+        after: Motion.move,
+      );
+      if (!mounted) return;
+      if (!done) return setState(() => _saving = false);
+      return widget.onDone?.call();
+    }
     try {
       if (widget.entry case final e?) {
         await ledger.changeEntry(e.row.id, draft);
@@ -164,6 +175,15 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       _category = null;
       _when = null;
     });
+    widget.onDone?.call();
+  }
+
+  Future<void> _skip(Repeat r) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final done = await skipRepeat(context, ref, r);
+    if (!mounted) return;
+    if (!done) return setState(() => _saving = false);
     widget.onDone?.call();
   }
 
@@ -227,7 +247,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final wallets = _wallets;
-    final (:from, :to) = _places(wallets);
+    final (:from, :to) = pickWallets(
+      wallets,
+      from: _wallet,
+      to: _toWallet,
+      otherwise: ref.read(settingsProvider).lastWallet,
+    );
     final transfer = _kind == EntryKind.transfer;
     final ready =
         !_saving &&
@@ -237,8 +262,18 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
     final header = PanelHeader(
       onClose: widget.onClose,
-      title: widget.entry == null ? s.addEntry : s.editEntry,
+      title: widget.repeat != null
+          ? s.confirm
+          : widget.entry == null
+          ? s.addEntry
+          : s.editEntry,
       actions: [
+        if (widget.repeat case final r?)
+          RoundButton(
+            label: s.skipOnce,
+            onTap: () => _skip(r),
+            icon: Icons.skip_next_rounded,
+          ),
         if (widget.entry case final e?)
           RoundButton(
             label: s.delete,
@@ -249,7 +284,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     );
     final kinds = Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, 0),
-      child: _Kinds(kind: _kind, onChanged: _setKind),
+      child: KindSwitch(kind: _kind, onChanged: _setKind),
     );
     final details = Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
@@ -285,76 +320,36 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       onSave: ready ? () => _save(from, to) : null,
     );
 
-    Widget walletLine(String? chosen, ValueChanged<String> onChosen) =>
-        ChipLine(
-          children: [
-            for (final w in wallets)
-              ChoiceTile(
-                picture: walletPicture(w.row.type),
-                label: s.wallet(w.row),
-                selected: w.id == chosen,
-                onTap: () => onChosen(w.id),
-              ),
-            ChoiceTile(
-              icon: Icons.add_rounded,
-              label: wallets.length < 3 ? s.addWallet : '',
-              onTap: () => showWalletEditor(context),
-            ),
-          ],
-        );
-
-    final choices = transfer
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Label(s.fromWallet),
-              walletLine(
-                from,
-                (id) => setState(() {
-                  // Choosing the other side swaps the two.
-                  if (id == to) _toWallet = from;
-                  _wallet = id;
-                }),
-              ),
-              _Label(s.toWallet),
-              if (wallets.length < 2)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.m,
-                    0,
-                    Space.m,
-                    Space.s,
-                  ),
-                  child: Text(
-                    s.needTwoWallets,
-                    style: context.type.bodyMedium!.copyWith(
-                      color: context.colors.textSoft,
-                    ),
-                  ),
-                ),
-              walletLine(
-                to,
-                (id) => setState(() {
-                  if (id == from) _wallet = to;
-                  _toWallet = id;
-                }),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              walletLine(from, (id) => setState(() => _wallet = id)),
-              const SizedBox(height: Space.s),
-              _Categories(
-                categories: ref.watch(categoriesProvider(_kind)),
-                current: widget.entry?.category,
-                chosen: _category,
-                onChosen: (id) =>
-                    setState(() => _category = id == _category ? null : id),
-              ),
-            ],
-          );
+    final choices = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        WalletPicker(
+          wallets: wallets,
+          transfer: transfer,
+          from: from,
+          to: to,
+          onFrom: (id) => setState(() {
+            // Choosing the other side swaps the two.
+            if (transfer && id == to) _toWallet = from;
+            _wallet = id;
+          }),
+          onTo: (id) => setState(() {
+            if (id == from) _wallet = to;
+            _toWallet = id;
+          }),
+        ),
+        if (!transfer) ...[
+          const SizedBox(height: Space.s),
+          CategoryGrid(
+            categories: ref.watch(categoriesProvider(_kind)),
+            current: widget.entry?.category ?? widget.repeat?.category,
+            chosen: _category,
+            onChosen: (id) =>
+                setState(() => _category = id == _category ? null : id),
+          ),
+        ],
+      ],
+    );
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -399,90 +394,6 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ],
         );
       },
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, Space.s),
-    child: Text(text, style: context.type.bodySmall),
-  );
-}
-
-/// Expense, income or transfer, in one groove with a sliding marker.
-class _Kinds extends StatelessWidget {
-  const _Kinds({required this.kind, required this.onChanged});
-
-  final EntryKind kind;
-  final ValueChanged<EntryKind> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final s = Strings.of(context);
-    const all = [EntryKind.expense, EntryKind.income, EntryKind.transfer];
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(23),
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: Effects.span(context, Motion.move),
-            curve: Motion.curve,
-            alignment: Alignment(-1 + all.indexOf(kind).toDouble(), 0),
-            child: FractionallySizedBox(
-              widthFactor: 1 / all.length,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: switch (kind) {
-                    EntryKind.expense => Dye.coral,
-                    EntryKind.income => Dye.sky,
-                    _ => Dye.yellow,
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              for (final k in all)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: k == kind,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(k),
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            s.kind(k),
-                            style: context.type.labelLarge!.copyWith(
-                              color: k == kind ? Dye.navy : c.textSoft,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }
@@ -581,86 +492,6 @@ class _SumState extends State<_Sum> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Categories extends StatelessWidget {
-  const _Categories({
-    required this.categories,
-    required this.current,
-    required this.chosen,
-    required this.onChosen,
-  });
-
-  final List<CategoryRow> categories;
-
-  /// The category the entry already has, which may be hidden by now.
-  final CategoryRow? current;
-  final String? chosen;
-  final ValueChanged<String> onChosen;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Strings.of(context);
-    final c = context.colors;
-    final all = [
-      ...categories,
-      if (current case final current?
-          when current.hidden && current.id == chosen)
-        current,
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.m - 3),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final columns = math.max(4, box.maxWidth ~/ 92);
-          final width = box.maxWidth / columns;
-          return Wrap(
-            children: [
-              for (final category in all)
-                SizedBox(
-                  width: width,
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Press(
-                      selected: category.id == chosen,
-                      color: category.id == chosen ? c.coralSoft : c.surface,
-                      border: category.id == chosen
-                          ? c.coral
-                          : c.coral.withValues(alpha: 0),
-                      onTap: () => onChosen(category.id),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 2,
-                        ),
-                        child: Column(
-                          children: [
-                            Art(category.icon, size: 38),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                s.category(category),
-                                maxLines: 1,
-                                style: context.type.labelMedium!.copyWith(
-                                  color: category.id == chosen
-                                      ? c.text
-                                      : c.textSoft,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
       ),
     );
   }

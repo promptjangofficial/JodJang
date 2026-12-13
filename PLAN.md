@@ -24,6 +24,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | One public app for offline and online, not two builds. Online features stay off until the user signs in, and offline stays complete. The server is private, in its own repo, and holds the AI prompts, billing and every API key. |
 | 2026-12-13 | Fixing a balance adds a correction that can be seen and undone. It never counts as spending or income. |
 | 2026-12-13 | A budget is for a calendar month, for one category or for all spending. Nothing carries over. Going over is shown as a number, in the same colours as staying under. |
+| 2026-12-13 | What comes back never adds an entry by itself. It waits on the home page until the user confirms, changes or skips it. Reminders come at 9:00, may be a few minutes late, and are our own small piece of Android code instead of a package. |
 
 ## Phase 0: Foundation
 
@@ -77,7 +78,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] P2-1 Search and filters: a tab in History that looks in notes, categories, wallets and amounts, by date, wallet and category
 - [x] P2-2 Fix a wallet's balance when it doesn't match reality
 - [x] P2-3 Budgets: a monthly limit for a category or for all spending, as a tab and a card in Home
-- [ ] P2-4 Recurring entries and bills, with reminders
+- [x] P2-4 Recurring entries and bills, with reminders: a tab in Home, and a card with what is due
 - [ ] P2-5 Quick notes and shopping list; turn a ticked item into an expense
 - [ ] P2-6 App lock and hide amounts
 - [ ] P2-7 Home screen widget for adding an entry

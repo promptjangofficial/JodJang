@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
+import 'rhythm.dart';
 import 'schema_versions.dart';
 import 'seed.dart';
 import 'wallet_type.dart';
@@ -90,6 +91,40 @@ class Budgets extends Table with Record {
   List<String> get customConstraints => ['CHECK (amount > 0)'];
 }
 
+/// An entry that comes back, such as rent or a salary. It never adds anything
+/// by itself: the user confirms it each time.
+@DataClassName('RepeatRow')
+class Repeats extends Table with Record {
+  TextColumn get kind => textEnum<EntryKind>()();
+
+  /// Satang, what it usually is.
+  IntColumn get amount => integer()();
+  TextColumn get walletId => text().references(Wallets, #id)();
+  TextColumn get toWalletId => text().nullable().references(Wallets, #id)();
+  TextColumn get categoryId => text().nullable().references(Categories, #id)();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get rhythm => textEnum<Rhythm>()();
+
+  /// The day all others are counted from, as yyyymmdd.
+  IntColumn get firstDay => integer()();
+
+  /// The earliest day that is neither confirmed nor skipped yet.
+  IntColumn get nextDay => integer()();
+
+  /// How many days ahead to remind. Null for never.
+  IntColumn get remindDays => integer().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (amount > 0)',
+    "CHECK ((kind = 'transfer') = (to_wallet_id IS NOT NULL))",
+    'CHECK (to_wallet_id IS NULL OR to_wallet_id <> wallet_id)',
+    "CHECK (kind <> 'transfer' OR category_id IS NULL)",
+    'CHECK (next_day >= first_day)',
+  ];
+}
+
 /// Choices about the app itself.
 @DataClassName('PreferenceRow')
 class Preferences extends Table {
@@ -100,12 +135,14 @@ class Preferences extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Wallets, Categories, Entries, Budgets, Preferences])
+@DriftDatabase(
+  tables: [Wallets, Categories, Entries, Budgets, Repeats, Preferences],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -117,6 +154,7 @@ class AppDatabase extends _$AppDatabase {
     // to a table run `tool/schema`, then add the step here.
     onUpgrade: stepByStep(
       from1To2: (m, schema) => m.createTable(schema.budgets),
+      from2To3: (m, schema) => m.createTable(schema.repeats),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

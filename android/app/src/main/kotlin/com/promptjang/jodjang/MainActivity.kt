@@ -1,18 +1,26 @@
 package com.promptjang.jodjang
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/** Saves and opens files through Android's file picker. See files.dart. */
+/**
+ * Saves and opens files through Android's file picker, see files.dart, and
+ * passes on reminders, see reminders.dart.
+ */
 class MainActivity : FlutterActivity() {
     private var waiting: MethodChannel.Result? = null
     private var toSave: ByteArray? = null
+    private var reminders: MethodChannel? = null
+    private var asking: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,6 +45,57 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        reminders = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/reminders").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "set" -> {
+                        Reminders.set(applicationContext, call.argument("list")!!, call.argument("channel")!!)
+                        result.success(null)
+                    }
+                    "allowed" -> result.success(Reminders.allowed(this@MainActivity))
+                    "allow" -> allow(result)
+                    "settings" -> {
+                        openSettings()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    /** Asks at most once at a time. Android itself stops asking after two refusals. */
+    private fun allow(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 || Reminders.allowed(this) || asking != null) {
+            result.success(Reminders.allowed(this))
+            return
+        }
+        asking = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != ASK) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+            return
+        }
+        asking?.success(Reminders.allowed(this))
+        asking = null
+    }
+
+    private fun openSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
+        startActivity(intent)
+    }
+
+    /** A reminder was tapped while the app was open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(Reminders.OPENED, false)) reminders?.invokeMethod("opened", null)
     }
 
     private fun pick(request: Int, result: MethodChannel.Result, intent: Intent) {
@@ -105,6 +164,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val SAVE = 7001
         const val OPEN = 7002
+        const val ASK = 7003
         const val LARGEST = 64 * 1024 * 1024
     }
 }

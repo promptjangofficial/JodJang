@@ -3,4 +3,6 @@
     <color name="icon">#1E293B</color>
     <!-- The page colour of the app, so that nothing flashes at the start. -->
     <color name="page">#F8FAFC</color>
+    <!-- Dye.coral in lib/theme/tokens.dart -->
+    <color name="reminder">#FF6B4A</color>
 </resources>

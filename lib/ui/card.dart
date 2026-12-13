@@ -71,6 +71,29 @@ class FlatCard extends StatelessWidget {
   }
 }
 
+/// Makes one more of what the other cards show.
+class AddCard extends StatelessWidget {
+  const AddCard({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FlatCard(
+    onTap: onTap,
+    child: Row(
+      children: [
+        SizedBox.square(
+          dimension: 42,
+          child: Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label, style: context.type.titleMedium)),
+      ],
+    ),
+  );
+}
+
 /// How far along something is: a thick flat line.
 class ProgressLine extends StatelessWidget {
   const ProgressLine(this.value, {super.key, this.color, this.height = 10});

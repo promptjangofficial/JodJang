@@ -109,6 +109,20 @@ final budgetsProvider = StreamProvider<List<Budget>>(
       .watchBudgets(Period.month.around(ref.watch(todayProvider))),
 );
 
+/// Everything that comes back, what is due first on top.
+final repeatsProvider = StreamProvider<List<Repeat>>(
+  (ref) => ref.watch(ledgerProvider).watchRepeats(),
+);
+
+/// What waits to be confirmed: it is due, or its reminder has come.
+final dueProvider = Provider<List<Repeat>>((ref) {
+  final today = ref.watch(todayProvider);
+  return [
+    for (final r in ref.watch(repeatsProvider).value ?? const <Repeat>[])
+      if (r.shownFrom.number <= today.number) r,
+  ];
+});
+
 const Totals noTotals = (income: Money.zero, expense: Money.zero);
 
 final categoryTotalsProvider = StreamProvider.autoDispose

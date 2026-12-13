@@ -16,6 +16,8 @@ import '../features/history/entry_list.dart';
 import '../features/history/search_tab.dart';
 import '../features/home/home_tabs.dart';
 import '../features/home/scene.dart';
+import '../features/repeats/reminders.dart';
+import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
 import '../features/wallets/wallet_editor.dart';
@@ -78,9 +80,13 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   /// What the parrot says next when it is tapped.
   int _remark = 0;
 
+  late final Reminders _reminders;
+
   @override
   void initState() {
     super.initState();
+    _reminders = ref.read(remindersProvider)
+      ..onOpened(() => _go(Place.home, 0));
     if (ref.read(settingsProvider).started) return;
     // The very first time, start with an entry: that is what the app is for.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -88,6 +94,12 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       ref.read(settingsProvider.notifier).setStarted();
       if (!_twoPane) showEntryPanel(context);
     });
+  }
+
+  @override
+  void dispose() {
+    _reminders.onOpened(null);
+    super.dispose();
   }
 
   bool get _twoPane =>
@@ -168,6 +180,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               builder: (i) => ReportTab(kind: kind, period: periods[i]),
             ),
           PlaceTab(label: s.budgets, builder: (_) => const BudgetsTab()),
+          PlaceTab(label: s.recurring, builder: (_) => const RepeatsTab()),
         ];
       case Place.history:
         final today = ref.watch(todayProvider);
@@ -405,37 +418,39 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     }
     return EntryPlace(
       open: _openEntry,
-      child: Scaffold(
-        // The keyboard only ever belongs to a form, which makes room for it
-        // by itself.
-        resizeToAvoidBottomInset: false,
-        body: Listener(
-          onPointerDown: (e) =>
-              ref.read(parrotStageProvider).touched(e.position),
-          child: Stack(
-            children: [
-              Positioned.fill(child: body),
-              Positioned.fill(
-                child: ParrotLayer(
-                  homes: [
-                    if (_place == Place.home) HomeScene.branch,
-                    _place.name,
-                  ],
-                  page: EdgeInsets.only(
-                    top: media.padding.top + 52,
-                    left: rail ? AppFrame.railSpace + media.padding.left : 0,
-                    right: beside
-                        ? AppFrame.formSpace + media.padding.right
-                        : 0,
-                    bottom: rail
-                        ? 0
-                        : AppFrame.dockSpace + media.padding.bottom,
+      child: ReminderKeeper(
+        child: Scaffold(
+          // The keyboard only ever belongs to a form, which makes room for it
+          // by itself.
+          resizeToAvoidBottomInset: false,
+          body: Listener(
+            onPointerDown: (e) =>
+                ref.read(parrotStageProvider).touched(e.position),
+            child: Stack(
+              children: [
+                Positioned.fill(child: body),
+                Positioned.fill(
+                  child: ParrotLayer(
+                    homes: [
+                      if (_place == Place.home) HomeScene.branch,
+                      _place.name,
+                    ],
+                    page: EdgeInsets.only(
+                      top: media.padding.top + 52,
+                      left: rail ? AppFrame.railSpace + media.padding.left : 0,
+                      right: beside
+                          ? AppFrame.formSpace + media.padding.right
+                          : 0,
+                      bottom: rail
+                          ? 0
+                          : AppFrame.dockSpace + media.padding.bottom,
+                    ),
+                    drowsy: DayPart.at(DateTime.now().hour) == DayPart.night,
+                    remark: () => _sayNext(s),
                   ),
-                  drowsy: DayPart.at(DateTime.now().hour) == DayPart.night,
-                  remark: () => _sayNext(s),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

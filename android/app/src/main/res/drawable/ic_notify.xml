@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The parrot of ic_parrot.xml as one flat shape. Android only uses where it
+     is filled, so the face is a hole. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="-34" android:translateY="-24">
+        <path android:fillColor="#FFFFFF" android:pathData="M62 62C52 74 50 100 54 128C70 126 94 116 99 92C100 84 99 76 96 70C88 72 74 70 62 62Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M65.0 50A21.0 21.0 0 1 1 107.0 50A21.0 21.0 0 1 1 65.0 50ZM87 47A6 6 0 1 0 99 47A6 6 0 1 0 87 47Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M106 37C118 37 126 47 123 58C122 65 117 70 111 71C113 65 112 60 108 57C111 51 111 43 106 37Z" />
+    </group>
+</vector>
