@@ -65,6 +65,24 @@ class _WheelButtonState extends State<WheelButton>
   double get _from =>
       widget.direction == AxisDirection.up ? math.pi : -math.pi / 2;
 
+  Size? _screen;
+
+  /// The wheel is placed where the button was, so it closes when the screen
+  /// turns.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    if (_screen != null && _screen != screen && _shown) {
+      _shown = false;
+      _open.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_shown) _portal.hide();
+      });
+    }
+    _screen = screen;
+  }
+
   @override
   void dispose() {
     _open.dispose();
@@ -106,6 +124,7 @@ class _WheelButtonState extends State<WheelButton>
   }
 
   void _run(int i) {
+    if (!_shown) return;
     _hide();
     widget.actions[i].onChosen();
   }
@@ -342,5 +361,8 @@ class _WheelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WheelPainter old) =>
-      old.chosen != chosen || old.opacity != opacity || old.centre != centre;
+      old.chosen != chosen ||
+      old.opacity != opacity ||
+      old.centre != centre ||
+      old.outer != outer;
 }

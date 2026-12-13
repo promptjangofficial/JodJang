@@ -98,8 +98,10 @@ class _WalletCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: Space.s),
-          ProgressLine(share),
-          const SizedBox(height: 6),
+          if (!wallet.row.hidden) ...[
+            ProgressLine(share),
+            const SizedBox(height: 6),
+          ],
           Text(
             wallet.row.hidden
                 ? s.walletTypeName(wallet.row.type)

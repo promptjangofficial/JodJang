@@ -44,7 +44,7 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] P1-9 Home: total, spent today, spent this month, wallets, latest entries
 - [x] P1-12 Dock with centre +, wheel, top tabs and sub-tabs, cards
 - [x] P1-10 Backup to a file and restore, CSV export
-- [ ] P1-11 Speed check on tablet, then on the phone
+- [~] P1-11 Speed check: done on the tablet (cold start 0.56 s; 10,000 entries scroll at 2 ms a frame, worst 9 ms). Still to do on the phone
 
 ## Phase 2: Daily comfort
 

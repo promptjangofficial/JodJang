@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/entry_kind.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
@@ -45,7 +46,7 @@ class _EntryListState extends ConsumerState<EntryList> {
 
   bool _more(ScrollNotification n) {
     if (n.metrics.extentAfter < 800 && _entries?.length == _limit) {
-      setState(() => _limit += _step * 2);
+      setState(() => _limit *= 2);
     }
     return false;
   }
@@ -75,9 +76,11 @@ class _EntryListState extends ConsumerState<EntryList> {
       if (days.isEmpty || days.last.$1 != day) days.add((day, []));
       days.last.$2.add(e);
     }
-    // One wallet's transfers would be missing from its day sums, so a
-    // wallet's own list leaves the sums out.
-    final sums = widget.filter.walletId != null
+    // Day sums count income and expense only. They would be wrong for one
+    // wallet, where transfers matter too, and empty for transfers.
+    final sums =
+        widget.filter.walletId != null ||
+            widget.filter.kind == EntryKind.transfer
         ? const <Day, Totals>{}
         : ref.watch(daysProvider(widget.filter)).value ?? const <Day, Totals>{};
     final today = ref.watch(todayProvider);

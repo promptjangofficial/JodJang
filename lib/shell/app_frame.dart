@@ -84,7 +84,13 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   void _go(Place place, [int? tab]) => setState(() {
     _place = place;
     if (tab != null) _tab[place] = tab;
+    // A half-typed new entry is kept, but an entry being changed could be
+    // changed or deleted elsewhere meanwhile.
+    if (!_formBeside && _form.entry != null) _clearForm();
   });
+
+  void _clearForm() =>
+      _form = (number: _form.number + 1, kind: EntryKind.expense, entry: null);
 
   void _openEntry({EntryKind kind = EntryKind.expense, Entry? entry}) {
     if (!_twoPane) return showEntryPanel(context, kind: kind, entry: entry);
@@ -289,29 +295,36 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             ),
           ),
           Expanded(child: page),
-          if (beside)
-            SafeArea(
-              left: false,
-              child: Container(
-                width: 400,
-                padding: const EdgeInsets.fromLTRB(
-                  0,
-                  Space.s,
-                  Space.m,
-                  Space.m,
-                ),
-                child: OnyxCard(
-                  padding: EdgeInsets.zero,
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    removeBottom: true,
-                    child: EntryForm(
-                      key: ValueKey(_form.number),
-                      kind: _form.kind,
-                      entry: _form.entry,
-                      onClose: _form.entry == null ? null : _openEntry,
-                      onDone: _form.entry == null ? null : _openEntry,
+          if (_twoPane)
+            Offstage(
+              offstage: !beside,
+              child: SafeArea(
+                left: false,
+                child: Container(
+                  width: 400,
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    Space.s,
+                    Space.m,
+                    Space.m +
+                        (media.viewInsets.bottom - media.padding.bottom).clamp(
+                          0,
+                          double.infinity,
+                        ),
+                  ),
+                  child: OnyxCard(
+                    padding: EdgeInsets.zero,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      removeBottom: true,
+                      child: EntryForm(
+                        key: ValueKey(_form.number),
+                        kind: _form.kind,
+                        entry: _form.entry,
+                        onClose: _form.entry == null ? null : _openEntry,
+                        onDone: _form.entry == null ? null : _openEntry,
+                      ),
                     ),
                   ),
                 ),
@@ -358,9 +371,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     return EntryPlace(
       open: _openEntry,
       child: Scaffold(
-        // The keyboard only ever belongs to a form, and the form beside the
-        // page makes room for it by itself.
-        resizeToAvoidBottomInset: rail,
+        // The keyboard only ever belongs to a form, which makes room for it
+        // by itself.
+        resizeToAvoidBottomInset: false,
         body: body,
       ),
     );

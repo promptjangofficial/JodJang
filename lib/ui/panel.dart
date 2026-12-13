@@ -31,22 +31,17 @@ Future<T?> showPanel<T>(
                 const EdgeInsets.all(Space.m),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 460, maxHeight: maxHeight),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  removeBottom: true,
-                  child: OnyxCard(
-                    padding: EdgeInsets.zero,
-                    child: ScaffoldMessenger(
-                      child: Scaffold(
-                        backgroundColor: context.colors.slab.withValues(
-                          alpha: 0,
-                        ),
-                        body: Builder(builder: builder),
-                      ),
+              // The padding above already made room for both.
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .removeViewInsets(removeBottom: true)
+                    .removePadding(removeTop: true, removeBottom: true),
+                child: OnyxCard(
+                  padding: EdgeInsets.zero,
+                  child: ScaffoldMessenger(
+                    child: Scaffold(
+                      backgroundColor: context.colors.slab.withValues(alpha: 0),
+                      body: Builder(builder: builder),
                     ),
                   ),
                 ),
@@ -56,18 +51,13 @@ Future<T?> showPanel<T>(
         );
       },
       transitionsBuilder: (context, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Motion.curve,
-          reverseCurve: Curves.easeIn,
-        );
+        final curved = animation.drive(CurveTween(curve: Motion.curve));
         return FadeTransition(
           opacity: curved,
           child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.08),
-              end: Offset.zero,
-            ).animate(curved),
+            position: curved.drive(
+              Tween(begin: const Offset(0, 0.08), end: Offset.zero),
+            ),
             child: child,
           ),
         );

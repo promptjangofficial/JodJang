@@ -46,9 +46,13 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
     super.dispose();
   }
 
+  bool _saving = false;
+
+  /// Writes once, however often the button is tapped, then closes.
   Future<void> _write({bool? hidden}) async {
+    if (_saving) return;
+    _saving = true;
     final s = Strings.of(context);
-    final navigator = Navigator.of(context);
     final ledger = ref.read(ledgerProvider);
     final name = _name.text.trim();
     try {
@@ -62,11 +66,11 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
       } else {
         await ledger.addCategory(name: name, kind: widget.kind, icon: _icon);
       }
+      if (mounted) Navigator.pop(context);
     } on Object {
+      _saving = false;
       showToast(s.saveFailed);
-      return;
     }
-    navigator.pop();
   }
 
   @override

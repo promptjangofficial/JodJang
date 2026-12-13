@@ -72,8 +72,10 @@ class MonthCard extends ConsumerWidget {
     final s = Strings.of(context);
     final c = context.colors;
     final today = ref.watch(todayProvider);
-    final month = ref.watch(totalsProvider(Period.month.around(today)));
-    final day = ref.watch(totalsProvider(Period.day.around(today)));
+    final month =
+        ref.watch(totalsProvider(Period.month.around(today))).value ?? noTotals;
+    final day =
+        ref.watch(totalsProvider(Period.day.around(today))).value ?? noTotals;
     final share = month.income.isZero
         ? null
         : month.expense.satang / month.income.satang;

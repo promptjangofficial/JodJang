@@ -490,6 +490,10 @@
           {
             "column": "happened_at",
             "order_by": null
+          },
+          {
+            "column": "id",
+            "order_by": null
           }
         ]
       }
@@ -575,7 +579,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX entries_by_day ON entries (day, happened_at)"
+          "sql": "CREATE INDEX entries_by_day ON entries (day, happened_at, id)"
         }
       ]
     },

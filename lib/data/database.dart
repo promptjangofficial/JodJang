@@ -45,7 +45,7 @@ class Categories extends Table with Record {
 }
 
 @DataClassName('EntryRow')
-@TableIndex(name: 'entries_by_day', columns: {#day, #happenedAt})
+@TableIndex(name: 'entries_by_day', columns: {#day, #happenedAt, #id})
 @TableIndex(name: 'entries_by_wallet', columns: {#walletId})
 @TableIndex(name: 'entries_by_to_wallet', columns: {#toWalletId})
 class Entries extends Table with Record {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
@@ -62,49 +63,52 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
     super.dispose();
   }
 
+  bool _saving = false;
+
   bool get _owed =>
       _type == WalletType.credit ||
       (_wasNegative && widget.wallet?.type == _type);
 
-  Future<void> _save() async {
+  /// Writes once, however often the button is tapped, then closes.
+  Future<void> _write(Future<void> Function(Ledger ledger) work) async {
+    if (_saving) return;
+    _saving = true;
     final s = Strings.of(context);
-    final navigator = Navigator.of(context);
-    final ledger = ref.read(ledgerProvider);
+    try {
+      await work(ref.read(ledgerProvider));
+      if (mounted) Navigator.pop(context);
+    } on Object {
+      _saving = false;
+      showToast(s.saveFailed);
+    }
+  }
+
+  Future<void> _save() => _write((ledger) async {
     final amount = Money.tryParse(_amount.text) ?? Money.zero;
     final opening = _owed ? -amount : amount;
     final name = _name.text.trim();
-    try {
-      if (widget.wallet case final w?) {
-        await ledger.changeWallet(
-          w.id,
-          name: name.isEmpty ? null : name,
-          type: _type,
-          opening: opening,
-        );
-      } else {
-        await ledger.addWallet(name: name, type: _type, opening: opening);
-      }
-    } on Object {
-      showToast(s.saveFailed);
-      return;
+    if (widget.wallet case final w?) {
+      await ledger.changeWallet(
+        w.id,
+        name: name.isEmpty ? null : name,
+        type: _type,
+        opening: opening,
+      );
+    } else {
+      await ledger.addWallet(name: name, type: _type, opening: opening);
     }
-    navigator.pop();
-  }
+  });
 
-  Future<void> _setHidden(bool hidden) async {
-    final navigator = Navigator.of(context);
-    await ref
-        .read(ledgerProvider)
-        .changeWallet(widget.wallet!.id, hidden: hidden);
-    navigator.pop();
-  }
+  Future<void> _setHidden(bool hidden) => _write(
+    (ledger) => ledger.changeWallet(widget.wallet!.id, hidden: hidden),
+  );
 
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final wallet = widget.wallet;
     final used = {
-      for (final w in ref.watch(allWalletsProvider).value ?? const [])
+      for (final w in ref.watch(allWalletsProvider).value ?? const <Wallet>[])
         w.row.name,
     };
     final label = context.type.bodySmall;
@@ -194,7 +198,10 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                         hintText: '0',
                       ),
                     ),
-                    if (wallet != null) ...[
+                    // At least one wallet has to stay in use.
+                    if (wallet != null &&
+                        (wallet.hidden ||
+                            ref.watch(walletsProvider).length > 1)) ...[
                       const SizedBox(height: Space.l),
                       ChoiceTile(
                         icon: wallet.hidden

@@ -263,4 +263,86 @@ void main() {
     expect(saved.locale, const Locale('th'));
     expect(saved.fullEffects, isFalse);
   });
+
+  /// Opens a keyboard that takes [height] from the bottom of the window.
+  void showKeyboard(WidgetTester tester, double height) {
+    tester.view.viewInsets = FakeViewPadding(bottom: height);
+    addTearDown(tester.view.resetViewInsets);
+  }
+
+  for (final MapEntry(key: name, value: size) in sizes.entries) {
+    testWidgets('a note can be typed on a $name', (tester) async {
+      final ledger = await open(tester, size);
+      if (size != tablet) await tap(tester, addButton.first);
+      final note = find.byType(TextField);
+      await tap(tester, find.text('9'));
+      await tester.ensureVisible(note);
+      await tester.showKeyboard(note);
+      showKeyboard(tester, size.height * 0.45);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(saveKey, findsNothing, reason: 'the keypad makes room');
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      tester.testTextInput.enterText('BTS');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey);
+      expect((await entries(tester, ledger)).single.note, 'BTS');
+    });
+  }
+
+  testWidgets('on a tablet a draft survives a look at another place', (
+    tester,
+  ) async {
+    await open(tester, tablet, samples: true);
+    await tap(tester, find.text('00'));
+    await tap(tester, find.text('8'));
+    expect(find.text('฿8'), findsOneWidget);
+    await tap(tester, find.text('Settings'));
+    expect(find.text('฿8'), findsNothing);
+    await tap(tester, find.text('History'));
+    expect(find.text('฿8'), findsOneWidget);
+
+    // An entry that was open for changes is not kept.
+    await tap(tester, find.text('BTS').first);
+    expect(find.text('Edit entry'), findsOneWidget);
+    await tap(tester, find.text('Settings'));
+    await tap(tester, find.text('History'));
+    expect(find.text('Edit entry'), findsNothing);
+    expect(find.text('Add entry'), findsOneWidget);
+  });
+
+  testWidgets('tapping save twice adds one wallet', (tester) async {
+    final ledger = await open(tester, phone);
+    await tester.tap(find.text('Wallets').last);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Add wallet'));
+    await tap(tester, find.text('NEXT'));
+    final save = tester.getCenter(find.text('Save'));
+    await tester.tapAt(save);
+    await tester.tapAt(save);
+    await tester.pumpAndSettle();
+    final wallets = await read(
+      tester,
+      ledger.db.select(ledger.db.wallets).get(),
+    );
+    expect(wallets, hasLength(2));
+    expect(find.text('Add wallet'), findsOneWidget);
+  });
+
+  testWidgets('the last wallet in use cannot be hidden', (tester) async {
+    await open(tester, phone);
+    await tester.tap(find.text('Wallets').last);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Cash').last);
+    await tap(tester, find.byTooltip('Edit wallet'));
+    expect(find.text('Hide wallet'), findsNothing);
+  });
 }

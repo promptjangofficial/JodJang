@@ -26,6 +26,10 @@ class Strata extends StatefulWidget {
 
 class _StrataState extends State<Strata> with SingleTickerProviderStateMixin {
   late final _sweep = AnimationController(vsync: this, duration: Motion.sweep);
+  late final _light = CurvedAnimation(
+    parent: _sweep,
+    curve: Curves.easeInOutCubic,
+  );
   bool _started = false;
 
   @override
@@ -42,6 +46,7 @@ class _StrataState extends State<Strata> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _light.dispose();
     _sweep.dispose();
     super.dispose();
   }
@@ -53,7 +58,7 @@ class _StrataState extends State<Strata> with SingleTickerProviderStateMixin {
         shares: widget.shares,
         light: context.colors.light,
         ground: context.colors.ground,
-        sweep: CurvedAnimation(parent: _sweep, curve: Curves.easeInOutCubic),
+        sweep: _light,
       ),
       size: Size.infinite,
     ),

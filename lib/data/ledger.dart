@@ -44,6 +44,7 @@ class EntryDraft {
     required this.amount,
     required this.walletId,
     required this.happenedAt,
+    this.day,
     this.toWalletId,
     this.categoryId,
     this.note = '',
@@ -58,6 +59,10 @@ class EntryDraft {
 
   /// Local time.
   final DateTime happenedAt;
+
+  /// Leave out to use the day of [happenedAt]. An entry that is only being
+  /// corrected keeps the day it had, even in another time zone.
+  final Day? day;
 }
 
 /// Which entries to show. Null means any.
@@ -235,7 +240,7 @@ class Ledger {
       categoryId: Value(transfer ? null : d.categoryId),
       note: Value(d.note.trim()),
       happenedAt: Value(d.happenedAt),
-      day: Value(Day.of(d.happenedAt).number),
+      day: Value((d.day ?? Day.of(d.happenedAt)).number),
       updatedAt: Value(_now()),
     );
   }
@@ -298,6 +303,22 @@ class Ledger {
             expense: Money(r.read(expense) ?? 0),
           ),
       },
+    );
+  }
+
+  /// Income and expense added up over a whole period.
+  Stream<Totals> watchTotals(DayRange range) {
+    final e = db.entries;
+    final income = e.amount.sum(filter: e.kind.equalsValue(EntryKind.income));
+    final expense = e.amount.sum(filter: e.kind.equalsValue(EntryKind.expense));
+    final query = db.selectOnly(e)
+      ..addColumns([income, expense])
+      ..where(_matches(e, (kind: null, walletId: null, range: range)));
+    return query.watchSingle().map(
+      (r) => (
+        income: Money(r.read(income) ?? 0),
+        expense: Money(r.read(expense) ?? 0),
+      ),
     );
   }
 

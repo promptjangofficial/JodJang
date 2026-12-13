@@ -22,7 +22,8 @@ class PlaceTab {
 }
 
 /// A place in the app: tabs like a browser's at the top, sub-tabs below them,
-/// then the content. Swiping moves between the top tabs.
+/// then the content. Swiping moves between the top tabs. The number of top
+/// tabs has to stay the same; give another place another key.
 class PlaceTabs extends StatefulWidget {
   const PlaceTabs({
     super.key,
@@ -39,18 +40,18 @@ class PlaceTabs extends StatefulWidget {
   State<PlaceTabs> createState() => _PlaceTabsState();
 }
 
-class _PlaceTabsState extends State<PlaceTabs> with TickerProviderStateMixin {
-  late TabController _tabs = _controller();
-  late final Map<int, int> _subs = {
-    for (final (i, t) in widget.tabs.indexed) i: t.firstSub,
-  };
-
-  TabController _controller() => TabController(
+class _PlaceTabsState extends State<PlaceTabs>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(
     length: widget.tabs.length,
     initialIndex: widget.index.clamp(0, widget.tabs.length - 1),
     animationDuration: Motion.move,
     vsync: this,
   )..addListener(_report);
+
+  /// The chosen sub-tab of each tab, by name: sub-tabs can come and go, and
+  /// the others must not take over each other's place.
+  final _subs = <int, String>{};
 
   void _report() {
     if (!_tabs.indexIsChanging && _tabs.index != widget.index) {
@@ -61,10 +62,8 @@ class _PlaceTabsState extends State<PlaceTabs> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(PlaceTabs old) {
     super.didUpdateWidget(old);
-    if (old.tabs.length != widget.tabs.length) {
-      _tabs.dispose();
-      _tabs = _controller();
-    } else if (widget.index != old.index && widget.index != _tabs.index) {
+    assert(old.tabs.length == widget.tabs.length, 'a place keeps its tabs');
+    if (widget.index != old.index && widget.index != _tabs.index) {
       _tabs.animateTo(widget.index);
     }
   }
@@ -93,9 +92,8 @@ class _PlaceTabsState extends State<PlaceTabs> with TickerProviderStateMixin {
   );
 
   Widget _page(int i, PlaceTab tab) {
-    final sub = tab.subs.isEmpty
-        ? 0
-        : (_subs[i] ?? 0).clamp(0, tab.subs.length - 1);
+    final chosen = tab.subs.indexOf(_subs[i] ?? '');
+    final sub = chosen < 0 ? tab.firstSub : chosen;
     // The space at the top of the screen is already used by the tabs.
     final content = MediaQuery.removePadding(
       context: context,
@@ -109,12 +107,12 @@ class _PlaceTabsState extends State<PlaceTabs> with TickerProviderStateMixin {
         _SubTabs(
           labels: tab.subs,
           index: sub,
-          onChanged: (s) => setState(() => _subs[i] = s),
+          onChanged: (s) => setState(() => _subs[i] = tab.subs[s]),
         ),
         Expanded(
           child: AnimatedSwitcher(
             duration: Motion.quick,
-            child: KeyedSubtree(key: ValueKey(sub), child: content),
+            child: KeyedSubtree(key: ValueKey(tab.subs[sub]), child: content),
           ),
         ),
       ],
@@ -147,14 +145,6 @@ class _TabStripState extends State<_TabStrip> {
   void initState() {
     super.initState();
     widget.controller.addListener(_reveal);
-  }
-
-  @override
-  void didUpdateWidget(_TabStrip old) {
-    super.didUpdateWidget(old);
-    if (old.controller != widget.controller) {
-      widget.controller.addListener(_reveal);
-    }
   }
 
   @override

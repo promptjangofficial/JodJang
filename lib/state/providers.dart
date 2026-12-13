@@ -92,23 +92,11 @@ final daysProvider = StreamProvider.autoDispose
     );
 
 /// Income and expense added up over a whole period.
-final totalsProvider = Provider.autoDispose.family<Totals, DayRange>((
-  ref,
-  range,
-) {
-  final days =
-      ref
-          .watch(daysProvider((kind: null, walletId: null, range: range)))
-          .value ??
-      const <Day, Totals>{};
-  var income = Money.zero;
-  var expense = Money.zero;
-  for (final t in days.values) {
-    income += t.income;
-    expense += t.expense;
-  }
-  return (income: income, expense: expense);
-});
+final totalsProvider = StreamProvider.autoDispose.family<Totals, DayRange>(
+  (ref, range) => ref.watch(ledgerProvider).watchTotals(range),
+);
+
+const Totals noTotals = (income: Money.zero, expense: Money.zero);
 
 final categoryTotalsProvider = StreamProvider.autoDispose
     .family<List<CategoryTotal>, ({EntryKind kind, DayRange range})>(

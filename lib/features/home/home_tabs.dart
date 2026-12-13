@@ -63,7 +63,7 @@ class ReportTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final range = period.around(ref.watch(todayProvider));
-    final totals = ref.watch(totalsProvider(range));
+    final totals = ref.watch(totalsProvider(range)).value ?? noTotals;
     return CardPage(
       wide: [
         OnyxCard(

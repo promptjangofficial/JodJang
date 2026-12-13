@@ -50,11 +50,16 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   late EntryKind _kind;
   late AmountInput _amount;
   late final _note = TextEditingController(text: widget.entry?.row.note);
+
+  /// Keeps the note field, and with it the keyboard, when the form changes
+  /// its layout to make room for that keyboard.
+  final _noteField = GlobalKey();
   String? _wallet;
   String? _toWallet;
   String? _category;
 
-  /// Null means now, worked out when saving.
+  /// Only when the user picked a day. Until then a new entry is made now and
+  /// an existing one keeps its time.
   DateTime? _when;
   bool _saving = false;
 
@@ -67,7 +72,6 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     _wallet = e?.row.walletId;
     _toWallet = e?.row.toWalletId;
     _category = e?.row.categoryId;
-    _when = e?.row.happenedAt;
   }
 
   @override
@@ -114,7 +118,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       toWalletId: _kind == EntryKind.transfer ? to : null,
       categoryId: _category,
       note: _note.text,
-      happenedAt: _when ?? DateTime.now(),
+      happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
+      day: _when == null && widget.entry != null ? _day : null,
     );
     try {
       if (widget.entry case final e?) {
@@ -146,33 +151,49 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   }
 
   Future<void> _delete(Entry e) async {
+    if (_saving) return;
+    setState(() => _saving = true);
     final s = Strings.of(context);
     final ledger = ref.read(ledgerProvider);
-    await ledger.deleteEntry(e.row.id);
+    try {
+      await ledger.deleteEntry(e.row.id);
+    } on Object {
+      showToast(s.saveFailed);
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     showToast(
       s.deleted,
       action: s.undo,
       onAction: () => ledger.restoreEntry(e.row.id),
     );
-    widget.onDone?.call();
+    if (mounted) widget.onDone?.call();
   }
 
   Future<void> _pickDay() async {
-    final now = DateTime.now();
-    final at = _when ?? now;
+    final shown = _day.date;
+    final first = DateTime(2000);
+    final last = DateTime(DateTime.now().year + 1, 12, 31);
     final day = await showDatePicker(
       context: context,
-      initialDate: at,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDate: shown,
+      firstDate: shown.isBefore(first) ? shown : first,
+      lastDate: shown.isAfter(last) ? shown : last,
     );
-    if (day == null || !mounted) return;
+    if (day == null || !mounted || Day.of(day) == _day) return;
+    // Read the clock again: midnight may have passed in the meantime.
+    final at = widget.entry?.row.happenedAt ?? DateTime.now();
     setState(
-      () => _when = Day.of(day) == Day.of(now) && widget.entry == null
-          ? null
-          : DateTime(day.year, day.month, day.day, at.hour, at.minute),
+      () => _when = DateTime(day.year, day.month, day.day, at.hour, at.minute),
     );
   }
+
+  /// The day shown on the form.
+  Day get _day => switch ((_when, widget.entry)) {
+    (final picked?, _) => Day.of(picked),
+    (null, final entry?) => Day(entry.row.day),
+    (null, null) => ref.read(todayProvider),
+  };
 
   void _setKind(EntryKind kind) => setState(() {
     if (kind == _kind) return;
@@ -185,7 +206,6 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final s = Strings.of(context);
     final wallets = _wallets;
     final (:from, :to) = _places(wallets);
-    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final transfer = _kind == EntryKind.transfer;
     final ready =
         !_saving &&
@@ -215,15 +235,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         children: [
           ChoiceTile(
             icon: Icons.calendar_today_rounded,
-            label: s.dayName(
-              Day.of(_when ?? DateTime.now()),
-              ref.watch(todayProvider),
-            ),
+            label: s.dayName(_day, ref.watch(todayProvider)),
             onTap: _pickDay,
           ),
           const SizedBox(width: Space.s),
           Expanded(
             child: TextField(
+              key: _noteField,
               controller: _note,
               maxLength: 200,
               textInputAction: TextInputAction.done,
@@ -237,14 +255,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         ],
       ),
     );
-    final keypad = LayoutBuilder(
-      builder: (context, _) => Keypad(
-        keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),
-        onKey: (k) => setState(() => _amount = _amount.press(k)),
-        onBack: () => setState(() => _amount = _amount.back),
-        onClear: () => setState(() => _amount = const AmountInput()),
-        onSave: ready ? () => _save(from, to) : null,
-      ),
+    final keypad = Keypad(
+      keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),
+      onKey: (k) => setState(() => _amount = _amount.press(k)),
+      onBack: () => setState(() => _amount = _amount.back),
+      onClear: () => setState(() => _amount = const AmountInput()),
+      onSave: ready ? () => _save(from, to) : null,
     );
 
     Widget walletLine(String? chosen, ValueChanged<String> onChosen) =>
@@ -321,19 +337,24 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     return LayoutBuilder(
       builder: (context, box) {
         final end = MediaQuery.paddingOf(context).bottom + Space.s;
+        // Whatever holds the form has already made room for the keyboard, so
+        // only the window itself still knows that it is open.
+        final typing = View.of(context).viewInsets.bottom > 0;
         // Too low for everything at once, such as a phone on its side: let
         // the whole form scroll.
-        if (box.maxHeight < 560 && !typing) {
-          return ListView(
+        if (box.maxHeight < (typing ? 340 : 560)) {
+          return SingleChildScrollView(
             padding: EdgeInsets.only(bottom: end),
-            children: [
-              header,
-              kinds,
-              _Sum(amount: _amount, kind: _kind),
-              choices,
-              details,
-              keypad,
-            ],
+            child: Column(
+              children: [
+                header,
+                kinds,
+                _Sum(amount: _amount, kind: _kind),
+                choices,
+                details,
+                if (!typing) keypad,
+              ],
+            ),
           );
         }
         return Column(

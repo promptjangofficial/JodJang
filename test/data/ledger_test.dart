@@ -176,4 +176,51 @@ void main() {
     await ledger.setPreference('language', null);
     expect(await ledger.preferences(), isEmpty);
   });
+
+  test('correcting an entry keeps the day it was made on', () async {
+    final id = await ledger.addEntry(draft(EntryKind.expense, 5));
+    // As if read in another time zone, where it was still the day before.
+    await ledger.changeEntry(
+      id,
+      EntryDraft(
+        kind: EntryKind.expense,
+        amount: const Money.baht(6),
+        walletId: 'seed-cash',
+        happenedAt: DateTime(2026, 12, 12, 23),
+        day: const Day(20261213),
+      ),
+    );
+    expect((await entries()).single.row.day, 20261213);
+  });
+
+  test('sums over a period leave out transfers and deleted entries', () async {
+    final bank = await ledger.addWallet(name: 'K', type: WalletType.bank);
+    await ledger.addEntry(draft(EntryKind.income, 500));
+    await ledger.addEntry(draft(EntryKind.expense, 65));
+    await ledger.addEntry(draft(EntryKind.transfer, 10, to: bank));
+    await ledger.deleteEntry(
+      await ledger.addEntry(draft(EntryKind.expense, 9)),
+    );
+    expect(await ledger.watchTotals(allDays).first, (
+      income: const Money.baht(500),
+      expense: const Money.baht(65),
+    ));
+    expect(
+      await ledger.watchTotals(Period.day.around(const Day(20250101))).first,
+      (income: Money.zero, expense: Money.zero),
+    );
+  });
+
+  test('the newest entries are read without sorting them all', () async {
+    final plan = await db
+        .customSelect(
+          'EXPLAIN QUERY PLAN SELECT * FROM entries WHERE deleted_at IS NULL '
+          'AND day BETWEEN 0 AND 99991231 '
+          'ORDER BY day DESC, happened_at DESC, id DESC LIMIT 6',
+        )
+        .get();
+    final steps = plan.map((r) => r.read<String>('detail')).join(', ');
+    expect(steps, contains('entries_by_day'));
+    expect(steps, isNot(contains('TEMP B-TREE')));
+  });
 }
