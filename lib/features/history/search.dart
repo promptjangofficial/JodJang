@@ -38,7 +38,8 @@ class Search {
     required List<CategoryRow> categories,
   }) => EntryFilter(
     range: range,
-    walletId: walletId,
+    // It may have been deleted since it was chosen.
+    walletId: wallets.any((w) => w.id == walletId) ? walletId : null,
     categoryId: categoryId,
     words: [
       for (final word in text.trim().split(RegExp(r'\s+')))

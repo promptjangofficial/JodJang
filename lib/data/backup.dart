@@ -54,7 +54,9 @@ class Backup {
 
   /// Everything the user has entered. Deleted entries are left out.
   static Future<Uint8List> write(AppDatabase db) => db.transaction(() async {
-    final wallets = await db.select(db.wallets).get();
+    final wallets = await (db.select(
+      db.wallets,
+    )..where((w) => w.deletedAt.isNull())).get();
     final categories = await db.select(db.categories).get();
     final entries = await (db.select(
       db.entries,

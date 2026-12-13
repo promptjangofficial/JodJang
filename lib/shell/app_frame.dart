@@ -32,7 +32,7 @@ import '../ui/effects.dart';
 import '../ui/names.dart';
 import '../ui/press.dart';
 import '../ui/tabs.dart';
-import 'wheel.dart';
+import '../ui/wheel.dart';
 
 enum Place { home, history, wallets, settings }
 
@@ -151,6 +151,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       if (month != null && !month.expense.isZero)
         s.sayMonth(baht(month.expense)),
       s.sayMove,
+      s.sayHold,
       if (DayPart.at(DateTime.now().hour) == DayPart.night) s.sayNight,
     ];
     return lines[_remark++ % lines.length];

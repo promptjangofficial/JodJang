@@ -11,6 +11,7 @@ import '../../ui/card.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
 import '../home/scene.dart';
+import 'manage_wallet.dart';
 import 'wallet_editor.dart';
 
 /// Wallets as cards, of one type or all of them.
@@ -42,8 +43,13 @@ class WalletsTab extends ConsumerWidget {
         crossAxisSpacing: CardPage.gap,
       ),
       itemCount: wallets.length + (hidden ? 0 : 1),
-      itemBuilder: (context, i) =>
-          i == wallets.length ? const _AddCard() : _WalletCard(wallets[i]),
+      itemBuilder: (context, i) => i == wallets.length
+          ? const _AddCard()
+          : WalletHold(
+              key: ValueKey(wallets[i].id),
+              wallet: wallets[i],
+              child: _WalletCard(wallets[i]),
+            ),
     );
   }
 }

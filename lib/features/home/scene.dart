@@ -14,6 +14,7 @@ import '../../ui/card.dart';
 import '../../ui/effects.dart';
 import '../../ui/names.dart';
 import '../../ui/press.dart';
+import '../wallets/manage_wallet.dart';
 import '../wallets/wallet_editor.dart';
 import '../wallets/wallet_page.dart';
 
@@ -263,27 +264,31 @@ class _Shelf extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     for (final (i, w) in wallets.indexed)
-                      slot(
-                        onTap: () => openWallet(context, w.id),
-                        jar: Jar(
-                          key: ValueKey(w.id),
-                          id: w.id,
-                          width: jar,
-                          level: w.balance.satang / most,
-                          lid: jarLids[i % jarLids.length],
-                          picture: walletPicture(w.row.type),
-                          glass: ref.watch(dayPartProvider).colors.glass,
-                        ),
-                        name: Text(
-                          s.wallet(w.row),
-                          style: context.type.labelMedium,
-                        ),
-                        below: CountedAmount(
-                          w.balance,
-                          style: context.type.labelMedium!.copyWith(
-                            color: w.balance.isNegative
-                                ? c.expense
-                                : c.textSoft,
+                      WalletHold(
+                        key: ValueKey(w.id),
+                        wallet: w,
+                        child: slot(
+                          onTap: () => openWallet(context, w.id),
+                          jar: Jar(
+                            key: ValueKey(w.id),
+                            id: w.id,
+                            width: jar,
+                            level: w.balance.satang / most,
+                            lid: jarLids[i % jarLids.length],
+                            picture: walletPicture(w.row.type),
+                            glass: ref.watch(dayPartProvider).colors.glass,
+                          ),
+                          name: Text(
+                            s.wallet(w.row),
+                            style: context.type.labelMedium,
+                          ),
+                          below: CountedAmount(
+                            w.balance,
+                            style: context.type.labelMedium!.copyWith(
+                              color: w.balance.isNegative
+                                  ? c.expense
+                                  : c.textSoft,
+                            ),
                           ),
                         ),
                       ),

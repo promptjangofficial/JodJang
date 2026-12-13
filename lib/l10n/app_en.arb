@@ -358,5 +358,44 @@
     }
   },
   "editItem": "Edit",
-  "itemName": "What?"
+  "itemName": "What?",
+  "rename": "Rename",
+  "hide": "Hide",
+  "show": "Show",
+  "walletHidden": "Wallet hidden",
+  "walletShown": "Wallet shown again",
+  "walletRemoved": "Wallet deleted",
+  "removeWallet": "Delete wallet",
+  "removeWalletBody": "{count, plural, =1{1 entry is} other{{count} entries are}} in {name}. Which wallet should take them over?",
+  "@removeWalletBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveKeepsTotal": "The two balances add up, so your total stays the same.",
+  "moveAddsToTotal": "This wallet is hidden, so its money will count in your total again.",
+  "moveBetween": "{count, plural, =1{1 transfer} other{{count} transfers}} between the two will be deleted, because the money stays in one wallet.",
+  "@moveBetween": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveAndRemove": "Move and delete",
+  "movedTo": "Moved to {name}",
+  "@movedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hideInstead": "Or keep it with its entries, out of sight:",
+  "sayHold": "Hold a wallet to change it."
 }

@@ -32,6 +32,9 @@ class Wallets extends Table with Record {
   IntColumn get opening => integer().withDefault(const Constant(0))();
   IntColumn get position => integer()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+
+  /// Only a wallet that nothing points to any more can be deleted.
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
 @DataClassName('CategoryRow')
@@ -168,7 +171,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -182,6 +185,8 @@ class AppDatabase extends _$AppDatabase {
       from1To2: (m, schema) => m.createTable(schema.budgets),
       from2To3: (m, schema) => m.createTable(schema.repeats),
       from3To4: (m, schema) => m.createTable(schema.listItems),
+      from4To5: (m, schema) =>
+          m.addColumn(schema.wallets, schema.wallets.deletedAt),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

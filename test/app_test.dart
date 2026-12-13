@@ -15,6 +15,7 @@ import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/wallets/manage_wallet.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
@@ -767,6 +768,167 @@ void main() {
     await tap(tester, find.text('Cash').last);
     await tap(tester, find.byTooltip('Edit wallet'));
     expect(find.text('Hide wallet'), findsNothing);
+  });
+
+  group('holding a wallet', () {
+    Future<List<WalletRow>> wallets(WidgetTester tester, Ledger ledger) async =>
+        (await read(
+          tester,
+          ledger.db.select(ledger.db.wallets).get(),
+        )).where((w) => w.deletedAt == null).toList();
+
+    /// The app on the Wallets page with Cash and an empty "Trip".
+    Future<(Ledger, String)> start(WidgetTester tester, Size size) async {
+      final ledger = await open(tester, size);
+      final trip = await read(
+        tester,
+        ledger.addWallet(
+          name: 'Trip',
+          type: WalletType.bank,
+          opening: const Money.baht(500),
+        ),
+      );
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      return (ledger, trip);
+    }
+
+    Future<void> choose(
+      WidgetTester tester,
+      String wallet,
+      String action,
+    ) async {
+      await tester.longPress(find.text(wallet).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> spend(
+      WidgetTester tester,
+      Ledger ledger,
+      EntryKind kind,
+      int baht,
+      String from, [
+      String? to,
+    ]) => read(
+      tester,
+      ledger.addEntry(
+        EntryDraft(
+          kind: kind,
+          amount: Money.baht(baht),
+          walletId: from,
+          toWalletId: to,
+          happenedAt: DateTime.now(),
+        ),
+      ),
+    );
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('opens a wheel that fits on a $name', (tester) async {
+        await start(tester, size);
+        await tester.longPress(find.text('Trip').first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final label in [
+          'Edit',
+          'Rename',
+          'Fix balance',
+          'Hide',
+          'Delete',
+        ]) {
+          final at = tester.getRect(find.text(label).last);
+          expect((Offset.zero & size).contains(at.topLeft), isTrue);
+          expect((Offset.zero & size).contains(at.bottomRight), isTrue);
+        }
+        // Letting go without moving chose nothing, a tap outside closes it.
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+        expect(find.text('Rename'), findsNothing);
+      });
+    }
+
+    testWidgets('renames it', (tester) async {
+      final (ledger, _) = await start(tester, phone);
+      await choose(tester, 'Trip', 'Rename');
+      await tester.enterText(find.byType(TextField).last, 'Japan');
+      await tester.pump();
+      await tap(tester, find.text('Save'));
+      expect((await wallets(tester, ledger)).last.name, 'Japan');
+    });
+
+    testWidgets('hides it, with a way back', (tester) async {
+      final (ledger, _) = await start(tester, phone);
+      await choose(tester, 'Trip', 'Hide');
+      expect((await wallets(tester, ledger)).last.hidden, isTrue);
+      await tap(tester, find.text('Undo'));
+      expect((await wallets(tester, ledger)).last.hidden, isFalse);
+    });
+
+    testWidgets('deletes an empty one right away, with a way back', (
+      tester,
+    ) async {
+      final (ledger, _) = await start(tester, phone);
+      await choose(tester, 'Trip', 'Delete');
+      expect(await wallets(tester, ledger), hasLength(1));
+      expect(find.text('Trip'), findsNothing);
+      await tap(tester, find.text('Undo'));
+      expect(await wallets(tester, ledger), hasLength(2));
+    });
+
+    testWidgets('moves what is in it before deleting it', (tester) async {
+      final (ledger, trip) = await start(tester, phone);
+      await spend(tester, ledger, EntryKind.expense, 120, trip);
+      await spend(tester, ledger, EntryKind.transfer, 50, trip, 'seed-cash');
+      await tester.pumpAndSettle();
+      await choose(tester, 'Trip', 'Delete');
+      expect(find.textContaining('2 entries are in Trip'), findsOneWidget);
+      expect(await wallets(tester, ledger), hasLength(2));
+      // Nothing happens until a wallet is chosen.
+      await tap(tester, find.text('Move and delete'));
+      expect(await wallets(tester, ledger), hasLength(2));
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Cash'));
+      expect(find.textContaining('1 transfer between'), findsOneWidget);
+      await tap(tester, find.text('Move and delete'));
+      final left = await wallets(tester, ledger);
+      expect(left.single.opening, 50000);
+      expect((await entries(tester, ledger)).single.walletId, 'seed-cash');
+      await tap(tester, find.text('Undo'));
+      expect(await wallets(tester, ledger), hasLength(2));
+      expect(await entries(tester, ledger), hasLength(2));
+    });
+
+    testWidgets('offers no way to lose the last one', (tester) async {
+      await open(tester, phone);
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byType(WalletHold).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Rename'), findsOneWidget);
+      expect(find.text('Hide'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
+    });
+
+    testWidgets('its page closes when it is deleted from there', (
+      tester,
+    ) async {
+      final (ledger, _) = await start(tester, phone);
+      await tap(tester, find.text('Trip').first);
+      await tap(tester, find.byTooltip('Edit wallet'));
+      await tap(tester, find.text('Delete wallet'));
+      expect(await wallets(tester, ledger), hasLength(1));
+      expect(find.byTooltip('Edit wallet'), findsNothing);
+      expect(find.text('Add wallet'), findsOneWidget);
+    });
+
+    testWidgets('works on the jars at home too', (tester) async {
+      await open(tester, phone, samples: true);
+      final jar = find.byType(WalletHold).first;
+      await tester.ensureVisible(jar);
+      await tester.longPress(jar);
+      await tester.pumpAndSettle();
+      expect(find.text('Rename'), findsOneWidget);
+    });
   });
 
   testWidgets('a resting home page draws nothing, parrot and all', (

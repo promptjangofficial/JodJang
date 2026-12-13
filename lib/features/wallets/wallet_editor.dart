@@ -14,6 +14,7 @@ import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/toast.dart';
+import 'manage_wallet.dart';
 
 void showWalletEditor(BuildContext context, {WalletRow? wallet}) {
   showPanel<void>(context, (_) => WalletEditor(wallet: wallet), maxHeight: 620);
@@ -103,6 +104,18 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
   Future<void> _setHidden(bool hidden) => _write(
     (ledger) => ledger.changeWallet(widget.wallet!.id, hidden: hidden),
   );
+
+  /// Closes first: what comes next may be another panel.
+  void _remove(String id) {
+    final wallet = (ref.read(allWalletsProvider).value ?? const <Wallet>[])
+        .where((w) => w.id == id)
+        .firstOrNull;
+    if (wallet == null) return;
+    final navigator = Navigator.of(context);
+    final ledger = ref.read(ledgerProvider);
+    navigator.pop();
+    removeWallet(navigator.context, ledger, wallet);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +214,12 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                           padding: const EdgeInsets.only(top: Space.s),
                           child: Text(s.hideWalletBody, style: label),
                         ),
+                      const SizedBox(height: Space.m),
+                      ChoiceTile(
+                        icon: Icons.delete_outline_rounded,
+                        label: s.removeWallet,
+                        onTap: () => _remove(wallet.id),
+                      ),
                     ],
                   ],
                 ),

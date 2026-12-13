@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jodjang/data/backup.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
@@ -434,6 +435,118 @@ void main() {
       expect(await ledger.confirmRepeat(due, due.draft(noon)), isNull);
       await ledger.restoreRepeat(id);
       expect((await only()).next, due.next);
+    });
+  });
+
+  group('a wallet that is no longer needed', () {
+    late String bank;
+    late String card;
+    Future<Map<String, int>> balances() async => {
+      for (final w in await ledger.watchWallets().first)
+        w.row.name ?? 'Cash': w.balance.satang ~/ 100,
+    };
+    Future<List<String>> everything() async => [
+      for (final w in await ledger.watchWallets().first)
+        '${w.id} ${w.row.opening} ${w.balance.satang}',
+      for (final e
+          in await ledger.watchEntries(const EntryFilter(), limit: -1).first)
+        '${e.row.id} ${e.row.amount} ${e.wallet.id} ${e.toWallet?.id}',
+      for (final r in await ledger.watchRepeats().first)
+        '${r.id} ${r.wallet.id} ${r.toWallet?.id}',
+    ];
+
+    setUp(() async {
+      await ledger.changeWallet('seed-cash', opening: const Money.baht(1000));
+      bank = await ledger.addWallet(
+        name: 'Bank',
+        type: WalletType.bank,
+        opening: const Money.baht(500),
+      );
+      card = await ledger.addWallet(name: 'Card', type: WalletType.credit);
+    });
+
+    /// Entries of every kind, in every direction.
+    Future<void> fill() async {
+      for (final d in [
+        draft(EntryKind.expense, 100, wallet: bank),
+        draft(EntryKind.income, 900, wallet: bank),
+        draft(EntryKind.transfer, 50, wallet: bank, to: 'seed-cash'),
+        draft(EntryKind.transfer, 70, wallet: 'seed-cash', to: bank),
+        draft(EntryKind.transfer, 30, wallet: bank, to: card),
+        draft(EntryKind.transfer, 20, wallet: card, to: bank),
+        draft(EntryKind.expense, 10),
+      ]) {
+        await ledger.addEntry(d);
+      }
+      await ledger.correctBalance(bank, const Money.baht(2000));
+      for (final to in ['seed-cash', card]) {
+        await ledger.addRepeat(
+          RepeatDraft(
+            kind: EntryKind.transfer,
+            amount: const Money.baht(5),
+            walletId: bank,
+            toWalletId: to,
+            rhythm: Rhythm.month,
+            next: const Day(20261231),
+          ),
+        );
+      }
+    }
+
+    test('is deleted when nothing is in it, and can come back', () async {
+      expect(await ledger.deleteWallet(bank), isTrue);
+      expect((await balances()).keys, ['Cash', 'Card']);
+      await ledger.restoreWallet(bank);
+      expect((await balances())['Bank'], 500);
+    });
+
+    test('is not deleted while something is in it', () async {
+      await fill();
+      final before = await everything();
+      expect(await ledger.walletUses(bank), 9);
+      expect(await ledger.deleteWallet(bank), isFalse);
+      expect(await everything(), before);
+    });
+
+    test('is not deleted when it is the last one in use', () async {
+      await ledger.deleteWallet(bank);
+      await ledger.changeWallet(card, hidden: true);
+      expect(await ledger.deleteWallet('seed-cash'), isFalse);
+      expect(await ledger.deleteWallet(card), isTrue);
+    });
+
+    test('goes into another one without changing the total', () async {
+      await fill();
+      final before = await balances();
+      final totals = await ledger.watchTotals(allDays).first;
+      final undo = await everything();
+      final done = await ledger.mergeWallet(bank, 'seed-cash');
+
+      final after = await balances();
+      expect(after.keys, ['Cash', 'Card']);
+      expect(after['Cash'], before['Cash']! + before['Bank']!);
+      expect(after['Card'], before['Card']);
+      expect(await ledger.watchTotals(allDays).first, totals);
+      expect(await ledger.walletUses(bank), 0);
+      expect(
+        (await ledger.watchRepeats().first).single.toWallet!.id,
+        card,
+        reason: 'the transfer between the two is gone',
+      );
+
+      await ledger.unmergeWallet(done);
+      expect(await everything(), undo);
+    });
+
+    test('is not in a backup once it is gone', () async {
+      await fill();
+      await ledger.mergeWallet(bank, 'seed-cash');
+      final before = await everything();
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await Backup.read(await Backup.write(ledger.db)).restoreTo(other);
+      ledger = Ledger(other);
+      expect(await everything(), before);
     });
   });
 

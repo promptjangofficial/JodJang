@@ -399,6 +399,39 @@ p B M2 28.500H16C16 33 13 36 9 36C5 36 2 33 2 28.500Z
 p Y M32 23.500H46C46 28 43 31 39 31C35 31 32 28 32 23.500Z
 c 24 9 3.6 R''',
   ),
+  'edit': (
+    Tint.yellow,
+    '''
+r 19 4 11 28 2 Y 40
+r 19 4 11 6 2 R 40
+p C M9.500 29L18 36L7 41Z
+p N M8.300 35.500L12 38.700L7 41Z
+s L 3 M24 43H42''',
+  ),
+  'hide': (
+    Tint.leaf,
+    '''
+p W M3 24C10 12 38 12 45 24C38 36 10 36 3 24Z
+c 24 24 8.500 B
+c 24 24 4 N
+s R 4 M9 40L39 8''',
+  ),
+  'show': (
+    Tint.leaf,
+    '''
+p W M3 24C10 12 38 12 45 24C38 36 10 36 3 24Z
+c 24 24 8.500 B
+c 24 24 4 N
+c 27 21 1.800 W''',
+  ),
+  'bin': (
+    Tint.coral,
+    '''
+p R M10 15H38L35 44H13Z
+r 6 10 36 6 2.500 D
+r 18 4 12 7 2.500 D
+s W 2.800 M19 22V37M29 22V37''',
+  ),
   'cash': (
     Tint.leaf,
     '''
@@ -478,6 +511,9 @@ final _drawn = <String, Drawing>{};
 final categoryPictures = [
   for (final key in _pictures.keys.takeWhile((k) => k != 'transfer')) key,
 ];
+
+/// Every picture there is, for looking at them all.
+final allPictures = [..._pictures.keys];
 
 /// One of the pictures. Unknown names show the dots of "other".
 class Art extends StatelessWidget {

@@ -23,6 +23,15 @@ class WalletPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
+    // Once the wallet is gone, so is its page.
+    ref.listen(allWalletsProvider, (_, now) {
+      final route = ModalRoute.of(context);
+      if (now.value?.every((w) => w.id != id) ?? false) {
+        if (route != null && route.isActive) {
+          Navigator.of(context).removeRoute(route);
+        }
+      }
+    });
     final wallet = ref
         .watch(allWalletsProvider)
         .value

@@ -69,6 +69,32 @@ class EntryDraft {
 
 typedef Totals = ({Money income, Money expense});
 
+/// What [Ledger.mergeWallet] did, so that it can be taken back.
+@immutable
+class WalletMerge {
+  const WalletMerge._({
+    required this.from,
+    required this.into,
+    required this.opening,
+    required this.out,
+    required this.incoming,
+    required this.between,
+    required this.repeatsOut,
+    required this.repeatsIn,
+    required this.repeatsBetween,
+  });
+
+  final String from;
+  final String into;
+  final int opening;
+  final List<String> out;
+  final List<String> incoming;
+  final List<String> between;
+  final List<String> repeatsOut;
+  final List<String> repeatsIn;
+  final List<String> repeatsBetween;
+}
+
 /// What may be spent in a month, and what already was.
 @immutable
 class Budget {
@@ -184,7 +210,8 @@ class Ledger {
           + COALESCE((SELECT SUM(e.amount)
                       FROM entries e WHERE e.to_wallet_id = w.id AND e.deleted_at IS NULL), 0)
           AS balance
-        FROM wallets w ORDER BY w.position, w.created_at
+        FROM wallets w WHERE w.deleted_at IS NULL
+        ORDER BY w.position, w.created_at
         ''',
         readsFrom: {db.wallets, db.entries},
       )
@@ -233,6 +260,146 @@ class Ledger {
       hidden: Value.absentIfNull(hidden),
       updatedAt: Value(_now()),
     ),
+  );
+
+  /// How many entries and recurring entries a wallet is in.
+  Future<int> walletUses(String id) async {
+    final row = await db
+        .customSelect(
+          '''
+          SELECT (SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL
+                  AND (wallet_id = ?1 OR to_wallet_id = ?1))
+               + (SELECT COUNT(*) FROM repeats WHERE deleted_at IS NULL
+                  AND (wallet_id = ?1 OR to_wallet_id = ?1)) AS uses
+          ''',
+          variables: [Variable(id)],
+        )
+        .getSingle();
+    return row.read('uses');
+  }
+
+  Future<int> transfersBetween(String a, String b) async {
+    final row = await db
+        .customSelect(
+          '''
+          SELECT COUNT(*) AS n FROM entries WHERE deleted_at IS NULL
+            AND ((wallet_id = ?1 AND to_wallet_id = ?2)
+              OR (wallet_id = ?2 AND to_wallet_id = ?1))
+          ''',
+          variables: [Variable(a), Variable(b)],
+        )
+        .getSingle();
+    return row.read('n');
+  }
+
+  /// Deletes a wallet that nothing is in. False, and nothing happens, when
+  /// something is, or when it is the last one in use.
+  Future<bool> deleteWallet(String id) => db.transaction(() async {
+    if (await walletUses(id) > 0) return false;
+    final others = await _wallets().get();
+    if (!others.any((w) => w.id != id && !w.row.hidden)) return false;
+    await _setWalletDeleted(id, _now());
+    return true;
+  });
+
+  Future<void> restoreWallet(String id) => _setWalletDeleted(id, null);
+
+  Future<void> _setWalletDeleted(String id, DateTime? at) =>
+      (db.update(db.wallets)..where((w) => w.id.equals(id))).write(
+        WalletsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// Moves everything in [from] to [into] and deletes [from]. The two
+  /// balances add up. Transfers between the two went nowhere then, so they
+  /// are deleted.
+  Future<WalletMerge> mergeWallet(String from, String into) =>
+      db.transaction(() async {
+        assert(from != into, 'a wallet cannot go into itself');
+        Future<List<String>> ids(String table, String where) async => [
+          for (final row
+              in await db
+                  .customSelect(
+                    'SELECT id FROM $table WHERE deleted_at IS NULL AND $where',
+                    variables: [Variable(from), Variable(into)],
+                  )
+                  .get())
+            row.read('id'),
+        ];
+        const both =
+            '((wallet_id = ?1 AND to_wallet_id = ?2)'
+            ' OR (wallet_id = ?2 AND to_wallet_id = ?1))';
+        const out = 'wallet_id = ?1 AND to_wallet_id IS NOT ?2';
+        const incoming = 'to_wallet_id = ?1 AND wallet_id <> ?2';
+        final wallet = await (db.select(
+          db.wallets,
+        )..where((w) => w.id.equals(from))).getSingle();
+        final done = WalletMerge._(
+          from: from,
+          into: into,
+          opening: wallet.opening,
+          out: await ids('entries', out),
+          incoming: await ids('entries', incoming),
+          between: await ids('entries', both),
+          repeatsOut: await ids('repeats', out),
+          repeatsIn: await ids('repeats', incoming),
+          repeatsBetween: await ids('repeats', both),
+        );
+        final now = _now();
+        await _moveWallet(done, into, deletedAt: now);
+        await _addToOpening(into, done.opening);
+        await _setWalletDeleted(from, now);
+        return done;
+      });
+
+  /// Takes back [mergeWallet].
+  Future<void> unmergeWallet(WalletMerge done) => db.transaction(() async {
+    await _setWalletDeleted(done.from, null);
+    await _moveWallet(done, done.from, deletedAt: null);
+    await _addToOpening(done.into, -done.opening);
+  });
+
+  Future<void> _moveWallet(
+    WalletMerge m,
+    String to, {
+    required DateTime? deletedAt,
+  }) async {
+    final wallet = Value(to);
+    final at = Value(_now());
+    final gone = Value(deletedAt);
+    // SQLite takes only so many ids at once.
+    Future<void> each(
+      List<String> ids,
+      Future<void> Function(List<String>) write,
+    ) async {
+      for (var i = 0; i < ids.length; i += 5000) {
+        await write(ids.skip(i).take(5000).toList());
+      }
+    }
+
+    Future<void> entries(List<String> ids, EntriesCompanion change) => each(
+      ids,
+      (part) => (db.update(
+        db.entries,
+      )..where((e) => e.id.isIn(part))).write(change.copyWith(updatedAt: at)),
+    );
+    Future<void> repeats(List<String> ids, RepeatsCompanion change) => each(
+      ids,
+      (part) => (db.update(
+        db.repeats,
+      )..where((r) => r.id.isIn(part))).write(change.copyWith(updatedAt: at)),
+    );
+    await entries(m.out, EntriesCompanion(walletId: wallet));
+    await entries(m.incoming, EntriesCompanion(toWalletId: wallet));
+    await entries(m.between, EntriesCompanion(deletedAt: gone));
+    await repeats(m.repeatsOut, RepeatsCompanion(walletId: wallet));
+    await repeats(m.repeatsIn, RepeatsCompanion(toWalletId: wallet));
+    await repeats(m.repeatsBetween, RepeatsCompanion(deletedAt: gone));
+  }
+
+  Future<void> _addToOpening(String id, int satang) => db.customUpdate(
+    'UPDATE wallets SET opening = opening + ?1 WHERE id = ?2',
+    variables: [Variable(satang), Variable(id)],
+    updates: {db.wallets},
   );
 
   // ------------------------------------------------------------- categories

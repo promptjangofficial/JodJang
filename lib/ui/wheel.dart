@@ -45,8 +45,121 @@ class WheelButton extends StatefulWidget {
   State<WheelButton> createState() => _WheelButtonState();
 }
 
-class _WheelButtonState extends State<WheelButton>
-    with SingleTickerProviderStateMixin {
+/// Something that opens a whole wheel around the finger when it is held, with
+/// what can be done with it. Works like the one of the + button.
+class WheelHold extends StatefulWidget {
+  const WheelHold({
+    super.key,
+    required this.title,
+    required this.picture,
+    required this.actions,
+    required this.child,
+  });
+
+  /// What the wheel is about. Shown above it, with [picture] in its middle.
+  final String title;
+  final String picture;
+  final List<WheelAction> actions;
+  final Widget child;
+
+  @override
+  State<WheelHold> createState() => _WheelHoldState();
+}
+
+class _WheelHoldState extends _WheelState<WheelHold> {
+  @override
+  List<WheelAction> get actions => widget.actions;
+
+  @override
+  double get _outer =>
+      math.min(146, MediaQuery.sizeOf(context).shortestSide / 2 - Space.s);
+
+  /// The first slice points straight up.
+  @override
+  double get _from => -math.pi / 2 - math.pi / actions.length;
+
+  @override
+  double get _sweep => 2 * math.pi;
+
+  @override
+  Widget get _middle => Container(
+    width: WheelButton.size,
+    height: WheelButton.size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: context.colors.bg),
+    child: Art(widget.picture, size: 36),
+  );
+
+  @override
+  String? get _title => widget.title;
+
+  /// Where the finger is, as far as the wheel fits on the screen there.
+  Offset _placeFor(Offset finger) {
+    final screen = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final room = _outer + Space.s;
+    double fit(double at, double from, double to) =>
+        from > to ? (from + to) / 2 : at.clamp(from, to);
+    return Offset(
+      fit(finger.dx, room, screen.width - room),
+      fit(
+        finger.dy,
+        room + safe.top + _WheelState._titleSpace,
+        screen.height - room - safe.bottom,
+      ),
+    );
+  }
+
+  Offset? _held;
+
+  @override
+  Widget build(BuildContext context) => _portalAround(
+    Semantics(
+      onLongPress: () {
+        final box = context.findRenderObject()! as RenderBox;
+        _show(_placeFor(box.localToGlobal(box.size.center(Offset.zero))));
+      },
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onLongPressStart: (d) {
+          _held = d.globalPosition;
+          _show(_placeFor(d.globalPosition));
+        },
+        // The finger may be on a slice already when the wheel has to move in
+        // from the edge, so it counts only once it goes somewhere.
+        onLongPressMoveUpdate: (d) {
+          if (_held case final held?
+              when (d.globalPosition - held).distance < 18) {
+            return;
+          }
+          _held = null;
+          _slide(d.globalPosition);
+        },
+        onLongPressEnd: (_) => _let(),
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
+/// A wheel over the page: opening, choosing and closing it.
+abstract class _WheelState<T extends StatefulWidget> extends State<T>
+    with SingleTickerProviderStateMixin<T> {
+  List<WheelAction> get actions;
+
+  double get _outer;
+
+  /// Where the slices begin, going clockwise, and how far they go.
+  double get _from;
+  double get _sweep;
+
+  /// What stays in the middle.
+  Widget get _middle;
+
+  String? get _title => null;
+
+  static const double _titleSpace = 44;
+
   final _portal = OverlayPortalController();
   late final _open = AnimationController(
     vsync: this,
@@ -58,13 +171,6 @@ class _WheelButtonState extends State<WheelButton>
   bool _shown = false;
 
   static const double _inner = 44;
-
-  double get _outer =>
-      math.min(176, MediaQuery.sizeOf(context).shortestSide / 2 - Space.s);
-
-  /// Where the half circle begins, going clockwise.
-  double get _from =>
-      widget.direction == AxisDirection.up ? math.pi : -math.pi / 2;
 
   Size? _screen;
 
@@ -91,9 +197,8 @@ class _WheelButtonState extends State<WheelButton>
     super.dispose();
   }
 
-  void _show() {
-    final box = context.findRenderObject()! as RenderBox;
-    _centre = box.localToGlobal(box.size.center(Offset.zero));
+  void _show(Offset centre) {
+    _centre = centre;
     _chosen.value = null;
     HapticFeedback.mediumImpact();
     setState(() => _shown = true);
@@ -112,9 +217,8 @@ class _WheelButtonState extends State<WheelButton>
     final d = global - _centre;
     if (d.distance < _inner) return null;
     final angle = (d.direction - _from) % (2 * math.pi);
-    if (angle > math.pi) return null;
-    final i = angle ~/ (math.pi / widget.actions.length);
-    return math.min(i, widget.actions.length - 1);
+    if (angle > _sweep) return null;
+    return math.min(angle ~/ (_sweep / actions.length), actions.length - 1);
   }
 
   void _slide(Offset global) {
@@ -127,59 +231,30 @@ class _WheelButtonState extends State<WheelButton>
   void _run(int i) {
     if (!_shown) return;
     _hide();
-    widget.actions[i].onChosen();
+    actions[i].onChosen();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_shown,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) _hide();
-      },
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: _wheel,
-        child: Semantics(
-          button: true,
-          label: widget.label,
-          onTap: widget.onTap,
-          onLongPress: _show,
-          excludeSemantics: true,
-          child: RawGestureDetector(
-            gestures: {
-              TapGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                    TapGestureRecognizer.new,
-                    (r) => r.onTap = widget.onTap,
-                  ),
-              LongPressGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<
-                    LongPressGestureRecognizer
-                  >(
-                    () => LongPressGestureRecognizer(
-                      duration: const Duration(milliseconds: 260),
-                    ),
-                    (r) => r
-                      ..onLongPressStart = ((_) => _show())
-                      ..onLongPressMoveUpdate = ((d) =>
-                          _slide(d.globalPosition))
-                      ..onLongPressEnd = ((_) {
-                        if (_chosen.value case final i?) _run(i);
-                      }),
-                  ),
-            },
-            child: _Button(turned: _shown),
-          ),
-        ),
-      ),
-    );
+  /// The finger went up.
+  void _let() {
+    if (_chosen.value case final i?) _run(i);
   }
+
+  Widget _portalAround(Widget child) => PopScope(
+    canPop: !_shown,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _hide();
+    },
+    child: OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: _wheel,
+      child: child,
+    ),
+  );
 
   Widget _wheel(BuildContext context) {
     final c = context.colors;
-    final n = widget.actions.length;
-    final slice = math.pi / n;
+    final n = actions.length;
+    final slice = _sweep / n;
     final middle = (_inner + _outer) / 2 + 8;
     return Positioned.fill(
       child: GestureDetector(
@@ -204,6 +279,7 @@ class _WheelButtonState extends State<WheelButton>
                         inner: _inner,
                         outer: _inner + (_outer - _inner) * t,
                         from: _from,
+                        sweep: _sweep,
                         slices: n,
                         chosen: _chosen.value,
                         opacity: t,
@@ -211,7 +287,7 @@ class _WheelButtonState extends State<WheelButton>
                       ),
                     ),
                   ),
-                  for (final (i, action) in widget.actions.indexed)
+                  for (final (i, action) in actions.indexed)
                     _label(
                       context,
                       action,
@@ -227,8 +303,36 @@ class _WheelButtonState extends State<WheelButton>
                   Positioned(
                     left: _centre.dx - WheelButton.size / 2,
                     top: _centre.dy - WheelButton.size / 2,
-                    child: _Button(turned: _shown),
+                    child: _middle,
                   ),
+                  if (_title case final title?)
+                    Positioned(
+                      left: _centre.dx - _outer,
+                      width: _outer * 2,
+                      top: _centre.dy - _outer - _titleSpace,
+                      child: Opacity(
+                        opacity: t,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.m,
+                              vertical: Space.xs,
+                            ),
+                            decoration: ShapeDecoration(
+                              shape: const StadiumBorder(),
+                              color: c.surface,
+                            ),
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textScaler: TextScaler.noScaling,
+                              style: context.type.titleMedium,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             );
@@ -257,7 +361,7 @@ class _WheelButtonState extends State<WheelButton>
       child: Semantics(
         button: true,
         label: action.label,
-        onTap: () => _run(widget.actions.indexOf(action)),
+        onTap: () => _run(actions.indexOf(action)),
         excludeSemantics: true,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -284,6 +388,62 @@ class _WheelButtonState extends State<WheelButton>
       ),
     );
   }
+}
+
+class _WheelButtonState extends _WheelState<WheelButton> {
+  @override
+  List<WheelAction> get actions => widget.actions;
+
+  @override
+  double get _outer =>
+      math.min(176, MediaQuery.sizeOf(context).shortestSide / 2 - Space.s);
+
+  /// A half circle.
+  @override
+  double get _from =>
+      widget.direction == AxisDirection.up ? math.pi : -math.pi / 2;
+
+  @override
+  double get _sweep => math.pi;
+
+  @override
+  Widget get _middle => _Button(turned: _shown);
+
+  void _showHere() {
+    final box = context.findRenderObject()! as RenderBox;
+    _show(box.localToGlobal(box.size.center(Offset.zero)));
+  }
+
+  @override
+  Widget build(BuildContext context) => _portalAround(
+    Semantics(
+      button: true,
+      label: widget.label,
+      onTap: widget.onTap,
+      onLongPress: _showHere,
+      excludeSemantics: true,
+      child: RawGestureDetector(
+        gestures: {
+          TapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                TapGestureRecognizer.new,
+                (r) => r.onTap = widget.onTap,
+              ),
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  duration: const Duration(milliseconds: 260),
+                ),
+                (r) => r
+                  ..onLongPressStart = ((_) => _showHere())
+                  ..onLongPressMoveUpdate = ((d) => _slide(d.globalPosition))
+                  ..onLongPressEnd = ((_) => _let()),
+              ),
+        },
+        child: _Button(turned: _shown),
+      ),
+    ),
+  );
 }
 
 /// The coral circle: a plus, or a cross while the wheel is open.
@@ -314,6 +474,7 @@ class _WheelPainter extends CustomPainter {
     required this.inner,
     required this.outer,
     required this.from,
+    required this.sweep,
     required this.slices,
     required this.chosen,
     required this.opacity,
@@ -324,6 +485,7 @@ class _WheelPainter extends CustomPainter {
   final double inner;
   final double outer;
   final double from;
+  final double sweep;
   final int slices;
   final int? chosen;
   final double opacity;
@@ -341,12 +503,15 @@ class _WheelPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      _ring(from, math.pi),
-      Paint()..color = colors.bg.withValues(alpha: opacity),
-    );
+    final fill = Paint()..color = colors.surface.withValues(alpha: opacity);
+    if (sweep < 2 * math.pi) {
+      canvas.drawPath(_ring(from, sweep), fill);
+    } else {
+      // Closed in the middle, so that nothing shows through.
+      canvas.drawCircle(centre, outer, fill);
+    }
     if (chosen case final i?) {
-      final slice = math.pi / slices;
+      final slice = sweep / slices;
       canvas.drawPath(
         _ring(from + slice * i, slice),
         Paint()..color = colors.coral.withValues(alpha: opacity),

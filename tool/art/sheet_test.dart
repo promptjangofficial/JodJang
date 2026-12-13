@@ -44,18 +44,7 @@ void main() {
               spacing: 10,
               runSpacing: 10,
               children: [
-                for (final k in [
-                  ...categoryPictures,
-                  'transfer',
-                  'cash',
-                  'bank',
-                  'eWallet',
-                  'savings',
-                  'credit',
-                  'investment',
-                  'wallet',
-                ])
-                  Art(k, size: 72, tinted: true),
+                for (final k in allPictures) Art(k, size: 72, tinted: true),
               ],
             ),
           ),
@@ -69,7 +58,7 @@ void main() {
         child: Column(children: [half(AppColors.light), half(AppColors.night)]),
       ),
       'art',
-      const Size(850, 820),
+      const Size(850, 1000),
     );
   });
 }
