@@ -74,6 +74,43 @@ void main() {
     expect(await balance('seed-cash'), const Money.baht(300));
   });
 
+  test(
+    'a correction makes the balance right and counts nowhere else',
+    () async {
+      await ledger.addEntry(draft(EntryKind.expense, 65));
+      final up = await ledger.correctBalance(
+        'seed-cash',
+        const Money.baht(100),
+      );
+      expect(up!.change, const Money.baht(165));
+      expect(await balance('seed-cash'), const Money.baht(100));
+      final down = await ledger.correctBalance('seed-cash', const Money(-50));
+      expect(down!.change, const Money(-10050));
+      expect(await balance('seed-cash'), const Money(-50));
+      expect(
+        await ledger.correctBalance('seed-cash', const Money(-50)),
+        isNull,
+      );
+
+      expect((await entries()).map((e) => e.row.kind), [
+        EntryKind.correctionDown,
+        EntryKind.correctionUp,
+        EntryKind.expense,
+      ]);
+      expect(await ledger.watchTotals(allDays).first, (
+        income: Money.zero,
+        expense: const Money.baht(65),
+      ));
+      expect(
+        (await ledger.watchDays(const EntryFilter()).first).values.single,
+        (income: Money.zero, expense: const Money.baht(65)),
+      );
+
+      await ledger.deleteEntry(down.id);
+      expect(await balance('seed-cash'), const Money.baht(100));
+    },
+  );
+
   test('deleting and undoing puts the balance back', () async {
     final id = await ledger.addEntry(draft(EntryKind.expense, 65));
     expect(await balance('seed-cash'), const Money.baht(-65));
@@ -186,7 +223,12 @@ void main() {
         ]),
         [3, 4],
       );
-      expect(await found([const SearchWord('x', transfers: true)]), [4]);
+      expect(
+        await found([
+          const SearchWord('x', kinds: {EntryKind.transfer}),
+        ]),
+        [4],
+      );
     });
 
     test('must all fit', () async {

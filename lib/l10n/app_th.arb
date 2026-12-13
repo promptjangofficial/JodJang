@@ -151,5 +151,14 @@
   "chooseDates": "เลือกวันที่",
   "nothingFoundTitle": "ไม่พบรายการ",
   "nothingFoundBody": "ลองใช้คำอื่น หรือลดตัวกรองลง",
-  "entryCount": "{count} รายการ"
+  "entryCount": "{count} รายการ",
+  "fixBalance": "ปรับยอดให้ตรง",
+  "balanceInApp": "ในแอป: {amount}",
+  "balanceChange": "จะเพิ่มรายการปรับยอด {amount}",
+  "balanceSame": "ตรงกับในแอปแล้ว",
+  "balanceFixed": "ปรับยอดแล้ว",
+  "correction": "ปรับยอด",
+  "correctionUp": "ปรับยอดเพิ่ม",
+  "correctionDown": "ปรับยอดลด",
+  "correctionBody": "การปรับยอดทำให้ยอดในแอปตรงกับเงินจริง ไม่นับเป็นรายจ่ายหรือรายรับ"
 }

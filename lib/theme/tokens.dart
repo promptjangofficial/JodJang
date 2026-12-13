@@ -109,7 +109,9 @@ class AppColors extends ThemeExtension<AppColors> {
   Color kind(EntryKind kind) => switch (kind) {
     EntryKind.expense => expense,
     EntryKind.income => income,
-    EntryKind.transfer => transfer,
+    EntryKind.transfer ||
+    EntryKind.correctionUp ||
+    EntryKind.correctionDown => transfer,
   };
 
   @override

@@ -32,7 +32,9 @@ class Backup {
 
   /// What the app was called before. Its backups can still be restored.
   static const _oldApp = 'onyx';
-  static const _version = 1;
+
+  /// 2 can have balance corrections, which older versions do not know.
+  static const _version = 2;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;

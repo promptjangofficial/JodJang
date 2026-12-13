@@ -10,6 +10,7 @@ import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
 import 'package:jodjang/state/providers.dart';
 import 'package:jodjang/theme/tokens.dart';
@@ -328,6 +329,64 @@ void main() {
     expect(wallet.name, 'TrueMoney');
     expect(wallet.type, WalletType.eWallet);
     expect(wallet.opening, 125050);
+  });
+
+  testWidgets('a balance is fixed with a correction that can be undone', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    Future<int> cash() async =>
+        (await read(tester, ledger.watchWallets().first)).single.balance.satang;
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Cash').last);
+    await tap(tester, find.text('Fix balance'));
+    final field = find.byType(TextField);
+
+    await tester.enterText(field, '0');
+    await tester.pumpAndSettle();
+    expect(find.text('That is what JodJang has too.'), findsOneWidget);
+    await tap(tester, find.text('Save'));
+    expect(field, findsOneWidget, reason: 'nothing to save');
+
+    await tester.enterText(field, '-120.50');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('−฿120.50'), findsOneWidget);
+    await tester.enterText(field, '1,250.50');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('+฿1,250.50'), findsOneWidget);
+    await tap(tester, find.text('Save'));
+    expect(field, findsNothing);
+    expect(await cash(), 125050);
+
+    await tap(tester, find.text('Balance correction'));
+    await tap(tester, find.byTooltip('Delete'));
+    expect(await cash(), 0);
+    await tap(tester, find.text('Undo'));
+    expect(await cash(), 125050);
+  });
+
+  testWidgets('what is owed on a card is typed without a minus', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    await read(
+      tester,
+      ledger.addWallet(
+        name: 'Card',
+        type: WalletType.credit,
+        opening: const Money.baht(-100),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Card').last);
+    await tap(tester, find.text('Fix balance'));
+    expect(find.text('In JodJang: ฿100'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '300');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save'));
+    final wallets = await read(tester, ledger.watchWallets().first);
+    expect(wallets.last.balance, const Money.baht(-300));
   });
 
   testWidgets('language and effects are saved', (tester) async {

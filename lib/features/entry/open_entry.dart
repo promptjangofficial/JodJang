@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/ledger.dart';
 import '../../money/entry_kind.dart';
 import '../../ui/panel.dart';
+import '../wallets/fix_balance.dart';
 import 'entry_form.dart';
 
 typedef OpenEntry = void Function({EntryKind kind, Entry? entry});
@@ -23,6 +24,9 @@ void openEntry(
   EntryKind kind = EntryKind.expense,
   Entry? entry,
 }) {
+  if (entry != null && entry.row.kind.isCorrection) {
+    return showCorrection(context, entry);
+  }
   final place = context.getInheritedWidgetOfExactType<EntryPlace>();
   if (place != null) {
     place.open(kind: kind, entry: entry);

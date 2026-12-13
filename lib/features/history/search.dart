@@ -6,6 +6,7 @@ import '../../data/day.dart';
 import '../../data/entry_filter.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/entry_kind.dart';
 import '../../ui/names.dart';
 
 /// What the user is looking for. Kept while the app runs, so a look at
@@ -55,7 +56,13 @@ class Search {
                 for (final w in wallets)
                   if (fits(s.wallet(w.row))) w.id,
               },
-              transfers: fits(s.transfer),
+              kinds: {
+                if (fits(s.transfer)) EntryKind.transfer,
+                if (fits(s.correction)) ...[
+                  EntryKind.correctionUp,
+                  EntryKind.correctionDown,
+                ],
+              },
             );
           }(),
     ],

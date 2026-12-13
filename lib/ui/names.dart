@@ -60,11 +60,14 @@ extension Names on Strings {
     EntryKind.expense => expense,
     EntryKind.income => income,
     EntryKind.transfer => transfer,
+    EntryKind.correctionUp => correctionUp,
+    EntryKind.correctionDown => correctionDown,
   };
 
   /// The line an entry is recognised by.
   String entryTitle(Entry e) {
     if (e.row.note.isNotEmpty) return e.row.note;
+    if (e.row.kind.isCorrection) return correction;
     return e.toWallet == null ? category(e.category) : transfer;
   }
 
@@ -121,5 +124,8 @@ String walletPicture(WalletType type) => switch (type) {
   WalletType.other => 'wallet',
 };
 
-String entryPicture(Entry e) =>
-    e.toWallet == null ? e.category?.icon ?? 'other' : 'transfer';
+String entryPicture(Entry e) => switch (e.row.kind) {
+  EntryKind.transfer => 'transfer',
+  EntryKind.correctionUp || EntryKind.correctionDown => 'correction',
+  EntryKind.expense || EntryKind.income => e.category?.icon ?? 'other',
+};

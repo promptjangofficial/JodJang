@@ -86,11 +86,13 @@ class Ledger {
   // ---------------------------------------------------------------- wallets
 
   /// All wallets in the user's order, hidden ones included.
-  Stream<List<Wallet>> watchWallets() => db
+  Stream<List<Wallet>> watchWallets() => _wallets().watch();
+
+  Selectable<Wallet> _wallets() => db
       .customSelect(
         '''
         SELECT w.*, w.opening
-          + COALESCE((SELECT SUM(CASE WHEN e.kind = 'income' THEN e.amount ELSE -e.amount END)
+          + COALESCE((SELECT SUM(CASE WHEN e.kind IN ('income', 'correctionUp') THEN e.amount ELSE -e.amount END)
                       FROM entries e WHERE e.wallet_id = w.id AND e.deleted_at IS NULL), 0)
           + COALESCE((SELECT SUM(e.amount)
                       FROM entries e WHERE e.to_wallet_id = w.id AND e.deleted_at IS NULL), 0)
@@ -99,13 +101,7 @@ class Ledger {
         ''',
         readsFrom: {db.wallets, db.entries},
       )
-      .watch()
-      .map(
-        (rows) => [
-          for (final r in rows)
-            Wallet(db.wallets.map(r.data), Money(r.read<int>('balance'))),
-        ],
-      );
+      .map((r) => Wallet(db.wallets.map(r.data), Money(r.read('balance'))));
 
   Future<String> addWallet({
     required String name,
@@ -218,6 +214,28 @@ class Ledger {
     return id;
   }
 
+  /// Writes down the difference between what is [actual]ly in a wallet and its
+  /// balance. Null when there is none.
+  Future<({String id, Money change})?> correctBalance(
+    String walletId,
+    Money actual,
+  ) => db.transaction(() async {
+    final wallets = await _wallets().get();
+    final change = actual - wallets.firstWhere((w) => w.id == walletId).balance;
+    if (change.isZero) return null;
+    final id = await addEntry(
+      EntryDraft(
+        kind: change.isNegative
+            ? EntryKind.correctionDown
+            : EntryKind.correctionUp,
+        amount: change.abs,
+        walletId: walletId,
+        happenedAt: _now(),
+      ),
+    );
+    return (id: id, change: change);
+  });
+
   Future<void> changeEntry(String id, EntryDraft draft) => (db.update(
     db.entries,
   )..where((e) => e.id.equals(id))).write(_columns(draft));
@@ -269,7 +287,7 @@ class Ledger {
       e.walletId.isIn(word.walletIds),
       e.toWalletId.isIn(word.walletIds),
     ],
-    if (word.transfers) e.kind.equalsValue(EntryKind.transfer),
+    if (word.kinds.isNotEmpty) e.kind.isInValues(word.kinds),
   ]);
 
   /// Small letters the way SQLite makes them: only A to Z.

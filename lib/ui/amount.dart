@@ -26,8 +26,8 @@ class Amount extends StatelessWidget {
     final sign =
         this.sign ??
         switch (kind) {
-          EntryKind.income => '+',
-          EntryKind.expense => '−',
+          EntryKind.income || EntryKind.correctionUp => '+',
+          EntryKind.expense || EntryKind.correctionDown => '−',
           EntryKind.transfer => '',
           null => money.isNegative ? '−' : '',
         };

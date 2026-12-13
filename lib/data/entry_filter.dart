@@ -40,7 +40,7 @@ class EntryFilter {
 }
 
 /// One word the user searches for. It fits an entry when it is in the note or
-/// is the amount, or when the entry has one of these categories or wallets.
+/// is the amount, or when the entry has one of these categories, wallets or kinds.
 /// Their names are translated, so the database cannot look in them itself.
 @immutable
 class SearchWord {
@@ -48,15 +48,15 @@ class SearchWord {
     this.text, {
     this.categoryIds = const {},
     this.walletIds = const {},
-    this.transfers = false,
+    this.kinds = const {},
   });
 
   final String text;
   final Set<String> categoryIds;
   final Set<String> walletIds;
 
-  /// Whether it fits every transfer.
-  final bool transfers;
+  /// For entries that are listed by the name of their kind, like transfers.
+  final Set<EntryKind> kinds;
 
   /// The amounts it can stand for, both included: `65` is also ฿65.50, but
   /// `65.5` is only that. Null when it is not a number.
@@ -73,15 +73,15 @@ class SearchWord {
   bool operator ==(Object other) =>
       other is SearchWord &&
       other.text == text &&
-      other.transfers == transfers &&
       setEquals(other.categoryIds, categoryIds) &&
-      setEquals(other.walletIds, walletIds);
+      setEquals(other.walletIds, walletIds) &&
+      setEquals(other.kinds, kinds);
 
   @override
   int get hashCode => Object.hash(
     text,
-    transfers,
     Object.hashAllUnordered(categoryIds),
     Object.hashAllUnordered(walletIds),
+    Object.hashAllUnordered(kinds),
   );
 }

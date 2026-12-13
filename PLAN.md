@@ -22,6 +22,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Pages are built from cards. The home page is a list of cards, so it can be re-ordered later. |
 | 2026-12-13 | The source is public to read, but all rights are reserved. It can be opened up later; an open license could not be taken back. |
 | 2026-12-13 | One public app for offline and online, not two builds. Online features stay off until the user signs in, and offline stays complete. The server is private, in its own repo, and holds the AI prompts, billing and every API key. |
+| 2026-12-13 | Fixing a balance adds a correction that can be seen and undone. It never counts as spending or income. |
 
 ## Phase 0: Foundation
 
@@ -63,7 +64,7 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] R-8 App icon and start screen
 - [ ] R-9 Show JodJang on promptjang.com, when the owner wants it there
 
-Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms.
+Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms. Search results scroll at 3 ms, slowest tenth 4 to 5 ms.
 
 ## Before sharing the app
 
@@ -73,7 +74,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 ## Phase 2: Daily comfort
 
 - [x] P2-1 Search and filters: a tab in History that looks in notes, categories, wallets and amounts, by date, wallet and category
-- [ ] P2-2 Fix a wallet's balance when it doesn't match reality
+- [x] P2-2 Fix a wallet's balance when it doesn't match reality
 - [ ] P2-3 Budgets
 - [ ] P2-4 Recurring entries and bills, with reminders
 - [ ] P2-5 Quick notes and shopping list; turn a ticked item into an expense

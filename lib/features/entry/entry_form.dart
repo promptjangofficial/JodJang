@@ -141,7 +141,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           to: switch (_kind) {
             EntryKind.income => from,
             EntryKind.transfer => to,
-            EntryKind.expense => null,
+            _ => null,
           },
           after: widget.onDone == null ? Duration.zero : Motion.move,
         );
@@ -426,7 +426,7 @@ class _Kinds extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = Strings.of(context);
-    const all = EntryKind.values;
+    const all = [EntryKind.expense, EntryKind.income, EntryKind.transfer];
     return Container(
       height: 46,
       padding: const EdgeInsets.all(3),
@@ -447,7 +447,7 @@ class _Kinds extends StatelessWidget {
                   color: switch (kind) {
                     EntryKind.expense => Dye.coral,
                     EntryKind.income => Dye.sky,
-                    EntryKind.transfer => Dye.yellow,
+                    _ => Dye.yellow,
                   },
                   borderRadius: BorderRadius.circular(20),
                 ),

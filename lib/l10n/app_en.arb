@@ -208,5 +208,28 @@
         "format": "decimalPattern"
       }
     }
-  }
+  },
+  "fixBalance": "Fix balance",
+  "balanceInApp": "In JodJang: {amount}",
+  "@balanceInApp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceChange": "A correction of {amount} will be added.",
+  "@balanceChange": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceSame": "That is what JodJang has too.",
+  "balanceFixed": "Balance fixed",
+  "correction": "Balance correction",
+  "correctionUp": "Correction up",
+  "correctionDown": "Correction down",
+  "correctionBody": "A correction makes the balance match the real money. It doesn't count as spending or income."
 }

@@ -8,8 +8,10 @@ import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/press.dart';
 import '../history/entry_list.dart';
 import '../home/scene.dart';
+import 'fix_balance.dart';
 import 'wallet_editor.dart';
 
 /// One wallet: its balance and everything that went through it.
@@ -72,6 +74,19 @@ class WalletPage extends ConsumerWidget {
                         child: CountedAmount(
                           wallet.balance,
                           style: context.type.displayLarge,
+                        ),
+                      ),
+                      Press(
+                        style: PressStyle.marks,
+                        onTap: () => showFixBalance(context, id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(
+                            s.fixBalance,
+                            style: context.type.labelLarge!.copyWith(
+                              color: context.colors.coralStrong,
+                            ),
+                          ),
                         ),
                       ),
                     ],

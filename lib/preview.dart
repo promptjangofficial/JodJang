@@ -134,6 +134,7 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     note: 'Netflix',
   );
   await add(6, 18, out, 91275, kbank, category: 'bills', note: 'ค่าไฟ');
+  await add(5, 21, EntryKind.correctionDown, 2000, cash);
   await add(4, 13, out, 129000, kbank, category: 'shopping', note: 'รองเท้า');
   await add(3, 19, EntryKind.income, 150000, kbank, category: 'freelance');
   await add(2, 8, out, 4500, cash, category: 'drinks', note: 'กาแฟ');
