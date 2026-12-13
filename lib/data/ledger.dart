@@ -678,6 +678,75 @@ class Ledger {
     },
   );
 
+  // ------------------------------------------------------------------- list
+
+  /// What is on the list, the newest first. Ticked things are still on it.
+  Stream<List<ItemRow>> watchItems() =>
+      (db.select(db.listItems)
+            ..where((i) => i.deletedAt.isNull())
+            ..orderBy([
+              (i) => OrderingTerm.desc(i.createdAt),
+              // Several can be written down within a second.
+              (_) => OrderingTerm.desc(db.listItems.rowId),
+            ]))
+          .watch();
+
+  Future<String> addItem(String name, {Money? price}) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db
+        .into(db.listItems)
+        .insert(
+          ListItemsCompanion.insert(
+            id: id,
+            name: name.trim(),
+            price: Value(price?.satang),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  Future<void> changeItem(String id, String name, {Money? price}) =>
+      _writeItems(
+        [id],
+        ListItemsCompanion(
+          name: Value(name.trim()),
+          price: Value(price?.satang),
+        ),
+      );
+
+  Future<void> tickItem(String id, {required bool ticked}) => _writeItems([
+    id,
+  ], ListItemsCompanion(tickedAt: Value(ticked ? _now() : null)));
+
+  Future<void> deleteItems(List<String> ids) =>
+      _writeItems(ids, ListItemsCompanion(deletedAt: Value(_now())));
+
+  Future<void> restoreItems(List<String> ids) =>
+      _writeItems(ids, const ListItemsCompanion(deletedAt: Value(null)));
+
+  Future<void> _writeItems(List<String> ids, ListItemsCompanion change) =>
+      (db.update(db.listItems)..where((i) => i.id.isIn(ids))).write(
+        change.copyWith(updatedAt: Value(_now())),
+      );
+
+  /// Adds one entry for everything in [ids] and takes it off the list, or
+  /// does neither.
+  Future<String> buyItems(List<String> ids, EntryDraft draft) =>
+      db.transaction(() async {
+        await deleteItems(ids);
+        return addEntry(draft);
+      });
+
+  /// Takes back [buyItems].
+  Future<void> unbuyItems(List<String> ids, String entryId) =>
+      db.transaction(() async {
+        await deleteEntry(entryId);
+        await restoreItems(ids);
+      });
+
   // ------------------------------------------------------------ preferences
 
   Future<Map<String, String>> preferences() async => {

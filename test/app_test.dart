@@ -131,7 +131,7 @@ void main() {
         ('History', ['Spending', 'Income', 'Transfers']),
         ('Wallets', ['Categories']),
         ('Settings', ['Backup']),
-        ('Home', ['Spending', 'Income', 'Budgets', 'Recurring']),
+        ('Home', ['List', 'Spending', 'Income', 'Budgets', 'Recurring']),
       ]) {
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
@@ -614,6 +614,65 @@ void main() {
         reason: '$place, $tab',
       );
     }
+  });
+
+  testWidgets('a list is written, changed, ticked and bought as one', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, find.text('List'));
+    expect(find.text('Nothing on the list'), findsOneWidget);
+    final add = find.bySemanticsLabel('Add to list');
+    Future<void> write(String name, [String price = '']) async {
+      await tester.enterText(find.byType(TextField).first, name);
+      await tester.enterText(find.byType(TextField).last, price);
+      await tester.pumpAndSettle();
+      await tap(tester, add);
+    }
+
+    await write('Milk', '47.50');
+    await write('Eggs');
+    await write('Call the bank');
+    await tap(tester, add);
+    final items = await read(
+      tester,
+      ledger.db.select(ledger.db.listItems).get(),
+    );
+    expect(items, hasLength(3), reason: 'an empty one is not added');
+
+    await tap(tester, find.text('Eggs'));
+    await tester.enterText(find.byType(TextField).last, '65');
+    await tester.enterText(find.widgetWithText(TextField, 'Eggs'), 'Ten eggs');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save'));
+    expect(find.text('Ten eggs'), findsOneWidget);
+
+    await tap(tester, find.bySemanticsLabel('Tick: Milk'));
+    await tap(tester, find.bySemanticsLabel('Tick: Ten eggs'));
+    await tap(tester, find.text('Save as expense'));
+    await tap(tester, saveKey.last);
+    final saved = (await entries(tester, ledger)).single;
+    expect(saved.amount, 11250);
+    expect(saved.categoryId, 'seed-groceries');
+    expect(saved.note, allOf(contains('Milk'), contains('Ten eggs')));
+    expect(find.text('Milk'), findsNothing);
+    expect(find.text('Call the bank'), findsOneWidget);
+
+    await tap(tester, find.text('Undo'));
+    expect(find.text('Milk'), findsOneWidget);
+    expect(await entries(tester, ledger), isEmpty);
+
+    await tap(tester, find.text('Take off the list'));
+    expect(find.text('Milk'), findsNothing);
+    await tap(tester, find.text('Undo'));
+    expect(find.text('Milk'), findsOneWidget);
+
+    await tap(tester, find.text('Overview'));
+    expect(find.text('Call the bank'), findsOneWidget, reason: 'on Home');
+    expect(find.text('2 ticked'), findsOneWidget);
+    await tap(tester, find.text('Call the bank'));
+    await tap(tester, find.byTooltip('Delete'));
+    expect(find.text('Call the bank'), findsNothing);
   });
 
   testWidgets('language and effects are saved', (tester) async {

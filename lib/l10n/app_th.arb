@@ -202,5 +202,21 @@
   "skipOnce": "ข้ามครั้งนี้",
   "skipped": "ข้ามครั้งนี้แล้ว",
   "removeRecurring": "ลบรายการนี้",
-  "recurringRemoved": "ลบรายการประจำแล้ว"
+  "recurringRemoved": "ลบรายการประจำแล้ว",
+  "list": "ลิสต์",
+  "listHint": "นม ไข่…",
+  "price": "ราคา",
+  "addToList": "เพิ่มลงลิสต์",
+  "listEmptyTitle": "ลิสต์ยังว่าง",
+  "listEmptyBody": "จดของที่จะซื้อหรือเรื่องที่ต้องจำ ซื้อแล้วติ๊กออก แล้วบันทึกเป็นรายจ่ายเดียว",
+  "tick": "ติ๊ก",
+  "untick": "เอาติ๊กออก",
+  "ticked": "ติ๊กแล้ว",
+  "saveAsExpense": "บันทึกเป็นรายจ่าย",
+  "clearTicked": "เอาออกจากลิสต์",
+  "itemsRemoved": "เอาออกจากลิสต์แล้ว {count} อย่าง",
+  "listMore": "อีก {count} อย่าง",
+  "listTicked": "ติ๊กแล้ว {count} อย่าง",
+  "editItem": "แก้ไข",
+  "itemName": "อะไร"
 }

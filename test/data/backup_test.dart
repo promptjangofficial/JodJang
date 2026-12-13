@@ -30,6 +30,8 @@ void main() {
           '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
     for (final b in await l.watchBudgets(allDays).first)
       '${b.category?.seedKey} ${b.limit.satang} ${b.spent.satang}',
+    for (final i in await l.watchItems().first)
+      '${i.name} ${i.price} ${i.tickedAt}',
     for (final r in await l.watchRepeats().first)
       '${r.row.rhythm} ${r.row.firstDay} ${r.row.nextDay} ${r.row.remindDays} '
           '${r.amount.satang} ${r.wallet.name} ${r.category?.seedKey} ${r.row.note}',
@@ -63,10 +65,11 @@ void main() {
     expect(await summary(Ledger(other)), await summary(ledger));
   });
 
-  test('backups from before budgets and what comes back still fit', () async {
+  test('older backups, with fewer things in them, still fit', () async {
     for (final (version, missing) in [
-      (2, ['budgets', 'repeats']),
-      (3, ['repeats']),
+      (2, ['budgets', 'repeats', 'items']),
+      (3, ['repeats', 'items']),
+      (4, ['items']),
     ]) {
       final file = jsonDecode(
         utf8.decode(await Backup.write(db)),
@@ -82,7 +85,11 @@ void main() {
         await restored.watchBudgets(allDays).first,
         version == 2 ? isEmpty : isNotEmpty,
       );
-      expect(await restored.watchRepeats().first, isEmpty);
+      expect(
+        await restored.watchRepeats().first,
+        version < 4 ? isEmpty : isNotEmpty,
+      );
+      expect(await restored.watchItems().first, isEmpty);
       expect(await restored.watchWallets().first, hasLength(5));
     }
   });

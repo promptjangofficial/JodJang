@@ -125,6 +125,24 @@ class Repeats extends Table with Record {
   ];
 }
 
+/// Something to buy or to remember. What was bought becomes one entry, and
+/// then leaves the list.
+@DataClassName('ItemRow')
+class ListItems extends Table with Record {
+  TextColumn get name => text()();
+
+  /// Satang, when it is known.
+  IntColumn get price => integer().nullable()();
+  DateTimeColumn get tickedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (name <> '')",
+    'CHECK (price IS NULL OR price > 0)',
+  ];
+}
+
 /// Choices about the app itself.
 @DataClassName('PreferenceRow')
 class Preferences extends Table {
@@ -136,13 +154,21 @@ class Preferences extends Table {
 }
 
 @DriftDatabase(
-  tables: [Wallets, Categories, Entries, Budgets, Repeats, Preferences],
+  tables: [
+    Wallets,
+    Categories,
+    Entries,
+    Budgets,
+    Repeats,
+    ListItems,
+    Preferences,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -155,6 +181,7 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: stepByStep(
       from1To2: (m, schema) => m.createTable(schema.budgets),
       from2To3: (m, schema) => m.createTable(schema.repeats),
+      from3To4: (m, schema) => m.createTable(schema.listItems),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

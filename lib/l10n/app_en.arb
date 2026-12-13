@@ -321,5 +321,42 @@
   "skipOnce": "Skip this time",
   "skipped": "Skipped this time",
   "removeRecurring": "Remove",
-  "recurringRemoved": "Recurring entry removed"
+  "recurringRemoved": "Recurring entry removed",
+  "list": "List",
+  "listHint": "Milk, eggs…",
+  "price": "Price",
+  "addToList": "Add to list",
+  "listEmptyTitle": "Nothing on the list",
+  "listEmptyBody": "Write down what to buy or remember. Tick things off as you shop, then save them as one expense.",
+  "tick": "Tick",
+  "untick": "Untick",
+  "ticked": "Ticked",
+  "saveAsExpense": "Save as expense",
+  "clearTicked": "Take off the list",
+  "itemsRemoved": "{count, plural, =1{Taken off the list} other{{count} taken off the list}}",
+  "@itemsRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listMore": "{count} more",
+  "@listMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listTicked": "{count} ticked",
+  "@listTicked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editItem": "Edit",
+  "itemName": "What?"
 }

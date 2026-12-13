@@ -9,12 +9,16 @@ class AmountField extends StatelessWidget {
     super.key,
     required this.controller,
     this.onChanged,
+    this.onDone,
     this.hint = '0',
     this.autofocus = false,
   });
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
+
+  /// Instead of closing the keyboard.
+  final VoidCallback? onDone;
   final String hint;
   final bool autofocus;
 
@@ -23,6 +27,7 @@ class AmountField extends StatelessWidget {
     controller: controller,
     autofocus: autofocus,
     onChanged: onChanged,
+    onEditingComplete: onDone,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: [
       TextInputFormatter.withFunction(

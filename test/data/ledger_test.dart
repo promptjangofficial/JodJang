@@ -437,6 +437,58 @@ void main() {
     });
   });
 
+  group('the list', () {
+    Future<List<String>> names() async => [
+      for (final i in await ledger.watchItems().first)
+        '${i.name}${i.price == null ? '' : ' ${i.price}'}'
+            '${i.tickedAt == null ? '' : ' x'}',
+    ];
+
+    test('what is bought becomes one entry and leaves the list', () async {
+      final milk = await ledger.addItem(' Milk ', price: const Money(4750));
+      final eggs = await ledger.addItem('Eggs');
+      await ledger.addItem('Call the bank');
+      await ledger.changeItem(eggs, 'Ten eggs', price: const Money.baht(65));
+      await ledger.tickItem(milk, ticked: true);
+      await ledger.tickItem(eggs, ticked: true);
+      expect(await names(), [
+        'Call the bank',
+        'Ten eggs 6500 x',
+        'Milk 4750 x',
+      ]);
+
+      final id = await ledger.buyItems([
+        milk,
+        eggs,
+      ], draft(EntryKind.expense, 112));
+      expect(await names(), ['Call the bank']);
+      expect(
+        (await ledger.watchWallets().first).single.balance,
+        const Money.baht(-112),
+      );
+      await ledger.unbuyItems([milk, eggs], id);
+      expect(await names(), hasLength(3));
+      expect((await ledger.watchWallets().first).single.balance, Money.zero);
+      await ledger.tickItem(milk, ticked: false);
+      expect(await names(), contains('Milk 4750'));
+    });
+
+    test('nothing leaves it when the entry cannot be saved', () async {
+      final milk = await ledger.addItem('Milk');
+      await expectLater(
+        ledger.buyItems([milk], draft(EntryKind.expense, 0)),
+        throwsA(anything),
+      );
+      expect(await names(), ['Milk']);
+    });
+
+    test('a price can be taken away again', () async {
+      final milk = await ledger.addItem('Milk', price: const Money.baht(50));
+      await ledger.changeItem(milk, 'Milk');
+      expect(await names(), ['Milk']);
+    });
+  });
+
   test('watching picks up new entries', () async {
     final counts = ledger
         .watchEntries(const EntryFilter(), limit: 10)

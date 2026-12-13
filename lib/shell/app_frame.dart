@@ -16,6 +16,7 @@ import '../features/history/entry_list.dart';
 import '../features/history/search_tab.dart';
 import '../features/home/home_tabs.dart';
 import '../features/home/scene.dart';
+import '../features/list/list.dart';
 import '../features/repeats/reminders.dart';
 import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
@@ -76,6 +77,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     ),
     Place.settings: (Icons.settings_outlined, Icons.settings_rounded),
   };
+
+  // Where these are among the tabs of Home.
+  static const _listTab = 1;
+  static const _spendingTab = 2;
+  static const _budgetsTab = 4;
 
   /// What the parrot says next when it is tapped.
   int _remark = 0;
@@ -164,11 +170,13 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           PlaceTab(
             label: s.tabOverview,
             builder: (_) => OverviewTab(
-              onSpending: () => _go(Place.home, 1),
+              onSpending: () => _go(Place.home, _spendingTab),
               onHistory: () => _go(Place.history, 0),
-              onBudgets: () => _go(Place.home, 3),
+              onBudgets: () => _go(Place.home, _budgetsTab),
+              onList: () => _go(Place.home, _listTab),
             ),
           ),
+          PlaceTab(label: s.list, builder: (_) => const ListTab()),
           for (final (label, kind) in [
             (s.tabSpending, EntryKind.expense),
             (s.tabIncome, EntryKind.income),
@@ -279,7 +287,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         WheelAction(
           picture: 'investment',
           label: s.wheelSpending,
-          onChosen: () => _go(Place.home, 1),
+          onChosen: () => _go(Place.home, _spendingTab),
         ),
         WheelAction(
           picture: 'payments',

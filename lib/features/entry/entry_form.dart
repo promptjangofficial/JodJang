@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/parrot.dart';
 import '../../art/parrot_stage.dart';
+import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -16,6 +17,7 @@ import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/toast.dart';
+import '../list/list.dart';
 import '../repeats/confirm.dart';
 import '../settings/settings.dart';
 import 'amount_input.dart';
@@ -30,6 +32,7 @@ class EntryForm extends ConsumerStatefulWidget {
     this.kind = EntryKind.expense,
     this.entry,
     this.repeat,
+    this.items,
     this.onClose,
     this.onDone,
   });
@@ -41,6 +44,9 @@ class EntryForm extends ConsumerStatefulWidget {
 
   /// What came back, to be confirmed with this form.
   final Repeat? repeat;
+
+  /// What was ticked on the list, to be written down as one expense.
+  final List<ItemRow>? items;
 
   /// Shows a close button.
   final VoidCallback? onClose;
@@ -71,6 +77,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   DateTime? _when;
   bool _saving = false;
 
+  static const _noteLength = 200;
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +88,18 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     _wallet = e?.row.walletId;
     _toWallet = e?.row.toWalletId;
     _category = e?.row.categoryId;
+    if (widget.items case final items?) {
+      final total = priceOf(items);
+      if (!total.isZero) _amount = AmountInput.of(total);
+      final names = items.map((i) => i.name).join(', ');
+      _note.text = names.characters.take(_noteLength).toString();
+      // What is bought from a list mostly is. One tap changes it.
+      _category = ref
+          .read(categoriesProvider(EntryKind.expense))
+          .where((c) => c.seedKey == 'groceries')
+          .firstOrNull
+          ?.id;
+    }
     if (widget.repeat case final r?) {
       _kind = r.row.kind;
       _amount = AmountInput.of(r.amount);
@@ -144,7 +164,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         await ledger.changeEntry(e.row.id, draft);
         showToast(s.saved);
       } else {
-        final id = await ledger.addEntry(draft);
+        final bought = [
+          for (final i in widget.items ?? const <ItemRow>[]) i.id,
+        ];
+        final id = bought.isEmpty
+            ? await ledger.addEntry(draft)
+            : await ledger.buyItems(bought, draft);
         unawaited(settings.setLastWallet(from));
         // The money is written down already; the parrot only shows it.
         stage?.carry(
@@ -159,7 +184,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         showToast(
           '${s.saved}  ฿${draft.amount.digits}',
           action: s.undo,
-          onAction: () => ledger.deleteEntry(id),
+          onAction: () => bought.isEmpty
+              ? ledger.deleteEntry(id)
+              : ledger.unbuyItems(bought, id),
         );
       }
     } on Object {
@@ -300,7 +327,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             child: TextField(
               key: _noteField,
               controller: _note,
-              maxLength: 200,
+              maxLength: _noteLength,
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 hintText: s.note,

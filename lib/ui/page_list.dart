@@ -36,6 +36,7 @@ class CardPage extends StatelessWidget {
       final two = box.maxWidth >= 560 && cards.length > 1;
       return SingleChildScrollView(
         padding: pageInsets(context),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

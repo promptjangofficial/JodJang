@@ -123,6 +123,11 @@ final dueProvider = Provider<List<Repeat>>((ref) {
   ];
 });
 
+/// Everything on the list, ticked or not, the newest first.
+final itemsProvider = StreamProvider<List<ItemRow>>(
+  (ref) => ref.watch(ledgerProvider).watchItems(),
+);
+
 const Totals noTotals = (income: Money.zero, expense: Money.zero);
 
 final categoryTotalsProvider = StreamProvider.autoDispose

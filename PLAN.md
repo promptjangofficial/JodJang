@@ -25,6 +25,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Fixing a balance adds a correction that can be seen and undone. It never counts as spending or income. |
 | 2026-12-13 | A budget is for a calendar month, for one category or for all spending. Nothing carries over. Going over is shown as a number, in the same colours as staying under. |
 | 2026-12-13 | What comes back never adds an entry by itself. It waits on the home page until the user confirms, changes or skips it. Reminders come at 9:00, may be a few minutes late, and are our own small piece of Android code instead of a package. |
+| 2026-12-13 | Notes and shopping are one list. Everything ticked is saved as one expense for the whole trip, with the known prices added up and the total open to change. |
 
 ## Phase 0: Foundation
 
@@ -79,10 +80,19 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] P2-2 Fix a wallet's balance when it doesn't match reality
 - [x] P2-3 Budgets: a monthly limit for a category or for all spending, as a tab and a card in Home
 - [x] P2-4 Recurring entries and bills, with reminders: a tab in Home, and a card with what is due
-- [ ] P2-5 Quick notes and shopping list; turn a ticked item into an expense
+- [x] P2-5 Quick notes and shopping list: a tab and a card in Home, what is ticked becomes one expense
 - [ ] P2-6 App lock and hide amounts
 - [ ] P2-7 Home screen widget for adding an entry
 - [ ] P2-8 Monthly summary and charts
+
+## Easier to control
+
+Asked for by the owner: most things are still hard to edit or manage.
+
+- [ ] Q-1 Hold a wallet: the wheel opens with edit, rename, fix balance, hide and delete. To decide: what happens to the entries of a deleted wallet
+- [ ] Q-2 Hold an entry in History: select several, then delete them at once, with undo
+- [ ] Q-3 Filter the lists in History by wallet and category, not only in Search
+- [ ] Q-4 The same hold for categories, budgets, recurring entries and the list
 
 ## Phase 3: Slip import
 

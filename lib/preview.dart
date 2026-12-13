@@ -163,6 +163,20 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     remindDays: null,
   );
 
+  for (final (name, price, ticked) in [
+    ('โทรหาธนาคารเรื่องบัตร', null, false),
+    ('ผงซักฟอก', 129, false),
+    ('ผลไม้', null, false),
+    ('ไข่ไก่ 10 ฟอง', 65, true),
+    ('นมสด', 47, true),
+  ]) {
+    final id = await ledger.addItem(
+      name,
+      price: price == null ? null : Money.baht(price),
+    );
+    if (ticked) await ledger.tickItem(id, ticked: true);
+  }
+
   await add(40, 9, EntryKind.income, 2800000, kbank, category: 'salary');
   await add(38, 12, out, 450000, kbank, category: 'home', note: 'ค่าห้อง');
   await add(11, 9, EntryKind.income, 2800000, kbank, category: 'salary');

@@ -29,6 +29,7 @@ class Backup {
     this._entries,
     this._budgets,
     this._repeats,
+    this._items,
   );
 
   final List<WalletRow> _wallets;
@@ -36,6 +37,7 @@ class Backup {
   final List<EntryRow> _entries;
   final List<BudgetRow> _budgets;
   final List<RepeatRow> _repeats;
+  final List<ItemRow> _items;
 
   static const _app = 'jodjang';
 
@@ -44,8 +46,8 @@ class Backup {
 
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
-  /// comes back.
-  static const _version = 4;
+  /// comes back, 5 the list.
+  static const _version = 5;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -63,6 +65,9 @@ class Backup {
     final repeats = await (db.select(
       db.repeats,
     )..where((r) => r.deletedAt.isNull())).get();
+    final items = await (db.select(
+      db.listItems,
+    )..where((i) => i.deletedAt.isNull())).get();
     final text = const JsonEncoder.withIndent(' ').convert({
       'app': _app,
       'version': _version,
@@ -132,6 +137,16 @@ class Backup {
             'nextDay': r.nextDay,
             'remindDays': r.remindDays,
             ..._times(r.createdAt, r.updatedAt),
+          },
+      ],
+      'items': [
+        for (final i in items)
+          {
+            'id': i.id,
+            'name': i.name,
+            'price': i.price,
+            'tickedAt': i.tickedAt?.millisecondsSinceEpoch,
+            ..._times(i.createdAt, i.updatedAt),
           },
       ],
     });
@@ -232,6 +247,19 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 5
+            ? const []
+            : list(
+                'items',
+                (m) => ItemRow(
+                  id: m['id']! as String,
+                  name: m['name']! as String,
+                  price: m['price'] as int?,
+                  tickedAt: m['tickedAt'] == null ? null : _time(m['tickedAt']),
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -253,6 +281,7 @@ class Backup {
         await db.delete(db.entries).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
+        await db.delete(db.listItems).go();
         await db.delete(db.categories).go();
         await db.delete(db.wallets).go();
         await db.batch((b) {
@@ -261,6 +290,7 @@ class Backup {
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);
+          b.insertAll(db.listItems, _items);
         });
       });
     } on Object {
