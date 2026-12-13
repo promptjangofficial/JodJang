@@ -247,5 +247,18 @@
   "removeCategory": "ลบหมวดหมู่",
   "removeCategoryBody": "มี {count} รายการใน {name} จะย้ายไปหมวดหมู่ไหน",
   "moveDropsBudget": "งบของหมวดหมู่นี้จะถูกลบด้วย",
-  "removeWalletMoney": "มี {amount} ใน {name} จะย้ายไปกระเป๋าไหน"
+  "removeWalletMoney": "มี {amount} ใน {name} จะย้ายไปกระเป๋าไหน",
+  "appLock": "ล็อกแอป",
+  "appLockBody": "ต้องสแกนนิ้วหรือปลดล็อกหน้าจอก่อนเปิดแอป",
+  "locked": "จดจังล็อกอยู่",
+  "unlock": "ปลดล็อก",
+  "unlockTitle": "ปลดล็อกจดจัง",
+  "lockOnTitle": "เปิดการล็อกแอป",
+  "lockOffTitle": "ปิดการล็อกแอป",
+  "noScreenLock": "ตั้งล็อกหน้าจอในการตั้งค่าเครื่องก่อนนะ",
+  "hideAmounts": "ซ่อนยอดเงิน",
+  "showAmounts": "แสดงยอดเงิน",
+  "hideAmountsBody": "แสดงเป็นจุดแทนยอดเงิน แตะรูปตาที่หน้าแรกก็ได้",
+  "amountHidden": "ซ่อนยอดเงินอยู่",
+  "reminderBodyPlain": "ครบกำหนด {date}"
 }

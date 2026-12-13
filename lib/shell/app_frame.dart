@@ -29,6 +29,7 @@ import '../money/entry_kind.dart';
 import '../money/money.dart';
 import '../state/providers.dart';
 import '../theme/tokens.dart';
+import '../ui/amount.dart';
 import '../ui/effects.dart';
 import '../ui/names.dart';
 import '../ui/press.dart';
@@ -137,7 +138,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
 
   String _sayNext(Strings s) {
     final today = ref.read(todayProvider);
-    String baht(Money m) => '฿${m.abs.digits}';
+    // What it says is about amounts, so it talks of other things then.
+    final open = !AmountsHidden.of(context);
+    String amount(Money m) => '฿${m.abs.digits}';
     final day = ref.read(totalsProvider(Period.day.around(today))).value;
     final month = ref.read(totalsProvider(Period.month.around(today))).value;
     final last = ref
@@ -146,11 +149,14 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ?.firstOrNull;
     final lines = [
       if (last == null) s.sayHello,
-      if (day != null)
-        day.expense.isZero ? s.sayNothingToday : s.sayToday(baht(day.expense)),
-      if (last != null) s.sayLast(s.entryTitle(last), baht(last.amount)),
-      if (month != null && !month.expense.isZero)
-        s.sayMonth(baht(month.expense)),
+      if (day != null && open)
+        day.expense.isZero
+            ? s.sayNothingToday
+            : s.sayToday(amount(day.expense)),
+      if (last != null && open)
+        s.sayLast(s.entryTitle(last), amount(last.amount)),
+      if (month != null && !month.expense.isZero && open)
+        s.sayMonth(amount(month.expense)),
       s.sayMove,
       s.sayHold,
       s.sayPick,

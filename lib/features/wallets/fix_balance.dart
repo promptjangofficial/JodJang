@@ -57,12 +57,13 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
     _saving = true;
     final s = Strings.of(context);
     final ledger = ref.read(ledgerProvider);
+    final hidden = AmountsHidden.of(context);
     try {
       final made = await ledger.correctBalance(widget.id, actual);
       if (mounted) Navigator.pop(context);
       if (made == null) return;
       showToast(
-        '${s.balanceFixed}  ${_signed(made.change)}',
+        hidden ? s.balanceFixed : '${s.balanceFixed}  ${_signed(made.change)}',
         action: s.undo,
         onAction: () => ledger.deleteEntry(made.id),
       );
@@ -79,6 +80,7 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final soft = context.type.bodySmall;
+    final hidden = AmountsHidden.of(context);
     final wallet = ref
         .watch(allWalletsProvider)
         .value
@@ -102,12 +104,7 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
             ),
             children: [
               Text(s.wallet(wallet.row), style: context.type.titleMedium),
-              Text(
-                s.balanceInApp(
-                  '${shown.isNegative ? '−' : ''}฿${shown.abs.digits}',
-                ),
-                style: soft,
-              ),
+              Text(s.balanceInApp(baht(context, shown)), style: soft),
               const SizedBox(height: Space.m),
               Text(owed ? s.walletOwed : s.walletBalance, style: soft),
               const SizedBox(height: Space.xs),
@@ -126,13 +123,15 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   prefixText: '฿ ',
-                  hintText: shown.digits,
+                  hintText: hidden ? null : shown.digits,
                 ),
               ),
               const SizedBox(height: Space.s),
               Text(switch (change) {
                 null => '',
                 Money.zero => s.balanceSame,
+                // Together with what is typed it would give the balance away.
+                _ when hidden => '',
                 final change => s.balanceChange(_signed(change)),
               }, style: context.type.bodyMedium),
               const SizedBox(height: Space.xs),

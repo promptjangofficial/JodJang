@@ -14,13 +14,14 @@ import kotlin.concurrent.thread
 
 /**
  * Saves and opens files through Android's file picker, see files.dart, and
- * passes on reminders, see reminders.dart.
+ * passes on reminders, see reminders.dart. The lock is in DeviceLock.kt.
  */
 class MainActivity : FlutterActivity() {
     private var waiting: MethodChannel.Result? = null
     private var toSave: ByteArray? = null
     private var reminders: MethodChannel? = null
     private var asking: MethodChannel.Result? = null
+    private val lock = DeviceLock(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -45,6 +46,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/lock").setMethodCallHandler(lock)
         reminders = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/reminders").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -111,6 +113,7 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (lock.onActivityResult(requestCode, resultCode)) return
         if (requestCode != SAVE && requestCode != OPEN) {
             super.onActivityResult(requestCode, resultCode, data)
             return

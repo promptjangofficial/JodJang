@@ -6,6 +6,7 @@ import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
+import '../../ui/amount.dart';
 import '../../ui/toast.dart';
 
 /// Writes down what came back as an entry. [after] is how long something
@@ -20,6 +21,7 @@ Future<bool> confirmRepeat(
   final s = Strings.of(context);
   final ledger = ref.read(ledgerProvider);
   final stage = ParrotStage.maybeOf(context);
+  final amount = baht(context, draft.amount);
   final String? id;
   try {
     id = await ledger.confirmRepeat(repeat, draft);
@@ -39,7 +41,7 @@ Future<bool> confirmRepeat(
     after: after,
   );
   showToast(
-    '${s.saved}  ฿${draft.amount.digits}',
+    '${s.saved}  $amount',
     action: s.undo,
     onAction: () => ledger.reopenRepeat(repeat, entryId: id),
   );

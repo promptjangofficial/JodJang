@@ -11,6 +11,7 @@ import '../../money/entry_kind.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount.dart';
 import '../../ui/amount_field.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
@@ -144,7 +145,7 @@ class _BudgetEditorState extends ConsumerState<BudgetEditor> {
                           lastMonth == null
                               ? ''
                               : s.budgetLastMonth(
-                                  '฿${lastMonth.expense.digits}',
+                                  baht(context, lastMonth.expense),
                                 ),
                           style: soft,
                         ),

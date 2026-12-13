@@ -12,6 +12,7 @@ import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount.dart';
 import '../../ui/chip.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
@@ -137,6 +138,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final ledger = ref.read(ledgerProvider);
     final settings = ref.read(settingsProvider.notifier);
     final stage = ParrotStage.maybeOf(context);
+    final amount = baht(context, _amount.value);
     final draft = EntryDraft(
       kind: _kind,
       amount: _amount.value,
@@ -182,7 +184,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           after: widget.onDone == null ? Duration.zero : Motion.move,
         );
         showToast(
-          '${s.saved}  ฿${draft.amount.digits}',
+          '${s.saved}  $amount',
           action: s.undo,
           onAction: () => bought.isEmpty
               ? ledger.deleteEntry(id)

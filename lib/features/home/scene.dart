@@ -14,6 +14,7 @@ import '../../ui/card.dart';
 import '../../ui/effects.dart';
 import '../../ui/names.dart';
 import '../../ui/press.dart';
+import '../settings/settings.dart';
 import '../wallets/manage_wallet.dart';
 import '../wallets/wallet_editor.dart';
 import '../wallets/wallet_page.dart';
@@ -62,6 +63,7 @@ class _HomeSceneState extends ConsumerState<HomeScene>
     final s = Strings.of(context);
     final part = ref.watch(dayPartProvider);
     final sky = part.colors;
+    final hidden = ref.watch(settingsProvider).hideAmounts;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final shelf = 34 + 14 * scale * 2;
     return ClipRRect(
@@ -81,24 +83,52 @@ class _HomeSceneState extends ConsumerState<HomeScene>
               left: 20,
               right: 20,
               top: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.allWallets,
-                    style: context.type.labelLarge!.copyWith(color: sky.text),
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: CountedAmount(
-                      ref.watch(totalProvider),
-                      style: context.type.displayLarge!.copyWith(
-                        color: sky.text,
-                      ),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Tooltip(
+                  message: hidden ? s.showAmounts : s.hideAmounts,
+                  child: Press(
+                    onTap: () => ref
+                        .read(settingsProvider.notifier)
+                        .setHideAmounts(!hidden),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                s.allWallets,
+                                style: context.type.labelLarge!.copyWith(
+                                  color: sky.text,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: Space.s),
+                            Icon(
+                              hidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                              color: sky.text,
+                            ),
+                          ],
+                        ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: CountedAmount(
+                            ref.watch(totalProvider),
+                            style: context.type.displayLarge!.copyWith(
+                              color: sky.text,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             Positioned(

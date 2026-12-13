@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import '../ui/amount.dart';
 import 'parrot.dart';
 
 /// Which edge of a thing the parrot holds on to.
@@ -227,6 +228,8 @@ class _ParrotLayerState extends State<ParrotLayer>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _stage = ParrotStage.maybeOf(context)?.._layer = this;
+    // It may just be saying one.
+    if (AmountsHidden.of(context)) _says = null;
     _later();
     _drowse();
   }

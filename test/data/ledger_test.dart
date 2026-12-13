@@ -586,6 +586,20 @@ void main() {
       );
     });
 
+    test('only goes into another one of its kind', () async {
+      final income = (await ledger.watchCategories().first)
+          .firstWhere((c) => c.kind == EntryKind.income)
+          .id;
+      expect(ledger.mergeCategory(own, own), throwsStateError);
+      expect(ledger.mergeCategory(own, income), throwsStateError);
+      final done = await ledger.mergeCategory(own, null);
+      expect(ledger.mergeCategory(own, food), throwsStateError);
+      expect(ledger.mergeCategory(food, own), throwsStateError);
+      await ledger.unmergeCategory(done);
+      await ledger.unmergeCategory(done);
+      expect((await everything()).where((c) => c == own), hasLength(1));
+    });
+
     test('is not in a backup once it is gone', () async {
       await fill();
       await ledger.mergeCategory(own, null);

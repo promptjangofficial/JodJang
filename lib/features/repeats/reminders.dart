@@ -9,6 +9,7 @@ import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../ui/names.dart';
+import '../settings/settings.dart';
 
 /// One notification, in the morning of [day].
 @immutable
@@ -108,8 +109,14 @@ const _ahead = 8;
 
 /// The reminders for [repeats], worded in the language of the app. Those for
 /// days that passed without an answer are still in it, so that they stay on
-/// screen.
-List<Reminder> remindersFor(List<Repeat> repeats, Day today, Strings s) => [
+/// screen. Anyone can read them on a locked device, so without [amounts] they
+/// only say what is due.
+List<Reminder> remindersFor(
+  List<Repeat> repeats,
+  Day today,
+  Strings s, {
+  bool amounts = true,
+}) => [
   for (final r in repeats)
     if (r.row.remindDays case final before?)
       for (final day in _daysOf(r, today))
@@ -117,7 +124,9 @@ List<Reminder> remindersFor(List<Repeat> repeats, Day today, Strings s) => [
           tag: '${r.id}/${day.number}',
           day: day.plusDays(-before),
           title: s.repeatTitle(r),
-          body: s.reminderBody('฿${r.amount.digits}', s.dateName(day, today)),
+          body: amounts
+              ? s.reminderBody('฿${r.amount.digits}', s.dateName(day, today))
+              : s.reminderBodyPlain(s.dateName(day, today)),
         ),
 ];
 
@@ -146,7 +155,13 @@ class _ReminderKeeperState extends ConsumerState<ReminderKeeper> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     if (ref.watch(repeatsProvider).value case final repeats?) {
-      final all = remindersFor(repeats, ref.watch(todayProvider), s);
+      final settings = ref.watch(settingsProvider);
+      final all = remindersFor(
+        repeats,
+        ref.watch(todayProvider),
+        s,
+        amounts: !settings.lock && !settings.hideAmounts,
+      );
       final now = jsonEncode(all);
       if (now != _set) {
         _set = now;

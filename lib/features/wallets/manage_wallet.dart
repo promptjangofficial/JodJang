@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
+import '../../ui/amount.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
@@ -178,7 +179,7 @@ class _MoveAndRemoveState extends ConsumerState<_MoveAndRemove> {
       title: s.removeWallet,
       question: widget.uses == 0
           ? s.removeWalletMoney(
-              '${wallet.balance.isNegative ? '−' : ''}฿${wallet.balance.abs.digits}',
+              baht(context, wallet.balance),
               s.wallet(wallet.row),
             )
           : s.removeWalletBody(widget.uses, s.wallet(wallet.row)),

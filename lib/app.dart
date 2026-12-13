@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
+import 'features/lock/device_lock.dart';
+import 'features/lock/lock.dart';
+import 'features/lock/lock_gate.dart';
 import 'features/repeats/reminders.dart';
 import 'features/settings/settings.dart';
 import 'l10n/gen/strings.dart';
@@ -12,6 +15,7 @@ import 'shell/app_frame.dart';
 import 'state/providers.dart';
 import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
+import 'ui/amount.dart';
 import 'ui/toast.dart';
 
 /// Opens the data and starts the app. The saved settings are read first, so
@@ -19,6 +23,7 @@ import 'ui/toast.dart';
 Future<void> startApp(
   AppDatabase db, {
   Reminders reminders = const Reminders(),
+  DeviceLock lock = const AndroidDeviceLock(),
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
@@ -30,6 +35,7 @@ Future<void> startApp(
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
         remindersProvider.overrideWithValue(reminders),
+        deviceLockProvider.overrideWithValue(lock),
       ],
       child: const JodJangApp(),
     ),
@@ -45,43 +51,51 @@ class JodJangApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    return MaterialApp(
-      title: 'JodJang',
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: toastKey,
-      theme: _light,
-      darkTheme: _dark,
-      themeMode: settings.theme,
-      themeAnimationDuration: Motion.move,
-      themeAnimationCurve: Motion.curve,
-      locale: settings.locale,
-      localizationsDelegates: Strings.localizationsDelegates,
-      supportedLocales: Strings.supportedLocales,
-      builder: (context, child) {
-        final c = context.colors;
-        final clear = c.bg.withValues(alpha: 0);
-        final media = MediaQuery.of(context);
-        return AnnotatedRegion(
-          value:
-              (c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-                  .copyWith(
-                    statusBarColor: clear,
-                    systemNavigationBarColor: clear,
-                    systemNavigationBarContrastEnforced: false,
-                  ),
-          child: MediaQuery(
-            data: media.copyWith(
-              disableAnimations:
-                  media.disableAnimations || !settings.fullEffects,
+    return LockWatch(
+      child: MaterialApp(
+        title: 'JodJang',
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: toastKey,
+        navigatorObservers: [ref.watch(lockedPagesProvider)],
+        theme: _light,
+        darkTheme: _dark,
+        themeMode: settings.theme,
+        themeAnimationDuration: Motion.move,
+        themeAnimationCurve: Motion.curve,
+        locale: settings.locale,
+        localizationsDelegates: Strings.localizationsDelegates,
+        supportedLocales: Strings.supportedLocales,
+        builder: (context, child) {
+          final c = context.colors;
+          final clear = c.bg.withValues(alpha: 0);
+          final media = MediaQuery.of(context);
+          return AnnotatedRegion(
+            value:
+                (c.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark)
+                    .copyWith(
+                      statusBarColor: clear,
+                      systemNavigationBarColor: clear,
+                      systemNavigationBarContrastEnforced: false,
+                    ),
+            child: MediaQuery(
+              data: media.copyWith(
+                disableAnimations:
+                    media.disableAnimations || !settings.fullEffects,
+              ),
+              child: AmountsHidden(
+                hidden: settings.hideAmounts,
+                child: ParrotHome(
+                  stage: ref.watch(parrotStageProvider),
+                  child: LockGate(child: child!),
+                ),
+              ),
             ),
-            child: ParrotHome(
-              stage: ref.watch(parrotStageProvider),
-              child: child!,
-            ),
-          ),
-        );
-      },
-      home: const AppFrame(),
+          );
+        },
+        home: const AppFrame(),
+      ),
     );
   }
 }

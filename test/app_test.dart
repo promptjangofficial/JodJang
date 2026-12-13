@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/app.dart';
@@ -15,7 +17,10 @@ import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/history/entry_list.dart';
+import 'package:jodjang/features/lock/device_lock.dart';
+import 'package:jodjang/features/lock/lock.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
+import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
 import 'package:jodjang/money/entry_kind.dart';
@@ -36,6 +41,9 @@ Future<Ledger> open(
   bool samples = false,
   bool started = true,
   Reminders reminders = const Reminders(),
+  DeviceLock lock = const DeviceLock(),
+  DateTime Function()? clock,
+  Map<String, String> saved = const {},
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -51,6 +59,9 @@ Future<Ledger> open(
   addTearDown(ledger.db.close);
   if (samples) await fillWithSamples(ledger);
   if (started) await ledger.setPreference('started', 'yes');
+  for (final MapEntry(:key, :value) in saved.entries) {
+    await ledger.setPreference(key, value);
+  }
   final settings = Settings(await ledger.preferences());
   await tester.pumpWidget(
     ProviderScope(
@@ -58,6 +69,8 @@ Future<Ledger> open(
         ledgerProvider.overrideWithValue(ledger),
         savedSettingsProvider.overrideWithValue(settings),
         remindersProvider.overrideWithValue(reminders),
+        deviceLockProvider.overrideWithValue(lock),
+        if (clock != null) clockProvider.overrideWithValue(clock),
       ],
       child: const JodJangApp(),
     ),
@@ -116,6 +129,24 @@ class FakeReminders extends Reminders {
 
   @override
   void onOpened(VoidCallback? then) => opened = then;
+}
+
+/// A device whose owner answers as told, or not yet.
+class FakeLock extends DeviceLock {
+  LockAnswer? answer = LockAnswer.no;
+  final asked = <String>[];
+  bool covered = false;
+  Completer<LockAnswer>? waiting;
+
+  @override
+  Future<LockAnswer> ask(String title) {
+    asked.add(title);
+    if (answer case final answer?) return Future.value(answer);
+    return (waiting = Completer()).future;
+  }
+
+  @override
+  Future<void> cover({required bool on}) async => covered = on;
 }
 
 void main() {
@@ -684,7 +715,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('ไทย'));
     expect(find.text('ภาษา'), findsOneWidget);
-    await tap(tester, find.byType(Switch));
+    await tap(tester, find.byType(Switch).last);
     final saved = Settings(await read(tester, ledger.preferences()));
     expect(saved.locale, const Locale('th'));
     expect(saved.fullEffects, isFalse);
@@ -1268,6 +1299,296 @@ void main() {
       expect(entry.amount, 700);
       expect(entry.categoryId, isNull);
     });
+  });
+
+  group('the lock', () {
+    const on = {'lock': 'yes'};
+    late FakeLock lock;
+    late DateTime now;
+    setUp(() {
+      lock = FakeLock();
+      now = DateTime(2026, 12, 14, 9);
+    });
+
+    Future<void> leave(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+    }
+
+    Future<void> comeBack(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows nothing before it is opened', (tester) async {
+      final ledger = await open(
+        tester,
+        phone,
+        samples: true,
+        lock: lock,
+        saved: on,
+      );
+      expect(lock.covered, isTrue);
+      // It asked by itself, once.
+      expect(lock.asked, ['Unlock JodJang']);
+      expect(find.text('JodJang is locked'), findsOneWidget);
+      expect(find.text('In all wallets', skipOffstage: false), findsNothing);
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('Unlock'));
+      expect(find.text('JodJang is locked'), findsNothing);
+      expect(find.text('In all wallets'), findsOneWidget);
+      expect(await read(tester, ledger.preferences()), contains('lock'));
+    });
+
+    testWidgets('closes after a minute away and keeps what was open', (
+      tester,
+    ) async {
+      lock.answer = LockAnswer.yes;
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      await tap(tester, addButton);
+      await tap(tester, find.text('7'));
+      lock.asked.clear();
+
+      await leave(tester);
+      now = now.add(const Duration(seconds: 59));
+      await comeBack(tester);
+      expect(lock.asked, isEmpty);
+
+      lock.answer = LockAnswer.no;
+      await leave(tester);
+      now = now.add(const Duration(seconds: 60));
+      await comeBack(tester);
+      expect(lock.asked, hasLength(1));
+      expect(find.text('JodJang is locked'), findsOneWidget);
+      expect(find.text('Add entry'), findsNothing);
+
+      // Going back leaves the app instead of closing what is behind.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('Unlock'));
+      expect(find.text('Add entry'), findsOneWidget);
+      expect(find.textContaining('7', findRichText: true), findsWidgets);
+    });
+
+    testWidgets('asks again when the user comes back to it', (tester) async {
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      expect(lock.asked, hasLength(1));
+      await leave(tester);
+      await comeBack(tester);
+      expect(lock.asked, hasLength(2));
+    });
+
+    testWidgets('a back gesture closes nothing behind it', (tester) async {
+      Future<void> swipe() async {
+        Future<void> send(String method, [Object? arguments]) =>
+            tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              'flutter/backgesture',
+              const StandardMethodCodec().encodeMethodCall(
+                MethodCall(method, arguments),
+              ),
+              (_) {},
+            );
+        await send('startBackGesture', {
+          'touchOffset': [5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await tester.pump();
+        await send('commitBackGesture');
+        await tester.pumpAndSettle();
+      }
+
+      lock.answer = LockAnswer.yes;
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      await tester.tap(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Licenses'));
+      final page = find.byType(LicensesPage, skipOffstage: false);
+      expect(page, findsOneWidget);
+
+      lock.answer = LockAnswer.no;
+      await leave(tester);
+      now = now.add(const Duration(minutes: 5));
+      await comeBack(tester);
+      expect(find.text('JodJang is locked'), findsOneWidget);
+      await swipe();
+
+      // Only now, because nothing moves behind the lock: a page that was
+      // closed would go away after it opens.
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('Unlock'));
+      expect(page, findsOneWidget);
+      await swipe();
+      expect(page, findsNothing);
+    });
+
+    testWidgets('closes when the clock was set back', (tester) async {
+      lock.answer = LockAnswer.yes;
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      lock.answer = LockAnswer.no;
+      await leave(tester);
+      now = now.subtract(const Duration(hours: 1));
+      await comeBack(tester);
+      expect(find.text('JodJang is locked'), findsOneWidget);
+    });
+
+    testWidgets("does not ask for ever when Android's page covers the app", (
+      tester,
+    ) async {
+      lock.answer = null;
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      await leave(tester);
+      now = now.add(const Duration(minutes: 5));
+      lock.waiting!.complete(LockAnswer.no);
+      await comeBack(tester);
+      expect(lock.asked, hasLength(1));
+      await tap(tester, find.text('Unlock'));
+      await leave(tester);
+      now = now.add(const Duration(minutes: 5));
+      lock.waiting!.complete(LockAnswer.yes);
+      await comeBack(tester);
+      expect(find.text('JodJang is locked'), findsNothing);
+      expect(lock.asked, hasLength(2));
+    });
+
+    testWidgets('closes when the app was left while it asked', (tester) async {
+      lock.answer = LockAnswer.yes;
+      await open(tester, phone, lock: lock, clock: () => now, saved: on);
+      await tester.tap(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      lock.answer = null;
+      await tap(tester, find.text('App lock'));
+      await leave(tester);
+      now = now.add(const Duration(minutes: 5));
+      lock.waiting!.complete(LockAnswer.no);
+      lock.answer = LockAnswer.no;
+      await comeBack(tester);
+      expect(find.text('JodJang is locked'), findsOneWidget);
+    });
+
+    testWidgets('is turned on and off only with the screen lock', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, lock: lock);
+      Future<bool> isOn() async =>
+          (await read(tester, ledger.preferences()))['lock'] == 'yes';
+      await tester.tap(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('App lock'));
+      expect(await isOn(), isFalse);
+      lock.answer = LockAnswer.none;
+      await tap(tester, find.text('App lock'));
+      expect(await isOn(), isFalse);
+      expect(find.textContaining('Set a screen lock'), findsOneWidget);
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('App lock'));
+      expect(await isOn(), isTrue);
+      expect(lock.covered, isTrue);
+      lock.answer = LockAnswer.no;
+      await tap(tester, find.text('App lock'));
+      expect(await isOn(), isTrue);
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('App lock'));
+      expect(await isOn(), isFalse);
+      expect(lock.covered, isFalse);
+    });
+
+    testWidgets('lets the owner in when the screen lock is gone', (
+      tester,
+    ) async {
+      lock.answer = LockAnswer.none;
+      await open(tester, phone, lock: lock, saved: on);
+      expect(find.text('In all wallets'), findsOneWidget);
+    });
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('fits on a $name', (tester) async {
+        await open(tester, size, lock: lock, saved: on);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Unlock').hitTestable(), findsOneWidget);
+      });
+    }
+  });
+
+  group('hidden amounts', () {
+    /// Everything that can be read on the screen and looks like an amount.
+    List<String> amounts(WidgetTester tester) => [
+      for (final w in tester.widgetList<RichText>(find.byType(RichText)))
+        if (RegExp(r'฿\d').hasMatch(w.text.toPlainText())) w.text.toPlainText(),
+    ];
+
+    testWidgets('are hidden everywhere, and shown again', (tester) async {
+      final ledger = await open(tester, phone, samples: true);
+      expect(amounts(tester), isNotEmpty);
+      await tester.tap(find.text('In all wallets'));
+      await tester.pumpAndSettle();
+      expect((await read(tester, ledger.preferences()))['hideAmounts'], 'yes');
+      for (final (place, tabs) in [
+        (
+          'Home',
+          ['Overview', 'List', 'Spending', 'Income', 'Budgets', 'Recurring'],
+        ),
+        ('History', ['All', 'Spending', 'Income', 'Transfers']),
+        ('Wallets', ['Wallets']),
+      ]) {
+        await tester.tap(find.text(place).last);
+        await tester.pumpAndSettle();
+        for (final tab in tabs) {
+          await tap(tester, find.text(tab).first);
+          expect(amounts(tester), isEmpty, reason: '$place, $tab');
+        }
+      }
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Overview').first);
+      await tester.tap(find.text('In all wallets'));
+      await tester.pumpAndSettle();
+      expect(amounts(tester), isNotEmpty);
+    });
+
+    testWidgets('are not given away by fixing a balance', (tester) async {
+      await open(tester, phone, samples: true, saved: {'hideAmounts': 'yes'});
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('KBank').last);
+      await tap(tester, find.text('Fix balance'));
+      final field = find.byType(TextField).last;
+      expect(tester.widget<TextField>(field).decoration!.hintText, isNull);
+      await tester.enterText(field, '5');
+      await tester.pumpAndSettle();
+      expect(amounts(tester), isEmpty);
+      await tap(tester, find.text('Save'));
+      expect(find.text('Balance fixed'), findsOneWidget);
+      expect(amounts(tester), isEmpty);
+    });
+
+    for (final key in ['hideAmounts', 'lock']) {
+      testWidgets('are not in reminders either with $key', (tester) async {
+        final reminders = FakeReminders();
+        await open(
+          tester,
+          phone,
+          samples: true,
+          reminders: reminders,
+          saved: {key: 'yes'},
+        );
+        expect(reminders.all, isNotEmpty);
+        expect(reminders.all.where((r) => r.body.contains('฿')), isEmpty);
+      });
+    }
   });
 
   testWidgets('a resting home page draws nothing, parrot and all', (

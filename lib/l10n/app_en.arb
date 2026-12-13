@@ -452,5 +452,25 @@
         "type": "String"
       }
     }
+  },
+  "appLock": "App lock",
+  "appLockBody": "Asks for your fingerprint or the screen lock of this device.",
+  "locked": "JodJang is locked",
+  "unlock": "Unlock",
+  "unlockTitle": "Unlock JodJang",
+  "lockOnTitle": "Turn on the app lock",
+  "lockOffTitle": "Turn off the app lock",
+  "noScreenLock": "Set a screen lock in your device's settings first.",
+  "hideAmounts": "Hide amounts",
+  "showAmounts": "Show amounts",
+  "hideAmountsBody": "Shows dots instead of amounts. The eye on the home page does the same.",
+  "amountHidden": "Amount hidden",
+  "reminderBodyPlain": "Due {date}",
+  "@reminderBodyPlain": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

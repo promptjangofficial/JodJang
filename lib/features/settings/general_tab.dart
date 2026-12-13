@@ -6,6 +6,9 @@ import '../../theme/tokens.dart';
 import '../../ui/card.dart';
 import '../../ui/chip.dart';
 import '../../ui/page_list.dart';
+import '../../ui/toast.dart';
+import '../lock/device_lock.dart';
+import '../lock/lock.dart';
 import 'licenses_page.dart';
 import 'settings.dart';
 
@@ -65,35 +68,23 @@ class GeneralTab extends ConsumerWidget {
             ],
           ),
         ),
-        FlatCard(
-          onTap: () => change.setFullEffects(!settings.fullEffects),
-          child: MergeSemantics(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.fullEffects, style: context.type.titleMedium),
-                      Text(s.fullEffectsBody, style: context.type.bodySmall),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: Space.m),
-                Switch(
-                  value: settings.fullEffects,
-                  onChanged: change.setFullEffects,
-                  activeThumbColor: c.bg,
-                  activeTrackColor: c.coral,
-                  inactiveThumbColor: c.textSoft,
-                  inactiveTrackColor: c.bg,
-                  trackOutlineColor: WidgetStatePropertyAll(
-                    c.border.withValues(alpha: settings.fullEffects ? 0 : 1),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        _SwitchCard(
+          title: s.appLock,
+          body: s.appLockBody,
+          on: settings.lock,
+          onChanged: (on) => _turnLock(context, ref, on),
+        ),
+        _SwitchCard(
+          title: s.hideAmounts,
+          body: s.hideAmountsBody,
+          on: settings.hideAmounts,
+          onChanged: change.setHideAmounts,
+        ),
+        _SwitchCard(
+          title: s.fullEffects,
+          body: s.fullEffectsBody,
+          on: settings.fullEffects,
+          onChanged: change.setFullEffects,
         ),
         FlatCard(
           onTap: () => Navigator.of(
@@ -108,6 +99,64 @@ class GeneralTab extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _turnLock(BuildContext context, WidgetRef ref, bool on) async {
+    final s = Strings.of(context);
+    final answer = await ref
+        .read(lockProvider.notifier)
+        .turn(on: on, title: on ? s.lockOnTitle : s.lockOffTitle);
+    if (on && answer == LockAnswer.none) showToast(s.noScreenLock);
+  }
+}
+
+/// Something that is either on or off.
+class _SwitchCard extends StatelessWidget {
+  const _SwitchCard({
+    required this.title,
+    required this.body,
+    required this.on,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String body;
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return FlatCard(
+      onTap: () => onChanged(!on),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.type.titleMedium),
+                  Text(body, style: context.type.bodySmall),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.m),
+            Switch(
+              value: on,
+              onChanged: onChanged,
+              activeThumbColor: c.bg,
+              activeTrackColor: c.coral,
+              inactiveThumbColor: c.textSoft,
+              inactiveTrackColor: c.bg,
+              trackOutlineColor: WidgetStatePropertyAll(
+                c.border.withValues(alpha: on ? 0 : 1),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

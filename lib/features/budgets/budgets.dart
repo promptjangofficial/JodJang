@@ -8,6 +8,7 @@ import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount.dart';
 import '../../ui/card.dart';
 import '../../ui/choose.dart';
 import '../../ui/empty.dart';
@@ -172,7 +173,7 @@ class BudgetLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final left = budget.left;
-    final amount = '฿${left.abs.digits}';
+    final amount = baht(context, left.abs);
     Widget whole(String text, TextStyle style, Alignment at) => FittedBox(
       fit: BoxFit.scaleDown,
       alignment: at,
@@ -225,8 +226,8 @@ class BudgetLine extends StatelessWidget {
                   const SizedBox(height: Space.xs),
                   whole(
                     s.budgetUsed(
-                      '฿${budget.spent.digits}',
-                      '฿${budget.limit.digits}',
+                      baht(context, budget.spent),
+                      baht(context, budget.limit),
                     ),
                     context.type.bodySmall!,
                     Alignment.centerLeft,

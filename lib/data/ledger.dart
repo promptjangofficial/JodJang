@@ -448,14 +448,15 @@ class Ledger {
   // ------------------------------------------------------------- categories
 
   /// All categories in the user's order, hidden ones included.
-  Stream<List<CategoryRow>> watchCategories() =>
-      (db.select(db.categories)
-            ..where((c) => c.deletedAt.isNull())
-            ..orderBy([
-              (c) => OrderingTerm(expression: c.position),
-              (c) => OrderingTerm(expression: c.createdAt),
-            ]))
-          .watch();
+  Stream<List<CategoryRow>> watchCategories() => _categories().watch();
+
+  SimpleSelectStatement<$CategoriesTable, CategoryRow> _categories() =>
+      db.select(db.categories)
+        ..where((c) => c.deletedAt.isNull())
+        ..orderBy([
+          (c) => OrderingTerm(expression: c.position),
+          (c) => OrderingTerm(expression: c.createdAt),
+        ]);
 
   Future<String> addCategory({
     required String name,
@@ -527,7 +528,6 @@ class Ledger {
   /// may be null for no category.
   Future<CategoryMerge> mergeCategory(String from, String? into) =>
       db.transaction(() async {
-        assert(from != into, 'a category cannot go into itself');
         Future<List<String>> ids(String table) async => [
           for (final row
               in await db
@@ -539,9 +539,14 @@ class Ledger {
                   .get())
             row.read('id'),
         ];
-        final category = await (db.select(
-          db.categories,
-        )..where((c) => c.id.equals(from))).getSingle();
+        final all = await _categories().get();
+        final category = all.where((c) => c.id == from).firstOrNull;
+        if (category == null ||
+            from == into ||
+            (into != null &&
+                !all.any((c) => c.id == into && c.kind == category.kind))) {
+          throw StateError('these categories cannot become one');
+        }
         final done = CategoryMerge._(
           from: from,
           into: into,
@@ -555,9 +560,11 @@ class Ledger {
       });
 
   /// Takes back [mergeCategory]. What was changed since then stays as it is.
-  Future<void> unmergeCategory(CategoryMerge done) => db.transaction(
-    () => _moveCategory(done, done.into, done.from, deletedAt: null),
-  );
+  Future<void> unmergeCategory(CategoryMerge done) => db.transaction(() async {
+    final all = await _categories().get();
+    if (all.any((c) => c.id == done.from)) return;
+    await _moveCategory(done, done.into, done.from, deletedAt: null);
+  });
 
   Future<void> _moveCategory(
     CategoryMerge m,

@@ -16,6 +16,8 @@ class Settings {
   static const _effects = 'effects';
   static const _started = 'started';
   static const _lastWallet = 'lastWallet';
+  static const _lock = 'lock';
+  static const _hideAmounts = 'hideAmounts';
 
   /// Null follows the device.
   Locale? get locale => switch (saved[_language]) {
@@ -36,6 +38,12 @@ class Settings {
 
   /// The wallet of the last new entry, offered first for the next one.
   String? get lastWallet => saved[_lastWallet];
+
+  /// Whether the app asks for the screen lock of the device.
+  bool get lock => saved[_lock] == 'yes';
+
+  /// Whether dots stand in for every amount.
+  bool get hideAmounts => saved[_hideAmounts] == 'yes';
 }
 
 /// What was saved when the app opened. Handed in from main.
@@ -61,6 +69,11 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setStarted() => _set(Settings._started, 'yes');
 
   Future<void> setLastWallet(String id) => _set(Settings._lastWallet, id);
+
+  Future<void> setLock(bool on) => _set(Settings._lock, on ? 'yes' : null);
+
+  Future<void> setHideAmounts(bool hide) =>
+      _set(Settings._hideAmounts, hide ? 'yes' : null);
 
   Future<void> _set(String key, String? value) {
     state = Settings({
