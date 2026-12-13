@@ -1,0 +1,5 @@
+.claude/settings.local.json
+*.jks
+*.keystore
+key.properties
+.env
