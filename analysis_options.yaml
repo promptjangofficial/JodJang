@@ -3,6 +3,8 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - lib/l10n/gen/**
+    - "**/*.g.dart"
+    - test/generated/**
     - build/**
     - android/**
   language:

@@ -15,3 +15,4 @@ lib/l10n/gen/
 *.keystore
 key.properties
 .env
+*.g.dart

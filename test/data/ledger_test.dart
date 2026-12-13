@@ -1,0 +1,179 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:onyx/data/database.dart';
+import 'package:onyx/data/day.dart';
+import 'package:onyx/data/ledger.dart';
+import 'package:onyx/data/wallet_type.dart';
+import 'package:onyx/money/entry_kind.dart';
+import 'package:onyx/money/money.dart';
+
+void main() {
+  late OnyxDatabase db;
+  late Ledger ledger;
+  final noon = DateTime(2026, 12, 13, 12);
+
+  setUp(() {
+    db = OnyxDatabase(NativeDatabase.memory());
+    ledger = Ledger(db, clock: () => noon);
+  });
+  tearDown(() => db.close());
+
+  Future<Money> balance(String id) async =>
+      (await ledger.watchWallets().first).firstWhere((w) => w.id == id).balance;
+
+  EntryDraft draft(
+    EntryKind kind,
+    int baht, {
+    String wallet = 'seed-cash',
+    String? to,
+    String? category,
+    DateTime? at,
+  }) => EntryDraft(
+    kind: kind,
+    amount: Money.baht(baht),
+    walletId: wallet,
+    toWalletId: to,
+    categoryId: category,
+    happenedAt: at ?? noon,
+  );
+
+  Future<List<Entry>> entries({
+    EntryKind? kind,
+    String? wallet,
+    DayRange range = allDays,
+  }) => ledger.watchEntries((
+    kind: kind,
+    walletId: wallet,
+    range: range,
+  ), limit: 100).first;
+
+  test('a new database has a cash wallet and categories', () async {
+    final wallets = await ledger.watchWallets().first;
+    expect(wallets.single.row.type, WalletType.cash);
+    final categories = await ledger.watchCategories().first;
+    expect(categories.where((c) => c.kind == EntryKind.expense), isNotEmpty);
+    expect(categories.where((c) => c.kind == EntryKind.income), isNotEmpty);
+  });
+
+  test('balances follow income, expense and transfers', () async {
+    final bank = await ledger.addWallet(
+      name: 'KBank',
+      type: WalletType.bank,
+      opening: const Money.baht(1000),
+    );
+    await ledger.addEntry(draft(EntryKind.income, 500, wallet: bank));
+    await ledger.addEntry(draft(EntryKind.expense, 200, wallet: bank));
+    await ledger.addEntry(
+      draft(EntryKind.transfer, 300, wallet: bank, to: 'seed-cash'),
+    );
+    expect(await balance(bank), const Money.baht(1000));
+    expect(await balance('seed-cash'), const Money.baht(300));
+  });
+
+  test('deleting and undoing puts the balance back', () async {
+    final id = await ledger.addEntry(draft(EntryKind.expense, 65));
+    expect(await balance('seed-cash'), const Money.baht(-65));
+    await ledger.deleteEntry(id);
+    expect(await balance('seed-cash'), Money.zero);
+    expect(await entries(), isEmpty);
+    await ledger.restoreEntry(id);
+    expect(await balance('seed-cash'), const Money.baht(-65));
+  });
+
+  test('changing a transfer into an expense clears the other wallet', () async {
+    final bank = await ledger.addWallet(name: 'NEXT', type: WalletType.bank);
+    final id = await ledger.addEntry(
+      draft(EntryKind.transfer, 100, wallet: bank, to: 'seed-cash'),
+    );
+    await ledger.changeEntry(
+      id,
+      draft(EntryKind.expense, 80, wallet: bank, category: 'seed-food'),
+    );
+    expect(await balance(bank), const Money.baht(-80));
+    expect(await balance('seed-cash'), Money.zero);
+    expect((await entries()).single.category!.seedKey, 'food');
+  });
+
+  test('the database refuses entries that make no sense', () async {
+    await expectLater(
+      ledger.addEntry(draft(EntryKind.expense, 0)),
+      throwsA(anything),
+    );
+    await expectLater(
+      ledger.addEntry(draft(EntryKind.transfer, 10)),
+      throwsA(anything),
+    );
+    await expectLater(
+      ledger.addEntry(draft(EntryKind.transfer, 10, to: 'seed-cash')),
+      throwsA(anything),
+    );
+    await expectLater(
+      ledger.addEntry(draft(EntryKind.expense, 10, wallet: 'nowhere')),
+      throwsA(anything),
+    );
+  });
+
+  test('filters by kind, wallet and days, newest first', () async {
+    final bank = await ledger.addWallet(name: 'BAAC', type: WalletType.bank);
+    final old = await ledger.addEntry(
+      draft(EntryKind.expense, 1, at: DateTime(2026, 11, 30, 23, 59)),
+    );
+    final income = await ledger.addEntry(
+      draft(EntryKind.income, 2, wallet: bank, at: DateTime(2026, 12, 1)),
+    );
+    final move = await ledger.addEntry(
+      draft(EntryKind.transfer, 3, wallet: bank, to: 'seed-cash'),
+    );
+    Iterable<String> ids(List<Entry> list) => list.map((e) => e.row.id);
+
+    expect(ids(await entries()), [move, income, old]);
+    expect(ids(await entries(kind: EntryKind.income)), [income]);
+    expect(ids(await entries(wallet: 'seed-cash')), [move, old]);
+    expect(ids(await entries(range: Period.month.around(Day.of(noon)))), [
+      move,
+      income,
+    ]);
+  });
+
+  test('sums per day and per category leave out transfers', () async {
+    final bank = await ledger.addWallet(name: 'K', type: WalletType.bank);
+    await ledger.addEntry(draft(EntryKind.expense, 65, category: 'seed-food'));
+    await ledger.addEntry(draft(EntryKind.expense, 35, category: 'seed-food'));
+    await ledger.addEntry(draft(EntryKind.expense, 10));
+    await ledger.addEntry(draft(EntryKind.income, 500));
+    await ledger.addEntry(draft(EntryKind.transfer, 999, to: bank));
+
+    const any = (kind: null, walletId: null, range: allDays);
+    final days = await ledger.watchDays(any).first;
+    expect(days[Day.of(noon)], (
+      income: const Money.baht(500),
+      expense: const Money.baht(110),
+    ));
+
+    final totals = await ledger
+        .watchCategoryTotals(EntryKind.expense, allDays)
+        .first;
+    expect(totals.map((t) => (t.category?.seedKey, t.total)), [
+      ('food', const Money.baht(100)),
+      (null, const Money.baht(10)),
+    ]);
+  });
+
+  test('watching picks up new entries', () async {
+    final counts = ledger
+        .watchEntries((kind: null, walletId: null, range: allDays), limit: 10)
+        .map((e) => e.length);
+    final seen = expectLater(counts, emitsInOrder([0, 1]));
+    await pumpEventQueue();
+    await ledger.addEntry(draft(EntryKind.expense, 1));
+    await seen;
+  });
+
+  test('preferences can be set, replaced and forgotten', () async {
+    await ledger.setPreference('language', 'th');
+    await ledger.setPreference('language', 'en');
+    expect(await ledger.preferences(), {'language': 'en'});
+    await ledger.setPreference('language', null);
+    expect(await ledger.preferences(), isEmpty);
+  });
+}

@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 flutter gen-l10n
+dart run build_runner build >/dev/null
 dart format --output=none --set-exit-if-changed $(git ls-files -co --exclude-standard '*.dart')
 flutter analyze
 if grep -rnE 'Color\(0x|Colors\.' lib --include='*.dart' | grep -v '^lib/theme/'; then

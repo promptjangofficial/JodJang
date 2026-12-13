@@ -1,0 +1,102 @@
+import 'package:drift/drift.dart';
+
+import '../money/entry_kind.dart';
+import 'seed.dart';
+import 'wallet_type.dart';
+
+part 'database.g.dart';
+
+/// What every record has. Ids are made on the device and records are marked as
+/// deleted instead of removed, so undo works now and syncing can work later.
+mixin Record on Table {
+  TextColumn get id => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('WalletRow')
+class Wallets extends Table with Record {
+  /// Null while a ready-made wallet still has its translated name.
+  TextColumn get name => text().nullable()();
+
+  /// Which ready-made wallet this is, for its translated name.
+  TextColumn get seedKey => text().nullable()();
+  TextColumn get type => textEnum<WalletType>()();
+
+  /// What was in it before the first entry, in satang. Negative when owed.
+  IntColumn get opening => integer().withDefault(const Constant(0))();
+  IntColumn get position => integer()();
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('CategoryRow')
+class Categories extends Table with Record {
+  TextColumn get name => text().nullable()();
+  TextColumn get seedKey => text().nullable()();
+
+  /// Expense or income. Transfers have no category.
+  TextColumn get kind => textEnum<EntryKind>()();
+  TextColumn get icon => text()();
+  IntColumn get position => integer()();
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+}
+
+@DataClassName('EntryRow')
+@TableIndex(name: 'entries_by_day', columns: {#day, #happenedAt})
+@TableIndex(name: 'entries_by_wallet', columns: {#walletId})
+@TableIndex(name: 'entries_by_to_wallet', columns: {#toWalletId})
+class Entries extends Table with Record {
+  TextColumn get kind => textEnum<EntryKind>()();
+
+  /// Satang, always above zero. [kind] says which way it went.
+  IntColumn get amount => integer()();
+  TextColumn get walletId => text().references(Wallets, #id)();
+
+  /// Where a transfer went. Null for everything else.
+  TextColumn get toWalletId => text().nullable().references(Wallets, #id)();
+  TextColumn get categoryId => text().nullable().references(Categories, #id)();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get happenedAt => dateTime()();
+
+  /// The local day of [happenedAt], as yyyymmdd.
+  IntColumn get day => integer()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (amount > 0)',
+    "CHECK ((kind = 'transfer') = (to_wallet_id IS NOT NULL))",
+    'CHECK (to_wallet_id IS NULL OR to_wallet_id <> wallet_id)',
+    "CHECK (kind <> 'transfer' OR category_id IS NULL)",
+  ];
+}
+
+/// Choices about the app itself.
+@DataClassName('PreferenceRow')
+class Preferences extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+@DriftDatabase(tables: [Wallets, Categories, Entries, Preferences])
+class OnyxDatabase extends _$OnyxDatabase {
+  OnyxDatabase(super.executor);
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await seed(this);
+    },
+    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+  );
+}

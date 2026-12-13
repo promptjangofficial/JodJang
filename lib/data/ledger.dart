@@ -1,0 +1,345 @@
+import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show immutable;
+import 'package:uuid/uuid.dart';
+
+import '../money/entry_kind.dart';
+import '../money/money.dart';
+import 'database.dart';
+import 'day.dart';
+import 'wallet_type.dart';
+
+@immutable
+class Wallet {
+  const Wallet(this.row, this.balance);
+
+  final WalletRow row;
+  final Money balance;
+
+  String get id => row.id;
+}
+
+/// An entry together with the wallets and category it points to.
+@immutable
+class Entry {
+  const Entry({
+    required this.row,
+    required this.wallet,
+    this.toWallet,
+    this.category,
+  });
+
+  final EntryRow row;
+  final WalletRow wallet;
+  final WalletRow? toWallet;
+  final CategoryRow? category;
+
+  Money get amount => Money(row.amount);
+}
+
+/// Everything the user fills in for one entry.
+@immutable
+class EntryDraft {
+  const EntryDraft({
+    required this.kind,
+    required this.amount,
+    required this.walletId,
+    required this.happenedAt,
+    this.toWalletId,
+    this.categoryId,
+    this.note = '',
+  });
+
+  final EntryKind kind;
+  final Money amount;
+  final String walletId;
+  final String? toWalletId;
+  final String? categoryId;
+  final String note;
+
+  /// Local time.
+  final DateTime happenedAt;
+}
+
+/// Which entries to show. Null means any.
+typedef EntryFilter = ({EntryKind? kind, String? walletId, DayRange range});
+
+typedef Totals = ({Money income, Money expense});
+
+typedef CategoryTotal = ({CategoryRow? category, Money total});
+
+/// Reads and writes the user's money. Everything that is watched updates by
+/// itself after a write.
+class Ledger {
+  Ledger(this.db, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
+
+  final OnyxDatabase db;
+  final DateTime Function() _now;
+
+  static const _uuid = Uuid();
+
+  // ---------------------------------------------------------------- wallets
+
+  /// All wallets in the user's order, hidden ones included.
+  Stream<List<Wallet>> watchWallets() => db
+      .customSelect(
+        '''
+        SELECT w.*, w.opening
+          + COALESCE((SELECT SUM(CASE WHEN e.kind = 'income' THEN e.amount ELSE -e.amount END)
+                      FROM entries e WHERE e.wallet_id = w.id AND e.deleted_at IS NULL), 0)
+          + COALESCE((SELECT SUM(e.amount)
+                      FROM entries e WHERE e.to_wallet_id = w.id AND e.deleted_at IS NULL), 0)
+          AS balance
+        FROM wallets w ORDER BY w.position, w.created_at
+        ''',
+        readsFrom: {db.wallets, db.entries},
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final r in rows)
+            Wallet(db.wallets.map(r.data), Money(r.read<int>('balance'))),
+        ],
+      );
+
+  Future<String> addWallet({
+    required String name,
+    required WalletType type,
+    Money opening = Money.zero,
+  }) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db.transaction(() async {
+      final last = await db
+          .customSelect('SELECT COALESCE(MAX(position), -1) AS p FROM wallets')
+          .getSingle();
+      await db
+          .into(db.wallets)
+          .insert(
+            WalletsCompanion.insert(
+              id: id,
+              name: Value(name),
+              type: type,
+              opening: Value(opening.satang),
+              position: last.read<int>('p') + 1,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    });
+    return id;
+  }
+
+  /// Leaves out what is null. [name] replaces a translated name for good.
+  Future<void> changeWallet(
+    String id, {
+    String? name,
+    WalletType? type,
+    Money? opening,
+    bool? hidden,
+  }) => (db.update(db.wallets)..where((w) => w.id.equals(id))).write(
+    WalletsCompanion(
+      name: Value.absentIfNull(name),
+      type: Value.absentIfNull(type),
+      opening: Value.absentIfNull(opening?.satang),
+      hidden: Value.absentIfNull(hidden),
+      updatedAt: Value(_now()),
+    ),
+  );
+
+  // ------------------------------------------------------------- categories
+
+  /// All categories in the user's order, hidden ones included.
+  Stream<List<CategoryRow>> watchCategories() =>
+      (db.select(db.categories)..orderBy([
+            (c) => OrderingTerm(expression: c.position),
+            (c) => OrderingTerm(expression: c.createdAt),
+          ]))
+          .watch();
+
+  Future<String> addCategory({
+    required String name,
+    required EntryKind kind,
+    required String icon,
+  }) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db.transaction(() async {
+      final last = await db
+          .customSelect(
+            'SELECT COALESCE(MAX(position), -1) AS p FROM categories',
+          )
+          .getSingle();
+      await db
+          .into(db.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              id: id,
+              name: Value(name),
+              kind: kind,
+              icon: icon,
+              position: last.read<int>('p') + 1,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    });
+    return id;
+  }
+
+  Future<void> changeCategory(
+    String id, {
+    String? name,
+    String? icon,
+    bool? hidden,
+  }) => (db.update(db.categories)..where((c) => c.id.equals(id))).write(
+    CategoriesCompanion(
+      name: Value.absentIfNull(name),
+      icon: Value.absentIfNull(icon),
+      hidden: Value.absentIfNull(hidden),
+      updatedAt: Value(_now()),
+    ),
+  );
+
+  // ---------------------------------------------------------------- entries
+
+  Future<String> addEntry(EntryDraft draft) async {
+    final id = _uuid.v7();
+    await db
+        .into(db.entries)
+        .insert(
+          _columns(draft).copyWith(id: Value(id), createdAt: Value(_now())),
+        );
+    return id;
+  }
+
+  Future<void> changeEntry(String id, EntryDraft draft) => (db.update(
+    db.entries,
+  )..where((e) => e.id.equals(id))).write(_columns(draft));
+
+  Future<void> deleteEntry(String id) => _setDeleted(id, _now());
+
+  Future<void> restoreEntry(String id) => _setDeleted(id, null);
+
+  Future<void> _setDeleted(String id, DateTime? at) =>
+      (db.update(db.entries)..where((e) => e.id.equals(id))).write(
+        EntriesCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  EntriesCompanion _columns(EntryDraft d) {
+    final transfer = d.kind == EntryKind.transfer;
+    return EntriesCompanion(
+      kind: Value(d.kind),
+      amount: Value(d.amount.satang),
+      walletId: Value(d.walletId),
+      toWalletId: Value(transfer ? d.toWalletId : null),
+      categoryId: Value(transfer ? null : d.categoryId),
+      note: Value(d.note.trim()),
+      happenedAt: Value(d.happenedAt),
+      day: Value(Day.of(d.happenedAt).number),
+      updatedAt: Value(_now()),
+    );
+  }
+
+  Expression<bool> _matches($EntriesTable e, EntryFilter f) => Expression.and([
+    e.deletedAt.isNull(),
+    e.day.isBetweenValues(f.range.from.number, f.range.to.number),
+    if (f.kind case final kind?) e.kind.equalsValue(kind),
+    if (f.walletId case final id?)
+      e.walletId.equals(id) | e.toWalletId.equals(id),
+  ]);
+
+  /// Newest first, at most [limit].
+  Stream<List<Entry>> watchEntries(EntryFilter filter, {required int limit}) {
+    final from = db.alias(db.wallets, 'f');
+    final to = db.alias(db.wallets, 't');
+    final query =
+        db.select(db.entries).join([
+            innerJoin(from, from.id.equalsExp(db.entries.walletId)),
+            leftOuterJoin(to, to.id.equalsExp(db.entries.toWalletId)),
+            leftOuterJoin(
+              db.categories,
+              db.categories.id.equalsExp(db.entries.categoryId),
+            ),
+          ])
+          ..where(_matches(db.entries, filter))
+          ..orderBy([
+            OrderingTerm.desc(db.entries.day),
+            OrderingTerm.desc(db.entries.happenedAt),
+            OrderingTerm.desc(db.entries.id),
+          ])
+          ..limit(limit);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          Entry(
+            row: r.readTable(db.entries),
+            wallet: r.readTable(from),
+            toWallet: r.readTableOrNull(to),
+            category: r.readTableOrNull(db.categories),
+          ),
+      ],
+    );
+  }
+
+  /// Income and expense per day. Days without either are left out.
+  Stream<Map<Day, Totals>> watchDays(EntryFilter filter) {
+    final e = db.entries;
+    final income = e.amount.sum(filter: e.kind.equalsValue(EntryKind.income));
+    final expense = e.amount.sum(filter: e.kind.equalsValue(EntryKind.expense));
+    final query = db.selectOnly(e)
+      ..addColumns([e.day, income, expense])
+      ..where(_matches(e, filter))
+      ..groupBy([e.day]);
+    return query.watch().map(
+      (rows) => {
+        for (final r in rows)
+          Day(r.read(e.day)!): (
+            income: Money(r.read(income) ?? 0),
+            expense: Money(r.read(expense) ?? 0),
+          ),
+      },
+    );
+  }
+
+  /// How much went to each category, largest first. Null is "no category".
+  Stream<List<CategoryTotal>> watchCategoryTotals(
+    EntryKind kind,
+    DayRange range,
+  ) {
+    final e = db.entries;
+    final total = e.amount.sum();
+    final query =
+        db.select(e).join([
+            leftOuterJoin(
+              db.categories,
+              db.categories.id.equalsExp(e.categoryId),
+            ),
+          ])
+          ..addColumns([total])
+          ..where(_matches(e, (kind: kind, walletId: null, range: range)))
+          ..groupBy([e.categoryId])
+          ..orderBy([OrderingTerm.desc(total)]);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          (
+            category: r.readTableOrNull(db.categories),
+            total: Money(r.read(total) ?? 0),
+          ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------ preferences
+
+  Future<Map<String, String>> preferences() async => {
+    for (final p in await db.select(db.preferences).get()) p.key: p.value,
+  };
+
+  /// Null forgets the choice.
+  Future<void> setPreference(String key, String? value) => value == null
+      ? (db.delete(db.preferences)..where((p) => p.key.equals(key))).go()
+      : db
+            .into(db.preferences)
+            .insertOnConflictUpdate(PreferenceRow(key: key, value: value));
+}
