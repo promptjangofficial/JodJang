@@ -1,6 +1,6 @@
 # JodJang plan
 
-Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
+Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 
 `[ ]` to do, `[~]` in progress, `[x]` done and checked on the devices. Every finished task is committed and pushed.
 

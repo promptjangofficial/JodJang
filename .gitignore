@@ -16,3 +16,7 @@ lib/l10n/gen/
 key.properties
 .env
 *.g.dart
+
+# Notes and serials of the owner's devices
+CLAUDE.local.md
+.device

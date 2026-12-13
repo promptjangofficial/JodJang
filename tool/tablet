@@ -9,7 +9,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-SERIAL="${JODJANG_DEVICE:-SERIAL}"
+# The serial comes from JODJANG_DEVICE, or else from the file .device (not in git).
+SERIAL="${JODJANG_DEVICE:-$(cat .device 2>/dev/null || true)}"
+[ -n "$SERIAL" ] || { echo "Put the serial from 'adb devices' in .device, or set JODJANG_DEVICE." >&2; exit 1; }
 ADB=("$ANDROID_HOME/platform-tools/adb" -s "$SERIAL")
 APP=com.promptjang.jodjang
 "${ADB[@]}" get-state >/dev/null 2>&1 || { echo "Device $SERIAL not found. Set the tablet's USB mode to File transfer." >&2; exit 1; }

@@ -4,6 +4,5 @@ Income and expense tracking for Android phones and tablets. Works fully offline,
 
 Every wallet is a jar of coins, and a parrot carries the money: it takes a coin out when you spend and brings one when you earn.
 
-- [Onyx.md](Onyx.md): the first idea, under its old name
 - [PLAN.md](PLAN.md): decisions, phases and progress
 - [CLAUDE.md](CLAUDE.md): how to build it and the rules of the code
