@@ -4,7 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/backup.dart';
 import 'package:jodjang/data/database.dart';
-import 'package:jodjang/data/day.dart';
+import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -24,11 +24,7 @@ void main() {
   Future<List<String>> summary(Ledger l) async => [
     for (final w in await l.watchWallets().first)
       '${w.row.name} ${w.balance.satang}',
-    for (final e in await l.watchEntries((
-      kind: null,
-      walletId: null,
-      range: allDays,
-    ), limit: 999).first)
+    for (final e in await l.watchEntries(const EntryFilter(), limit: 999).first)
       '${e.row.id} ${e.row.day} ${e.row.happenedAt} ${e.row.kind.name} '
           '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
   ];

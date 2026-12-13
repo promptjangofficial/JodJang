@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
 import '../../data/day.dart';
+import '../../data/entry_filter.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
@@ -167,12 +168,7 @@ class LatestCard extends ConsumerWidget {
     final s = Strings.of(context);
     final entries =
         ref
-            .watch(
-              entriesProvider((
-                filter: (kind: null, walletId: null, range: allDays),
-                limit: 6,
-              )),
-            )
+            .watch(entriesProvider((filter: const EntryFilter(), limit: 6)))
             .value ??
         const <Entry>[];
     return FlatCard(

@@ -143,5 +143,13 @@
   "sayMonth": "เดือนนี้จ่ายไปแล้ว {amount}",
   "sayLast": "ล่าสุดคือ {title} {amount}",
   "sayMove": "จับเราไปเกาะตรงไหนก็ได้นะ",
-  "sayNight": "ง่วงแล้ว... เหรียญอยู่ครบทุกโหล"
+  "sayNight": "ง่วงแล้ว... เหรียญอยู่ครบทุกโหล",
+  "search": "ค้นหา",
+  "searchHint": "โน้ต หมวดหมู่ กระเป๋า หรือจำนวนเงิน",
+  "clearSearch": "ล้าง",
+  "clearFilters": "ล้างตัวกรอง",
+  "chooseDates": "เลือกวันที่",
+  "nothingFoundTitle": "ไม่พบรายการ",
+  "nothingFoundBody": "ลองใช้คำอื่น หรือลดตัวกรองลง",
+  "entryCount": "{count} รายการ"
 }

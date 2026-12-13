@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../art/landscape.dart';
 import '../art/parrot_stage.dart';
 import '../data/day.dart';
+import '../data/entry_filter.dart';
 import '../data/ledger.dart';
 import '../data/wallet_type.dart';
 import '../features/backup/backup_tab.dart';
@@ -11,6 +12,7 @@ import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
 import '../features/history/entry_list.dart';
+import '../features/history/search_tab.dart';
 import '../features/home/home_tabs.dart';
 import '../features/home/scene.dart';
 import '../features/settings/general_tab.dart';
@@ -119,12 +121,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final day = ref.read(totalsProvider(Period.day.around(today))).value;
     final month = ref.read(totalsProvider(Period.month.around(today))).value;
     final last = ref
-        .read(
-          entriesProvider((
-            filter: (kind: null, walletId: null, range: allDays),
-            limit: 6,
-          )),
-        )
+        .read(entriesProvider((filter: const EntryFilter(), limit: 6)))
         .value
         ?.firstOrNull;
     final lines = [
@@ -183,13 +180,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               subs: periodNames,
               firstSub: 1,
               builder: (i) => EntryList(
-                filter: (
+                filter: EntryFilter(
                   kind: kind,
-                  walletId: null,
                   range: periods[i].around(today),
                 ),
               ),
             ),
+          PlaceTab(
+            label: s.search,
+            icon: Icons.search_rounded,
+            builder: (_) => const SearchTab(),
+          ),
         ];
       case Place.wallets:
         final all = ref.watch(allWalletsProvider).value ?? const <Wallet>[];

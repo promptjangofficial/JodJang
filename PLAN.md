@@ -72,7 +72,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 
 ## Phase 2: Daily comfort
 
-- [ ] P2-1 Search and filters
+- [x] P2-1 Search and filters: a tab in History that looks in notes, categories, wallets and amounts, by date, wallet and category
 - [ ] P2-2 Fix a wallet's balance when it doesn't match reality
 - [ ] P2-3 Budgets
 - [ ] P2-4 Recurring entries and bills, with reminders

@@ -6,6 +6,7 @@ import '../money/entry_kind.dart';
 import '../money/money.dart';
 import 'database.dart';
 import 'day.dart';
+import 'entry_filter.dart';
 import 'wallet_type.dart';
 
 @immutable
@@ -65,10 +66,10 @@ class EntryDraft {
   final Day? day;
 }
 
-/// Which entries to show. Null means any.
-typedef EntryFilter = ({EntryKind? kind, String? walletId, DayRange range});
-
 typedef Totals = ({Money income, Money expense});
+
+/// How many entries there are, and what they add up to.
+typedef Sum = ({int count, Money income, Money expense});
 
 typedef CategoryTotal = ({CategoryRow? category, Money total});
 
@@ -251,7 +252,29 @@ class Ledger {
     if (f.kind case final kind?) e.kind.equalsValue(kind),
     if (f.walletId case final id?)
       e.walletId.equals(id) | e.toWalletId.equals(id),
+    if (f.categoryId case final id?) e.categoryId.equals(id),
+    for (final word in f.words) _fits(e, word),
   ]);
+
+  Expression<bool> _fits($EntriesTable e, SearchWord word) => Expression.or([
+    // Not LIKE, where % and _ in what the user typed would mean something.
+    FunctionCallExpression<int>('instr', [
+      e.note.lower(),
+      Variable(_lower(word.text)),
+    ]).isBiggerThanValue(0),
+    if (word.amounts case (:final from, :final to))
+      e.amount.isBetweenValues(from.satang, to.satang),
+    if (word.categoryIds.isNotEmpty) e.categoryId.isIn(word.categoryIds),
+    if (word.walletIds.isNotEmpty) ...[
+      e.walletId.isIn(word.walletIds),
+      e.toWalletId.isIn(word.walletIds),
+    ],
+    if (word.transfers) e.kind.equalsValue(EntryKind.transfer),
+  ]);
+
+  /// Small letters the way SQLite makes them: only A to Z.
+  static String _lower(String text) =>
+      text.replaceAllMapped(RegExp('[A-Z]+'), (m) => m[0]!.toLowerCase());
 
   /// Newest first, at most [limit].
   Stream<List<Entry>> watchEntries(EntryFilter filter, {required int limit}) {
@@ -306,21 +329,28 @@ class Ledger {
     );
   }
 
-  /// Income and expense added up over a whole period.
-  Stream<Totals> watchTotals(DayRange range) {
+  /// Everything that fits, however many there are.
+  Stream<Sum> watchSum(EntryFilter filter) {
     final e = db.entries;
+    final count = e.id.count();
     final income = e.amount.sum(filter: e.kind.equalsValue(EntryKind.income));
     final expense = e.amount.sum(filter: e.kind.equalsValue(EntryKind.expense));
     final query = db.selectOnly(e)
-      ..addColumns([income, expense])
-      ..where(_matches(e, (kind: null, walletId: null, range: range)));
+      ..addColumns([count, income, expense])
+      ..where(_matches(e, filter));
     return query.watchSingle().map(
       (r) => (
+        count: r.read(count) ?? 0,
         income: Money(r.read(income) ?? 0),
         expense: Money(r.read(expense) ?? 0),
       ),
     );
   }
+
+  /// Income and expense added up over a whole period.
+  Stream<Totals> watchTotals(DayRange range) =>
+      watchSum(EntryFilter(range: range))
+          .map((sum) => (income: sum.income, expense: sum.expense));
 
   /// How much went to each category, largest first. Null is "no category".
   Stream<List<CategoryTotal>> watchCategoryTotals(
@@ -337,7 +367,7 @@ class Ledger {
             ),
           ])
           ..addColumns([total])
-          ..where(_matches(e, (kind: kind, walletId: null, range: range)))
+          ..where(_matches(e, EntryFilter(kind: kind, range: range)))
           ..groupBy([e.categoryId])
           ..orderBy([OrderingTerm.desc(total)]);
     return query.watch().map(

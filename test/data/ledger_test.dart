@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
+import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
@@ -28,12 +29,14 @@ void main() {
     String? to,
     String? category,
     DateTime? at,
+    String note = '',
   }) => EntryDraft(
     kind: kind,
     amount: Money.baht(baht),
     walletId: wallet,
     toWalletId: to,
     categoryId: category,
+    note: note,
     happenedAt: at ?? noon,
   );
 
@@ -41,11 +44,12 @@ void main() {
     EntryKind? kind,
     String? wallet,
     DayRange range = allDays,
-  }) => ledger.watchEntries((
-    kind: kind,
-    walletId: wallet,
-    range: range,
-  ), limit: 100).first;
+  }) => ledger
+      .watchEntries(
+        EntryFilter(kind: kind, walletId: wallet, range: range),
+        limit: 100,
+      )
+      .first;
 
   test('a new database has a cash wallet and categories', () async {
     final wallets = await ledger.watchWallets().first;
@@ -135,6 +139,94 @@ void main() {
     ]);
   });
 
+  group('search words', () {
+    Future<List<int>> found(List<SearchWord> words, {String? category}) async {
+      final filter = EntryFilter(words: words, categoryId: category);
+      final list = await ledger.watchEntries(filter, limit: 100).first;
+      expect((await ledger.watchSum(filter).first).count, list.length);
+      return [for (final e in list) e.row.amount ~/ 100]..sort();
+    }
+
+    late String bank;
+    setUp(() async {
+      bank = await ledger.addWallet(name: 'KBank', type: WalletType.bank);
+      for (final d in [
+        draft(EntryKind.expense, 1, note: 'Iced Coffee 50%'),
+        draft(EntryKind.expense, 2, note: 'กาแฟเย็น', category: 'seed-drinks'),
+        draft(EntryKind.expense, 3, wallet: bank, category: 'seed-drinks'),
+        draft(EntryKind.transfer, 4, to: bank),
+      ]) {
+        await ledger.addEntry(d);
+      }
+    });
+
+    test('are found in notes, in any case and in Thai', () async {
+      expect(await found(const [SearchWord('coffee')]), [1]);
+      expect(await found(const [SearchWord('COFF')]), [1]);
+      expect(await found(const [SearchWord('แฟ')]), [2]);
+      expect(await found(const [SearchWord('tea')]), isEmpty);
+    });
+
+    test('are plain text, whatever is in them', () async {
+      expect(await found(const [SearchWord('%')]), [1]);
+      expect(await found(const [SearchWord('_')]), isEmpty);
+      expect(await found(const [SearchWord("'; DROP TABLE entries")]), isEmpty);
+    });
+
+    test('fit by category, wallet and transfer', () async {
+      expect(
+        await found([
+          const SearchWord('x', categoryIds: {'seed-drinks'}),
+        ]),
+        [2, 3],
+      );
+      expect(
+        await found([
+          SearchWord('x', walletIds: {bank}),
+        ]),
+        [3, 4],
+      );
+      expect(await found([const SearchWord('x', transfers: true)]), [4]);
+    });
+
+    test('must all fit', () async {
+      const drinks = SearchWord('x', categoryIds: {'seed-drinks'});
+      expect(
+        await found([
+          drinks,
+          SearchWord('x', walletIds: {bank}),
+        ]),
+        [3],
+      );
+      expect(await found([drinks, const SearchWord('coffee')]), isEmpty);
+      expect(await found(const [SearchWord('แฟ')], category: 'seed-drinks'), [
+        2,
+      ]);
+      expect(
+        await found(const [SearchWord('แฟ')], category: 'seed-food'),
+        isEmpty,
+      );
+    });
+
+    test('are amounts, whole baht with any satang', () async {
+      for (final satang in [120000, 120050, 120100]) {
+        await ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: Money(satang),
+            walletId: 'seed-cash',
+            happenedAt: noon,
+          ),
+        );
+      }
+      expect(await found(const [SearchWord('1200')]), [1200, 1200]);
+      expect(await found(const [SearchWord('฿1,200')]), [1200, 1200]);
+      expect(await found(const [SearchWord('1200.5')]), [1200]);
+      expect(await found(const [SearchWord('1200.25')]), isEmpty);
+      expect(await found(const [SearchWord('.')]), isEmpty);
+    });
+  });
+
   test('sums per day and per category leave out transfers', () async {
     final bank = await ledger.addWallet(name: 'K', type: WalletType.bank);
     await ledger.addEntry(draft(EntryKind.expense, 65, category: 'seed-food'));
@@ -143,7 +235,7 @@ void main() {
     await ledger.addEntry(draft(EntryKind.income, 500));
     await ledger.addEntry(draft(EntryKind.transfer, 999, to: bank));
 
-    const any = (kind: null, walletId: null, range: allDays);
+    const any = EntryFilter();
     final days = await ledger.watchDays(any).first;
     expect(days[Day.of(noon)], (
       income: const Money.baht(500),
@@ -161,7 +253,7 @@ void main() {
 
   test('watching picks up new entries', () async {
     final counts = ledger
-        .watchEntries((kind: null, walletId: null, range: allDays), limit: 10)
+        .watchEntries(const EntryFilter(), limit: 10)
         .map((e) => e.length);
     final seen = expectLater(counts, emitsInOrder([0, 1]));
     await pumpEventQueue();

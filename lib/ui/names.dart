@@ -85,6 +85,27 @@ extension Names on Strings {
     return '$date ${localeName == 'th' ? day.date.year + 543 : day.date.year}';
   }
 
+  /// The name of a period, or its first and last day.
+  String rangeName(DayRange range, Day today) {
+    for (final (period, name) in [
+      (Period.week, periodWeek),
+      (Period.month, periodMonth),
+      (Period.year, periodYear),
+      (Period.all, periodAll),
+    ]) {
+      if (range == period.around(today)) return name;
+    }
+    String name(Day day) {
+      final date = DateFormat('d MMM', localeName).format(day.date);
+      if (day.date.year == today.date.year) return date;
+      return '$date ${localeName == 'th' ? day.date.year + 543 : day.date.year}';
+    }
+
+    return range.from == range.to
+        ? name(range.from)
+        : '${name(range.from)} – ${name(range.to)}';
+  }
+
   String percent(double share) =>
       NumberFormat.percentPattern(localeName).format(share);
 }

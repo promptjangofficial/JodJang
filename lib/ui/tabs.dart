@@ -11,11 +11,15 @@ class PlaceTab {
   const PlaceTab({
     required this.label,
     required this.builder,
+    this.icon,
     this.subs = const [],
     this.firstSub = 0,
   });
 
   final String label;
+
+  /// Shown instead of the label, which is then only read out.
+  final IconData? icon;
 
   /// Labels of the sub-tabs. Empty for none.
   final List<String> subs;
@@ -82,10 +86,7 @@ class _PlaceTabsState extends State<PlaceTabs>
   Widget build(BuildContext context) => Column(
     children: [
       SizedBox(height: MediaQuery.paddingOf(context).top + Space.s),
-      _TabStrip(
-        labels: [for (final t in widget.tabs) t.label],
-        controller: _tabs,
-      ),
+      _TabStrip(tabs: widget.tabs, controller: _tabs),
       Expanded(
         child: TabBarView(
           controller: _tabs,
@@ -144,9 +145,9 @@ Widget slideIn(Widget child, Animation<double> animation) => AnimatedBuilder(
 
 /// The names of the tabs. A coral line runs along to the open one.
 class _TabStrip extends StatefulWidget {
-  const _TabStrip({required this.labels, required this.controller});
+  const _TabStrip({required this.tabs, required this.controller});
 
-  final List<String> labels;
+  final List<PlaceTab> tabs;
   final TabController controller;
 
   @override
@@ -156,6 +157,7 @@ class _TabStrip extends StatefulWidget {
 class _TabStripState extends State<_TabStrip> {
   static const double _height = 44;
   static const double _side = 12;
+  static const double _icon = 22;
   static const double _start = Space.xs;
 
   final _scroll = ScrollController();
@@ -193,10 +195,15 @@ class _TabStripState extends State<_TabStrip> {
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
     var x = _start;
     _spans = [
-      for (final label in widget.labels)
+      for (final tab in widget.tabs)
         () {
+          if (tab.icon != null) {
+            final span = (left: x, right: x + _icon + _side * 2);
+            x = span.right;
+            return span;
+          }
           final text = TextPainter(
-            text: TextSpan(text: label, style: style),
+            text: TextSpan(text: tab.label, style: style),
             textDirection: TextDirection.ltr,
             textScaler: scaler,
           )..layout();
@@ -231,7 +238,7 @@ class _TabStripState extends State<_TabStrip> {
                     ),
                     child: Stack(
                       children: [
-                        for (final (i, label) in widget.labels.indexed)
+                        for (final (i, tab) in widget.tabs.indexed)
                           Positioned(
                             left: _spans[i].left,
                             width: _spans[i].right - _spans[i].left,
@@ -241,21 +248,26 @@ class _TabStripState extends State<_TabStrip> {
                               style: PressStyle.marks,
                               selected: widget.controller.index == i,
                               onTap: () => widget.controller.animateTo(i),
+                              label: tab.icon == null ? null : tab.label,
                               child: Center(
-                                child: Text(
-                                  label,
-                                  textScaler: scaler,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.visible,
-                                  style: style.copyWith(
-                                    color: Color.lerp(
-                                      c.text,
-                                      c.textSoft,
-                                      (at - i).abs().clamp(0, 1).toDouble(),
-                                    ),
-                                  ),
-                                ),
+                                child: () {
+                                  final ink = Color.lerp(
+                                    c.text,
+                                    c.textSoft,
+                                    (at - i).abs().clamp(0, 1).toDouble(),
+                                  );
+                                  if (tab.icon case final icon?) {
+                                    return Icon(icon, size: _icon, color: ink);
+                                  }
+                                  return Text(
+                                    tab.label,
+                                    textScaler: scaler,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.visible,
+                                    style: style.copyWith(color: ink),
+                                  );
+                                }(),
                               ),
                             ),
                           ),

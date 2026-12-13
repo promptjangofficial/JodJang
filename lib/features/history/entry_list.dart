@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
 import '../../data/day.dart';
+import '../../data/entry_filter.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
@@ -21,9 +22,12 @@ import '../entry/open_entry.dart';
 /// Entries grouped into a card per day, newest first. Loads more while
 /// scrolling, so years of entries open as fast as a week of them.
 class EntryList extends ConsumerStatefulWidget {
-  const EntryList({super.key, required this.filter});
+  const EntryList({super.key, required this.filter, this.empty});
 
   final EntryFilter filter;
+
+  /// Shown when nothing fits, instead of how to get started.
+  final Empty? empty;
 
   @override
   ConsumerState<EntryList> createState() => _EntryListState();
@@ -32,18 +36,27 @@ class EntryList extends ConsumerStatefulWidget {
 class _EntryListState extends ConsumerState<EntryList> {
   static const _step = 80;
 
+  final _scroll = ScrollController();
   int _limit = _step;
 
-  /// Kept on screen while a longer list is being read.
+  /// What is on screen. Stays there while a longer list or another filter is
+  /// being read, so that searching does not flicker.
   List<Entry>? _entries;
+  Map<Day, Totals> _sums = const {};
 
   @override
   void didUpdateWidget(EntryList old) {
     super.didUpdateWidget(old);
     if (old.filter != widget.filter) {
       _limit = _step;
-      _entries = null;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   bool _more(ScrollNotification n) {
@@ -59,7 +72,18 @@ class _EntryListState extends ConsumerState<EntryList> {
     final read = ref.watch(
       entriesProvider((filter: widget.filter, limit: _limit)),
     );
-    _entries = read.value ?? _entries;
+    // Day sums count income and expense only. They would be wrong for one
+    // wallet, where transfers matter too, and empty for transfers.
+    final sumsRead =
+        widget.filter.walletId != null ||
+            widget.filter.kind == EntryKind.transfer
+        ? const AsyncData(<Day, Totals>{})
+        : ref.watch(daysProvider(widget.filter));
+    // Both change together, or a day would show the sum of other entries.
+    if ((read.value, sumsRead.value) case (final list?, final sums?)) {
+      _entries = list;
+      _sums = sums;
+    }
     final entries = _entries;
     if (entries == null) return const SizedBox.shrink();
     if (entries.isEmpty) {
@@ -67,7 +91,9 @@ class _EntryListState extends ConsumerState<EntryList> {
         padding: pageInsets(context),
         children: [
           FlatCard(
-            child: Empty(title: s.noEntriesTitle, body: s.noEntriesBody),
+            child:
+                widget.empty ??
+                Empty(title: s.noEntriesTitle, body: s.noEntriesBody),
           ),
         ],
       );
@@ -78,22 +104,17 @@ class _EntryListState extends ConsumerState<EntryList> {
       if (days.isEmpty || days.last.$1 != day) days.add((day, []));
       days.last.$2.add(e);
     }
-    // Day sums count income and expense only. They would be wrong for one
-    // wallet, where transfers matter too, and empty for transfers.
-    final sums =
-        widget.filter.walletId != null ||
-            widget.filter.kind == EntryKind.transfer
-        ? const <Day, Totals>{}
-        : ref.watch(daysProvider(widget.filter)).value ?? const <Day, Totals>{};
     final today = ref.watch(todayProvider);
     return NotificationListener<ScrollNotification>(
       onNotification: _more,
       child: ListView.builder(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: pageInsets(context),
         itemCount: days.length,
         itemBuilder: (context, i) {
           final (day, list) = days[i];
-          final sum = sums[day];
+          final sum = _sums[day];
           final net = sum == null ? Money.zero : sum.income - sum.expense;
           return Padding(
             padding: const EdgeInsets.only(bottom: CardPage.gap),

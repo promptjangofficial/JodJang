@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/jar.dart';
-import '../../data/day.dart';
+import '../../data/entry_filter.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
@@ -84,9 +84,7 @@ class WalletPage extends ConsumerWidget {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: EntryList(
-                filter: (kind: null, walletId: id, range: allDays),
-              ),
+              child: EntryList(filter: EntryFilter(walletId: id)),
             ),
           ),
         ],

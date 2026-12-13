@@ -1,0 +1,87 @@
+import 'package:flutter/foundation.dart';
+
+import '../money/entry_kind.dart';
+import '../money/money.dart';
+import 'day.dart';
+
+/// Which entries to show. Null means any.
+@immutable
+class EntryFilter {
+  const EntryFilter({
+    this.kind,
+    this.walletId,
+    this.categoryId,
+    this.range = allDays,
+    this.words = const [],
+  });
+
+  final EntryKind? kind;
+
+  /// Either side of a transfer counts.
+  final String? walletId;
+  final String? categoryId;
+  final DayRange range;
+
+  /// An entry has to fit every one of them.
+  final List<SearchWord> words;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EntryFilter &&
+      other.kind == kind &&
+      other.walletId == walletId &&
+      other.categoryId == categoryId &&
+      other.range == range &&
+      listEquals(other.words, words);
+
+  @override
+  int get hashCode =>
+      Object.hash(kind, walletId, categoryId, range, Object.hashAll(words));
+}
+
+/// One word the user searches for. It fits an entry when it is in the note or
+/// is the amount, or when the entry has one of these categories or wallets.
+/// Their names are translated, so the database cannot look in them itself.
+@immutable
+class SearchWord {
+  const SearchWord(
+    this.text, {
+    this.categoryIds = const {},
+    this.walletIds = const {},
+    this.transfers = false,
+  });
+
+  final String text;
+  final Set<String> categoryIds;
+  final Set<String> walletIds;
+
+  /// Whether it fits every transfer.
+  final bool transfers;
+
+  /// The amounts it can stand for, both included: `65` is also ฿65.50, but
+  /// `65.5` is only that. Null when it is not a number.
+  ({Money from, Money to})? get amounts {
+    final digits = text.startsWith('฿') ? text.substring(1) : text;
+    if (!digits.contains(RegExp(r'\d'))) return null;
+    final from = Money.tryParse(digits);
+    if (from == null) return null;
+    final whole = !digits.contains(RegExp(r'\.\d'));
+    return (from: from, to: whole ? from + const Money(99) : from);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SearchWord &&
+      other.text == text &&
+      other.transfers == transfers &&
+      setEquals(other.categoryIds, categoryIds) &&
+      setEquals(other.walletIds, walletIds);
+
+  @override
+  int get hashCode => Object.hash(
+    text,
+    transfers,
+    Object.hashAllUnordered(categoryIds),
+    Object.hashAllUnordered(walletIds),
+  );
+}

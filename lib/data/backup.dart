@@ -6,6 +6,7 @@ import '../money/entry_kind.dart';
 import '../money/money.dart';
 import 'database.dart';
 import 'day.dart';
+import 'entry_filter.dart';
 import 'ledger.dart';
 import 'wallet_type.dart';
 
@@ -196,7 +197,7 @@ Future<Uint8List> writeCsv(
   required String Function(CategoryRow) category,
 }) async {
   final entries = await Ledger(db)
-      .watchEntries((kind: null, walletId: null, range: allDays), limit: -1)
+      .watchEntries(const EntryFilter(), limit: -1)
       .first;
   String two(int n) => n.toString().padLeft(2, '0');
   final out = StringBuffer('﻿')..write('${header.map(_cell).join(',')}\r\n');

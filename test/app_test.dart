@@ -60,6 +60,7 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 
 final addButton = find.bySemanticsLabel('Add entry');
 final saveKey = find.bySemanticsLabel('Save');
+final searchTab = find.bySemanticsLabel('Search');
 
 /// Waits for the database. Time stands still in a widget test, so it has to
 /// be moved along meanwhile.
@@ -107,6 +108,14 @@ void main() {
         for (final tab in tabs) {
           await tap(tester, find.text(tab).first);
           expect(tester.takeException(), isNull, reason: '$place, $tab');
+        }
+        if (place == 'History') {
+          await tap(tester, searchTab);
+          for (final filter in ['Date', 'Wallet', 'Category']) {
+            await tap(tester, find.text(filter));
+            expect(tester.takeException(), isNull, reason: filter);
+            await tap(tester, find.byTooltip('Close'));
+          }
         }
       }
       await tester.tap(addButton.first);
@@ -207,6 +216,72 @@ void main() {
     expect(await entries(tester, ledger), hasLength(before - 1));
     await tap(tester, find.text('Undo'));
     expect(await entries(tester, ledger), hasLength(before));
+  });
+
+  testWidgets('search finds entries by note, category, wallet and amount', (
+    tester,
+  ) async {
+    await open(tester, phone, samples: true);
+    await tap(tester, find.text('History'));
+    await tap(tester, searchTab);
+    final field = find.byType(TextField);
+    Future<void> type(String text) async {
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+    }
+
+    await type('bts');
+    expect(find.text('BTS'), findsOneWidget);
+    expect(find.text('1 entry'), findsOneWidget);
+    await type('912.75');
+    expect(find.text('ค่าไฟ'), findsOneWidget);
+    await type('transport truemoney');
+    expect(find.text('BTS'), findsOneWidget);
+    expect(find.text('1 entry'), findsOneWidget);
+    await type('zzz');
+    expect(find.text('Nothing found'), findsOneWidget);
+    expect(find.text('0 entries'), findsOneWidget);
+
+    // Still there after a look at another place.
+    await tap(tester, find.text('Home').last);
+    await tap(tester, find.text('History'));
+    expect(find.text('Nothing found'), findsOneWidget);
+    await tap(tester, find.bySemanticsLabel('Clear'));
+    expect(find.text('BTS'), findsOneWidget);
+    expect(find.text('Nothing found'), findsNothing);
+  });
+
+  testWidgets('search filters can be chosen, combined and cleared', (
+    tester,
+  ) async {
+    await open(tester, phone, samples: true);
+    await tap(tester, find.text('History'));
+    await tap(tester, searchTab);
+    await tap(tester, find.text('Category'));
+    await tap(tester, find.text('Food'));
+    expect(find.text('2 entries'), findsOneWidget);
+    expect(find.text('BTS'), findsNothing);
+    await tester.enterText(find.byType(TextField), '65');
+    await tester.pumpAndSettle();
+    expect(find.text('1 entry'), findsOneWidget);
+
+    await tester.showKeyboard(find.byType(TextField));
+    await tap(tester, find.text('Date'));
+    await tap(tester, find.byTooltip('Close'));
+    expect(tester.testTextInput.isVisible, isFalse, reason: 'closed for good');
+
+    await tap(tester, find.text('Clear filters'));
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('1 entry'), findsOneWidget, reason: 'the text stays');
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Wallet'));
+    await tap(tester, find.text('NEXT').last);
+    expect(find.text('2 entries'), findsOneWidget);
+    await tap(tester, find.text('Date'));
+    await tap(tester, find.text('All time').last);
+    expect(find.text('2 entries'), findsOneWidget);
   });
 
   testWidgets('holding + opens the wheel, sliding chooses', (tester) async {

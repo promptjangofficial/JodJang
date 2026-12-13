@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../art/parrot_stage.dart';
 import '../data/database.dart';
 import '../data/day.dart';
+import '../data/entry_filter.dart';
 import '../data/ledger.dart';
 import '../money/entry_kind.dart';
 import '../money/money.dart';
@@ -91,6 +92,10 @@ final daysProvider = StreamProvider.autoDispose
     .family<Map<Day, Totals>, EntryFilter>(
       (ref, filter) => ref.watch(ledgerProvider).watchDays(filter),
     );
+
+final sumProvider = StreamProvider.autoDispose.family<Sum, EntryFilter>(
+  (ref, filter) => ref.watch(ledgerProvider).watchSum(filter),
+);
 
 /// Income and expense added up over a whole period.
 final totalsProvider = StreamProvider.autoDispose.family<Totals, DayRange>(
