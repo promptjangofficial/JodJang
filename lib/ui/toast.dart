@@ -10,7 +10,8 @@ final toastKey = GlobalKey<ScaffoldMessengerState>();
 void showToast(String text, {String? action, VoidCallback? onAction}) {
   final messenger = toastKey.currentState;
   if (messenger == null) return;
-  final phone = MediaQuery.sizeOf(messenger.context).width < Breakpoints.rail;
+  final width = MediaQuery.sizeOf(messenger.context).width;
+  final phone = width < Breakpoints.rail;
   messenger
     ..clearSnackBars()
     ..showSnackBar(
@@ -18,7 +19,6 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
         content: Text(text),
         duration: const Duration(seconds: 4),
         persist: false,
-        width: phone ? null : 420,
         margin: phone
             ? const EdgeInsets.fromLTRB(
                 Space.m,
@@ -26,7 +26,8 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
                 Space.m,
                 AppFrame.dockSpace + Space.s,
               )
-            : null,
+            // Beside the dock, so it never covers the keypad on the right.
+            : EdgeInsets.fromLTRB(100, 0, width - 100 - 420, Space.m),
         action: action == null
             ? null
             : SnackBarAction(label: action, onPressed: onAction!),

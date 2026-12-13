@@ -1,6 +1,11 @@
 /// The app filled with made-up data, for judging the design:
 /// `tool/tablet run preview`. Keeps nothing and never touches real data.
+///
+/// `tool/tablet run stress` adds 10,000 entries and writes how long frames
+/// take to the log.
 library;
+
+import 'dart:ui' show FrameTiming;
 
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'app.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
+import 'data/seed.dart';
 import 'data/wallet_type.dart';
 import 'money/entry_kind.dart';
 import 'money/money.dart';
@@ -15,8 +21,55 @@ import 'money/money.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = OnyxDatabase(NativeDatabase.memory());
-  await fillWithSamples(Ledger(db));
+  final ledger = Ledger(db);
+  await fillWithSamples(ledger);
+  if (_stress) {
+    await _fillWithThousands(ledger);
+    _logFrames();
+  }
   await startOnyx(db);
+}
+
+const _stress = bool.fromEnvironment('ONYX_STRESS');
+
+Future<void> _fillWithThousands(Ledger ledger) =>
+    ledger.db.transaction(() async {
+      final now = DateTime.now();
+      for (var i = 0; i < 10000; i++) {
+        await ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: Money(100 + i * 37 % 50000),
+            walletId: 'seed-cash',
+            categoryId: 'seed-${seedExpense[i % seedExpense.length].$1}',
+            note: i.isEven ? 'รายการ $i' : '',
+            happenedAt: now.subtract(Duration(hours: 3 * i)),
+          ),
+        );
+      }
+    });
+
+/// Every 120 drawn frames, one line with the usual and the slow ones.
+void _logFrames() {
+  final times = <int>[];
+  WidgetsBinding.instance.addTimingsCallback((frames) {
+    for (final FrameTiming f in frames) {
+      times.add(
+        f.buildDuration.inMicroseconds > f.rasterDuration.inMicroseconds
+            ? f.buildDuration.inMicroseconds
+            : f.rasterDuration.inMicroseconds,
+      );
+    }
+    if (times.length < 120) return;
+    times.sort();
+    String ms(double part) =>
+        (times[(times.length * part).floor()] / 1000).toStringAsFixed(1);
+    debugPrint(
+      'onyx-frames n=${times.length} half=${ms(0.5)}ms 90%=${ms(0.9)}ms '
+      '99%=${ms(0.99)}ms worst=${(times.last / 1000).toStringAsFixed(1)}ms',
+    );
+    times.clear();
+  });
 }
 
 Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {

@@ -43,7 +43,7 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] P1-8 History: by day, edit, delete with undo
 - [x] P1-9 Home: total, spent today, spent this month, wallets, latest entries
 - [x] P1-12 Dock with centre +, wheel, top tabs and sub-tabs, cards
-- [ ] P1-10 Backup to a file and restore, CSV export
+- [x] P1-10 Backup to a file and restore, CSV export
 - [ ] P1-11 Speed check on tablet, then on the phone
 
 ## Phase 2: Daily comfort

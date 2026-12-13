@@ -95,7 +95,7 @@ void main() {
       for (final (place, tabs) in [
         ('History', ['Spending', 'Income', 'Transfers']),
         ('Wallets', ['Categories']),
-        ('Settings', <String>[]),
+        ('Settings', ['Backup']),
         ('Home', ['Spending', 'Income']),
       ]) {
         await tester.tap(find.text(place).last);

@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:onyx/data/backup.dart';
+import 'package:onyx/data/database.dart';
+import 'package:onyx/data/day.dart';
+import 'package:onyx/data/ledger.dart';
+import 'package:onyx/money/entry_kind.dart';
+import 'package:onyx/money/money.dart';
+import 'package:onyx/preview.dart';
+
+void main() {
+  late OnyxDatabase db;
+  late Ledger ledger;
+
+  setUp(() async {
+    db = OnyxDatabase(NativeDatabase.memory());
+    ledger = Ledger(db);
+    await fillWithSamples(ledger);
+  });
+  tearDown(() => db.close());
+
+  Future<List<String>> summary(Ledger l) async => [
+    for (final w in await l.watchWallets().first)
+      '${w.row.name} ${w.balance.satang}',
+    for (final e in await l.watchEntries((
+      kind: null,
+      walletId: null,
+      range: allDays,
+    ), limit: 999).first)
+      '${e.row.id} ${e.row.day} ${e.row.happenedAt} ${e.row.kind.name} '
+          '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
+  ];
+
+  test('a backup brings everything back on another device', () async {
+    final bytes = await Backup.write(db);
+    final other = OnyxDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    await Ledger(other).addEntry(
+      EntryDraft(
+        kind: EntryKind.expense,
+        amount: const Money.baht(1),
+        walletId: 'seed-cash',
+        happenedAt: DateTime(2026),
+      ),
+    );
+    final backup = Backup.read(bytes);
+    expect(backup.walletCount, 5);
+    await backup.restoreTo(other);
+    expect(await summary(Ledger(other)), await summary(ledger));
+  });
+
+  test('files that are not backups are refused', () {
+    for (final text in [
+      '',
+      'hello',
+      '[]',
+      '{}',
+      '{"app":"other","version":1}',
+      '{"app":"onyx","version":1,"wallets":[{"id":1}]}',
+    ]) {
+      expect(
+        () => Backup.read(utf8.encode(text)),
+        throwsA(isA<NotABackup>()),
+        reason: text,
+      );
+    }
+    expect(
+      () => Backup.read(utf8.encode('{"app":"onyx","version":99}')),
+      throwsA(isA<BackupTooNew>()),
+    );
+  });
+
+  test('a damaged backup changes nothing', () async {
+    final before = await summary(ledger);
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    ((file['entries']! as List<Object?>).last!
+            as Map<String, Object?>)['walletId'] =
+        'missing';
+    final broken = Backup.read(utf8.encode(jsonEncode(file)));
+    await expectLater(broken.restoreTo(db), throwsA(isA<NotABackup>()));
+    expect(await summary(ledger), before);
+  });
+
+  test('the table quotes text and disarms formulas', () async {
+    final empty = OnyxDatabase(NativeDatabase.memory());
+    addTearDown(empty.close);
+    for (final (i, note) in ['a, "b"', '=1+1', 'ข้าว'].indexed) {
+      await Ledger(empty).addEntry(
+        EntryDraft(
+          kind: EntryKind.expense,
+          amount: const Money(123405),
+          walletId: 'seed-cash',
+          categoryId: 'seed-food',
+          note: note,
+          happenedAt: DateTime(2026, 12, 13, 9, i),
+        ),
+      );
+    }
+    final csv = utf8.decode(
+      await writeCsv(
+        empty,
+        header: ['Date', 'Note'],
+        kind: (k) => k.name,
+        wallet: (w) => 'Cash',
+        category: (c) => 'Food',
+      ),
+    );
+    final lines = csv.split('\r\n');
+    expect(lines[0], endsWith('Date,Note'));
+    expect(lines[1], '2026-12-13,09:00,expense,1234.05,Cash,,Food,"a, ""b"""');
+    expect(lines[2], endsWith(",Food,'=1+1"));
+    expect(lines[3], endsWith(',Food,ข้าว'));
+  });
+}

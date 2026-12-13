@@ -1,0 +1,218 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../money/entry_kind.dart';
+import '../money/money.dart';
+import 'database.dart';
+import 'day.dart';
+import 'ledger.dart';
+import 'wallet_type.dart';
+
+/// The file is not a backup, or something in it is missing or damaged.
+class NotABackup implements Exception {
+  const NotABackup();
+}
+
+/// The file was made by a newer version of the app.
+class BackupTooNew implements Exception {
+  const BackupTooNew();
+}
+
+/// The contents of a backup file, read and checked but not yet in use.
+class Backup {
+  Backup._(this._wallets, this._categories, this._entries);
+
+  final List<WalletRow> _wallets;
+  final List<CategoryRow> _categories;
+  final List<EntryRow> _entries;
+
+  static const _app = 'onyx';
+  static const _version = 1;
+
+  int get walletCount => _wallets.length;
+  int get entryCount => _entries.length;
+
+  /// Everything the user has entered. Deleted entries are left out.
+  static Future<Uint8List> write(OnyxDatabase db) => db.transaction(() async {
+    final wallets = await db.select(db.wallets).get();
+    final categories = await db.select(db.categories).get();
+    final entries = await (db.select(
+      db.entries,
+    )..where((e) => e.deletedAt.isNull())).get();
+    final text = const JsonEncoder.withIndent(' ').convert({
+      'app': _app,
+      'version': _version,
+      'madeAt': DateTime.now().toUtc().toIso8601String(),
+      'wallets': [
+        for (final w in wallets)
+          {
+            'id': w.id,
+            'name': w.name,
+            'seedKey': w.seedKey,
+            'type': w.type.name,
+            'opening': w.opening,
+            'position': w.position,
+            'hidden': w.hidden,
+            ..._times(w.createdAt, w.updatedAt),
+          },
+      ],
+      'categories': [
+        for (final c in categories)
+          {
+            'id': c.id,
+            'name': c.name,
+            'seedKey': c.seedKey,
+            'kind': c.kind.name,
+            'icon': c.icon,
+            'position': c.position,
+            'hidden': c.hidden,
+            ..._times(c.createdAt, c.updatedAt),
+          },
+      ],
+      'entries': [
+        for (final e in entries)
+          {
+            'id': e.id,
+            'kind': e.kind.name,
+            'amount': e.amount,
+            'walletId': e.walletId,
+            'toWalletId': e.toWalletId,
+            'categoryId': e.categoryId,
+            'note': e.note,
+            'happenedAt': e.happenedAt.millisecondsSinceEpoch,
+            'day': e.day,
+            ..._times(e.createdAt, e.updatedAt),
+          },
+      ],
+    });
+    return utf8.encode(text);
+  });
+
+  static Map<String, int> _times(DateTime created, DateTime updated) => {
+    'createdAt': created.millisecondsSinceEpoch,
+    'updatedAt': updated.millisecondsSinceEpoch,
+  };
+
+  static Backup read(List<int> bytes) {
+    try {
+      final file = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+      if (file['app'] != _app) throw const NotABackup();
+      if ((file['version']! as int) > _version) throw const BackupTooNew();
+      List<T> list<T>(String name, T Function(Map<String, Object?>) read) => [
+        for (final item in file[name]! as List<Object?>)
+          read(item! as Map<String, Object?>),
+      ];
+      return Backup._(
+        list(
+          'wallets',
+          (m) => WalletRow(
+            id: m['id']! as String,
+            name: m['name'] as String?,
+            seedKey: m['seedKey'] as String?,
+            type: WalletType.values.byName(m['type']! as String),
+            opening: m['opening']! as int,
+            position: m['position']! as int,
+            hidden: m['hidden']! as bool,
+            createdAt: _time(m['createdAt']),
+            updatedAt: _time(m['updatedAt']),
+          ),
+        ),
+        list(
+          'categories',
+          (m) => CategoryRow(
+            id: m['id']! as String,
+            name: m['name'] as String?,
+            seedKey: m['seedKey'] as String?,
+            kind: EntryKind.values.byName(m['kind']! as String),
+            icon: m['icon']! as String,
+            position: m['position']! as int,
+            hidden: m['hidden']! as bool,
+            createdAt: _time(m['createdAt']),
+            updatedAt: _time(m['updatedAt']),
+          ),
+        ),
+        list(
+          'entries',
+          (m) => EntryRow(
+            id: m['id']! as String,
+            kind: EntryKind.values.byName(m['kind']! as String),
+            amount: m['amount']! as int,
+            walletId: m['walletId']! as String,
+            toWalletId: m['toWalletId'] as String?,
+            categoryId: m['categoryId'] as String?,
+            note: m['note']! as String,
+            happenedAt: _time(m['happenedAt']),
+            day: m['day']! as int,
+            createdAt: _time(m['createdAt']),
+            updatedAt: _time(m['updatedAt']),
+          ),
+        ),
+      );
+    } on BackupTooNew {
+      rethrow;
+    } on Object {
+      // Wrong types, missing fields and unknown names all end up here.
+      throw const NotABackup();
+    }
+  }
+
+  static DateTime _time(Object? ms) =>
+      DateTime.fromMillisecondsSinceEpoch(ms! as int);
+
+  /// Replaces what is in [db]. When anything does not fit, nothing changes
+  /// and [NotABackup] is thrown.
+  Future<void> restoreTo(OnyxDatabase db) async {
+    if (_wallets.isEmpty) throw const NotABackup();
+    try {
+      await db.transaction(() async {
+        await db.delete(db.entries).go();
+        await db.delete(db.categories).go();
+        await db.delete(db.wallets).go();
+        await db.batch((b) {
+          b.insertAll(db.wallets, _wallets);
+          b.insertAll(db.categories, _categories);
+          b.insertAll(db.entries, _entries);
+        });
+      });
+    } on Object {
+      throw const NotABackup();
+    }
+  }
+}
+
+/// All entries as a table, oldest first. [header] and the functions give the
+/// words in the language of the app.
+Future<Uint8List> writeCsv(
+  OnyxDatabase db, {
+  required List<String> header,
+  required String Function(EntryKind) kind,
+  required String Function(WalletRow) wallet,
+  required String Function(CategoryRow) category,
+}) async {
+  final entries = await Ledger(db)
+      .watchEntries((kind: null, walletId: null, range: allDays), limit: -1)
+      .first;
+  String two(int n) => n.toString().padLeft(2, '0');
+  final out = StringBuffer('﻿')..write('${header.map(_cell).join(',')}\r\n');
+  for (final e in entries.reversed) {
+    final at = e.row.happenedAt;
+    final day = Day(e.row.day).date;
+    out.write(
+      '${['${day.year}-${two(day.month)}-${two(day.day)}', '${two(at.hour)}:${two(at.minute)}', _cell(kind(e.row.kind)), _plain(e.amount), _cell(wallet(e.wallet)), _cell(e.toWallet == null ? '' : wallet(e.toWallet!)), _cell(e.category == null ? '' : category(e.category!)), _cell(e.row.note)].join(',')}\r\n',
+    );
+  }
+  return utf8.encode(out.toString());
+}
+
+String _plain(Money m) =>
+    '${m.satang ~/ 100}.${(m.satang % 100).toString().padLeft(2, '0')}';
+
+/// Quotes what needs it. A spreadsheet would run text that starts like a
+/// formula, so that gets a quote mark in front.
+String _cell(String text) {
+  final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(text) ? "'$text" : text;
+  return safe.contains(RegExp('[",\r\n]'))
+      ? '"${safe.replaceAll('"', '""')}"'
+      : safe;
+}

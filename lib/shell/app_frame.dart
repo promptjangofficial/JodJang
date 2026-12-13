@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
 import '../data/wallet_type.dart';
+import '../features/backup/backup_tab.dart';
 import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
@@ -176,6 +177,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       case Place.settings:
         return [
           PlaceTab(label: s.tabGeneral, builder: (_) => const GeneralTab()),
+          PlaceTab(label: s.tabBackup, builder: (_) => const BackupTab()),
         ];
     }
   }
