@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# After a change to the tables in lib/data/database.dart: raise schemaVersion,
+# run this, then write the new step in onUpgrade. The old versions are kept in
+# drift_schemas, so the tests can upgrade from every one of them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dart run drift_dev schema dump lib/data/database.dart drift_schemas/
+dart run drift_dev schema steps drift_schemas/ lib/data/schema_versions.dart
+dart run drift_dev schema generate drift_schemas/ test/generated/
+dart format lib/data/schema_versions.dart test/generated >/dev/null

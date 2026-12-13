@@ -160,5 +160,18 @@
   "correction": "ปรับยอด",
   "correctionUp": "ปรับยอดเพิ่ม",
   "correctionDown": "ปรับยอดลด",
-  "correctionBody": "การปรับยอดทำให้ยอดในแอปตรงกับเงินจริง ไม่นับเป็นรายจ่ายหรือรายรับ"
+  "correctionBody": "การปรับยอดทำให้ยอดในแอปตรงกับเงินจริง ไม่นับเป็นรายจ่ายหรือรายรับ",
+  "budgets": "งบ",
+  "addBudget": "ตั้งงบ",
+  "editBudget": "แก้ไขงบ",
+  "budgetAll": "รายจ่ายรวม",
+  "budgetAmount": "เดือนละเท่าไร",
+  "budgetLeft": "เหลือ {amount}",
+  "budgetOver": "เกิน {amount}",
+  "budgetUsed": "{spent} จาก {limit}",
+  "budgetLastMonth": "เดือนที่แล้วจ่ายไป {amount}",
+  "budgetsEmptyTitle": "ยังไม่ได้ตั้งงบ",
+  "budgetsEmptyBody": "เลือกว่าจะใช้เดือนละเท่าไร ทั้งหมดหรือเฉพาะหมวดหมู่ เริ่มนับใหม่ทุกวันที่ 1",
+  "removeBudget": "ลบงบนี้",
+  "budgetRemoved": "ลบงบแล้ว"
 }

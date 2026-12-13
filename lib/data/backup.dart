@@ -22,19 +22,21 @@ class BackupTooNew implements Exception {
 
 /// The contents of a backup file, read and checked but not yet in use.
 class Backup {
-  Backup._(this._wallets, this._categories, this._entries);
+  Backup._(this._wallets, this._categories, this._entries, this._budgets);
 
   final List<WalletRow> _wallets;
   final List<CategoryRow> _categories;
   final List<EntryRow> _entries;
+  final List<BudgetRow> _budgets;
 
   static const _app = 'jodjang';
 
   /// What the app was called before. Its backups can still be restored.
   static const _oldApp = 'onyx';
 
-  /// 2 can have balance corrections, which older versions do not know.
-  static const _version = 2;
+  /// Goes up when a file can have something that older versions do not know.
+  /// 2 brought balance corrections, 3 budgets.
+  static const _version = 3;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -46,6 +48,9 @@ class Backup {
     final entries = await (db.select(
       db.entries,
     )..where((e) => e.deletedAt.isNull())).get();
+    final budgets = await (db.select(
+      db.budgets,
+    )..where((b) => b.deletedAt.isNull())).get();
     final text = const JsonEncoder.withIndent(' ').convert({
       'app': _app,
       'version': _version,
@@ -89,6 +94,15 @@ class Backup {
             'happenedAt': e.happenedAt.millisecondsSinceEpoch,
             'day': e.day,
             ..._times(e.createdAt, e.updatedAt),
+          },
+      ],
+      'budgets': [
+        for (final b in budgets)
+          {
+            'id': b.id,
+            'categoryId': b.categoryId,
+            'amount': b.amount,
+            ..._times(b.createdAt, b.updatedAt),
           },
       ],
     });
@@ -156,6 +170,18 @@ class Backup {
             updatedAt: _time(m['updatedAt']),
           ),
         ),
+        (file['version']! as int) < 3
+            ? const []
+            : list(
+                'budgets',
+                (m) => BudgetRow(
+                  id: m['id']! as String,
+                  categoryId: m['categoryId'] as String?,
+                  amount: m['amount']! as int,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -175,12 +201,14 @@ class Backup {
     try {
       await db.transaction(() async {
         await db.delete(db.entries).go();
+        await db.delete(db.budgets).go();
         await db.delete(db.categories).go();
         await db.delete(db.wallets).go();
         await db.batch((b) {
           b.insertAll(db.wallets, _wallets);
           b.insertAll(db.categories, _categories);
           b.insertAll(db.entries, _entries);
+          b.insertAll(db.budgets, _budgets);
         });
       });
     } on Object {

@@ -102,6 +102,13 @@ final totalsProvider = StreamProvider.autoDispose.family<Totals, DayRange>(
   (ref, range) => ref.watch(ledgerProvider).watchTotals(range),
 );
 
+/// All budgets and how much of them is used this month.
+final budgetsProvider = StreamProvider<List<Budget>>(
+  (ref) => ref
+      .watch(ledgerProvider)
+      .watchBudgets(Period.month.around(ref.watch(todayProvider))),
+);
+
 const Totals noTotals = (income: Money.zero, expense: Money.zero);
 
 final categoryTotalsProvider = StreamProvider.autoDispose

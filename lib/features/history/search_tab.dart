@@ -11,10 +11,9 @@ import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
 import '../../ui/chip.dart';
+import '../../ui/choose.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
-import '../../ui/page_list.dart';
-import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import 'entry_list.dart';
 import 'search.dart';
@@ -42,25 +41,31 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   Future<void> _pickDates(DayRange shown) async {
     final today = ref.read(todayProvider);
     final s = Strings.of(context);
-    final picked = await _choose<DayRange?>(s.csvDate, 320, [
-      (
-        title: null,
-        choices: [
-          for (final period in [
-            Period.all,
-            Period.week,
-            Period.month,
-            Period.year,
-          ])
-            (
-              label: s.rangeName(period.around(today), today),
-              picture: null,
-              value: period.around(today),
-            ),
-          (label: s.chooseDates, picture: null, value: null),
-        ],
-      ),
-    ], chosen: shown);
+    final picked = await choose<DayRange?>(
+      context,
+      s.csvDate,
+      height: 320,
+      [
+        (
+          title: null,
+          choices: [
+            for (final period in [
+              Period.all,
+              Period.week,
+              Period.month,
+              Period.year,
+            ])
+              (
+                label: s.rangeName(period.around(today), today),
+                picture: null,
+                value: period.around(today),
+              ),
+            (label: s.chooseDates, picture: null, value: null),
+          ],
+        ),
+      ],
+      chosen: (value: shown),
+    );
     if (picked == null || !mounted) return;
     if (picked.value case final range?) return _change.setRange(range);
     final days = await showDateRangePicker(
@@ -77,52 +82,51 @@ class _SearchTabState extends ConsumerState<SearchTab> {
 
   Future<void> _pickWallet(List<Wallet> wallets, String? shown) async {
     final s = Strings.of(context);
-    final picked = await _choose<String?>(s.csvWallet, 420, [
-      (
-        title: null,
-        choices: [
-          (label: s.tabAll, picture: null, value: null),
-          for (final w in wallets)
-            (
-              label: s.wallet(w.row),
-              picture: walletPicture(w.row.type),
-              value: w.id,
-            ),
-        ],
-      ),
-    ], chosen: shown);
+    final picked = await choose<String?>(
+      context,
+      s.csvWallet,
+      height: 420,
+      [
+        (
+          title: null,
+          choices: [
+            (label: s.tabAll, picture: null, value: null),
+            for (final w in wallets)
+              (
+                label: s.wallet(w.row),
+                picture: walletPicture(w.row.type),
+                value: w.id,
+              ),
+          ],
+        ),
+      ],
+      chosen: (value: shown),
+    );
     if (picked != null) _change.setWallet(picked.value);
   }
 
   Future<void> _pickCategory(List<CategoryRow> all, String? shown) async {
     final s = Strings.of(context);
-    final picked = await _choose<String?>(s.csvCategory, 700, [
-      (title: null, choices: [(label: s.tabAll, picture: null, value: null)]),
-      for (final kind in [EntryKind.expense, EntryKind.income])
-        (
-          title: s.kind(kind),
-          choices: [
-            for (final c in all)
-              if (c.kind == kind)
-                (label: s.category(c), picture: c.icon, value: c.id),
-          ],
-        ),
-    ], chosen: shown);
+    final picked = await choose<String?>(
+      context,
+      s.csvCategory,
+      height: 700,
+      [
+        (title: null, choices: [(label: s.tabAll, picture: null, value: null)]),
+        for (final kind in [EntryKind.expense, EntryKind.income])
+          (
+            title: s.kind(kind),
+            choices: [
+              for (final c in all)
+                if (c.kind == kind)
+                  (label: s.category(c), picture: c.icon, value: c.id),
+            ],
+          ),
+      ],
+      chosen: (value: shown),
+    );
     if (picked != null) _change.setCategory(picked.value);
   }
-
-  /// Opens a panel to choose one thing from. Null when it was closed without
-  /// choosing.
-  Future<({T value})?> _choose<T>(
-    String title,
-    double height,
-    List<_Group<T>> groups, {
-    required T chosen,
-  }) => showPanel<({T value})>(
-    context,
-    (_) => _Choices<T>(title: title, groups: groups, chosen: chosen),
-    maxHeight: height,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -275,63 +279,4 @@ class _FoundState extends ConsumerState<_Found> {
       ),
     );
   }
-}
-
-typedef _Group<T> = ({
-  String? title,
-  List<({String label, String? picture, T value})> choices,
-});
-
-/// A panel with things to choose one from. Closes with what was tapped.
-class _Choices<T> extends StatelessWidget {
-  const _Choices({
-    required this.title,
-    required this.groups,
-    required this.chosen,
-  });
-
-  final String title;
-  final List<_Group<T>> groups;
-  final T chosen;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      PanelHeader(title: title, onClose: () => Navigator.pop(context)),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: pageInsets(context) + const EdgeInsets.only(top: Space.s),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final group in groups) ...[
-                if (group.title case final title?)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      top: Space.l,
-                      bottom: Space.s,
-                    ),
-                    child: Text(title, style: context.type.titleMedium),
-                  ),
-                Wrap(
-                  spacing: Space.s,
-                  runSpacing: Space.s,
-                  children: [
-                    for (final choice in group.choices)
-                      ChoiceTile(
-                        label: choice.label,
-                        picture: choice.picture,
-                        selected: choice.value == chosen,
-                        onTap: () =>
-                            Navigator.pop(context, (value: choice.value)),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
 }

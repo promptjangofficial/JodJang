@@ -23,6 +23,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | The source is public to read, but all rights are reserved. It can be opened up later; an open license could not be taken back. |
 | 2026-12-13 | One public app for offline and online, not two builds. Online features stay off until the user signs in, and offline stays complete. The server is private, in its own repo, and holds the AI prompts, billing and every API key. |
 | 2026-12-13 | Fixing a balance adds a correction that can be seen and undone. It never counts as spending or income. |
+| 2026-12-13 | A budget is for a calendar month, for one category or for all spending. Nothing carries over. Going over is shown as a number, in the same colours as staying under. |
 
 ## Phase 0: Foundation
 
@@ -75,7 +76,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 
 - [x] P2-1 Search and filters: a tab in History that looks in notes, categories, wallets and amounts, by date, wallet and category
 - [x] P2-2 Fix a wallet's balance when it doesn't match reality
-- [ ] P2-3 Budgets
+- [x] P2-3 Budgets: a monthly limit for a category or for all spending, as a tab and a card in Home
 - [ ] P2-4 Recurring entries and bills, with reminders
 - [ ] P2-5 Quick notes and shopping list; turn a ticked item into an expense
 - [ ] P2-6 App lock and hide amounts

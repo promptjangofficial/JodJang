@@ -231,5 +231,49 @@
   "correction": "Balance correction",
   "correctionUp": "Correction up",
   "correctionDown": "Correction down",
-  "correctionBody": "A correction makes the balance match the real money. It doesn't count as spending or income."
+  "correctionBody": "A correction makes the balance match the real money. It doesn't count as spending or income.",
+  "budgets": "Budgets",
+  "addBudget": "Add budget",
+  "editBudget": "Edit budget",
+  "budgetAll": "All spending",
+  "budgetAmount": "How much a month?",
+  "budgetLeft": "{amount} left",
+  "@budgetLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOver": "{amount} over",
+  "@budgetOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetUsed": "{spent} of {limit}",
+  "@budgetUsed": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLastMonth": "Spent last month: {amount}",
+  "@budgetLastMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetsEmptyTitle": "No budgets yet",
+  "budgetsEmptyBody": "Choose how much to spend in a month, on everything or on one category. It starts again on the 1st.",
+  "removeBudget": "Remove budget",
+  "budgetRemoved": "Budget removed"
 }

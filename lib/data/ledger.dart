@@ -68,6 +68,24 @@ class EntryDraft {
 
 typedef Totals = ({Money income, Money expense});
 
+/// What may be spent in a month, and what already was.
+@immutable
+class Budget {
+  const Budget({
+    required this.category,
+    required this.limit,
+    required this.spent,
+  });
+
+  /// Null for all spending together.
+  final CategoryRow? category;
+  final Money limit;
+  final Money spent;
+
+  /// Below zero when more was spent.
+  Money get left => limit - spent;
+}
+
 /// How many entries there are, and what they add up to.
 typedef Sum = ({int count, Money income, Money expense});
 
@@ -397,6 +415,69 @@ class Ledger {
           ),
       ],
     );
+  }
+
+  // ---------------------------------------------------------------- budgets
+
+  /// Every budget with what was spent in [month], the one for everything
+  /// first, the others in the order of their categories.
+  Stream<List<Budget>> watchBudgets(DayRange month) => db
+      .customSelect(
+        '''
+        SELECT c.*, b.amount AS budget_limit,
+          COALESCE((SELECT SUM(e.amount) FROM entries e
+                    WHERE e.deleted_at IS NULL AND e.kind = 'expense'
+                      AND e.day BETWEEN ?1 AND ?2
+                      AND (b.category_id IS NULL OR e.category_id = b.category_id)), 0)
+          AS budget_spent
+        FROM budgets b LEFT JOIN categories c ON c.id = b.category_id
+        WHERE b.deleted_at IS NULL
+        ORDER BY b.category_id IS NOT NULL, c.position, c.created_at
+        ''',
+        variables: [Variable(month.from.number), Variable(month.to.number)],
+        readsFrom: {db.budgets, db.categories, db.entries},
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final r in rows)
+            Budget(
+              category: r.data['id'] == null ? null : db.categories.map(r.data),
+              limit: Money(r.read('budget_limit')),
+              spent: Money(r.read('budget_spent')),
+            ),
+        ],
+      );
+
+  /// Null as [categoryId] is the budget for everything. Null as [limit]
+  /// removes it.
+  Future<void> setBudget(String? categoryId, Money? limit) async {
+    final id = categoryId ?? 'all';
+    final now = _now();
+    if (limit == null) {
+      await (db.update(db.budgets)..where((b) => b.id.equals(id))).write(
+        BudgetsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+      return;
+    }
+    await db
+        .into(db.budgets)
+        .insert(
+          BudgetsCompanion.insert(
+            id: id,
+            categoryId: Value(categoryId),
+            amount: limit.satang,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          onConflict: DoUpdate(
+            (_) => BudgetsCompanion(
+              amount: Value(limit.satang),
+              updatedAt: Value(now),
+              deletedAt: const Value(null),
+            ),
+          ),
+        );
   }
 
   // ------------------------------------------------------------ preferences

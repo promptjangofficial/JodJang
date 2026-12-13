@@ -8,6 +8,7 @@ import '../data/entry_filter.dart';
 import '../data/ledger.dart';
 import '../data/wallet_type.dart';
 import '../features/backup/backup_tab.dart';
+import '../features/budgets/budgets.dart';
 import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
@@ -153,6 +154,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             builder: (_) => OverviewTab(
               onSpending: () => _go(Place.home, 1),
               onHistory: () => _go(Place.history, 0),
+              onBudgets: () => _go(Place.home, 3),
             ),
           ),
           for (final (label, kind) in [
@@ -165,6 +167,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               firstSub: 1,
               builder: (i) => ReportTab(kind: kind, period: periods[i]),
             ),
+          PlaceTab(label: s.budgets, builder: (_) => const BudgetsTab()),
         ];
       case Place.history:
         final today = ref.watch(todayProvider);

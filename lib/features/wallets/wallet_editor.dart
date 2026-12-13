@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
@@ -9,6 +8,7 @@ import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount_field.dart';
 import '../../ui/big_button.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
@@ -183,22 +183,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                       (false, true) => s.walletOpeningOwed,
                     }, style: label),
                     const SizedBox(height: Space.xs),
-                    TextField(
-                      controller: _amount,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        TextInputFormatter.withFunction(
-                          (old, next) =>
-                              Money.tryParse(next.text) == null ? old : next,
-                        ),
-                      ],
-                      decoration: const InputDecoration(
-                        prefixText: '฿ ',
-                        hintText: '0',
-                      ),
-                    ),
+                    AmountField(controller: _amount),
                     // At least one wallet has to stay in use.
                     if (wallet != null &&
                         (wallet.hidden ||

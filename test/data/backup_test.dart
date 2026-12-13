@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/backup.dart';
 import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/money/entry_kind.dart';
@@ -27,6 +28,8 @@ void main() {
     for (final e in await l.watchEntries(const EntryFilter(), limit: 999).first)
       '${e.row.id} ${e.row.day} ${e.row.happenedAt} ${e.row.kind.name} '
           '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
+    for (final b in await l.watchBudgets(allDays).first)
+      '${b.category?.seedKey} ${b.limit.satang} ${b.spent.satang}',
   ];
 
   test('a backup brings everything back on another device', () async {
@@ -55,6 +58,16 @@ void main() {
     addTearDown(other.close);
     await Backup.read(utf8.encode(old)).restoreTo(other);
     expect(await summary(Ledger(other)), await summary(ledger));
+  });
+
+  test('a backup from before budgets can be restored', () async {
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
+          ..['version'] = 2
+          ..remove('budgets');
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
+    expect(await ledger.watchBudgets(allDays).first, isEmpty);
+    expect(await ledger.watchWallets().first, hasLength(5));
   });
 
   test('files that are not backups are refused', () {

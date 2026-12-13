@@ -120,6 +120,11 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
 
   const out = EntryKind.expense;
   const cash = 'seed-cash';
+  await ledger.setBudget(null, const Money.baht(12000));
+  await ledger.setBudget('seed-food', const Money.baht(3000));
+  await ledger.setBudget('seed-shopping', const Money.baht(1000));
+  await ledger.setBudget('seed-transport', const Money.baht(800));
+
   await add(40, 9, EntryKind.income, 2800000, kbank, category: 'salary');
   await add(38, 12, out, 450000, kbank, category: 'home', note: 'ค่าห้อง');
   await add(11, 9, EntryKind.income, 2800000, kbank, category: 'salary');

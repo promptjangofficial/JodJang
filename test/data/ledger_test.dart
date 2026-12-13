@@ -293,6 +293,48 @@ void main() {
     ]);
   });
 
+  test('budgets count this month only, and only what was spent', () async {
+    final month = Period.month.around(Day.of(noon));
+    Future<List<(String?, int, int)>> budgets() async => [
+      for (final b in await ledger.watchBudgets(month).first)
+        (b.category?.seedKey, b.limit.satang ~/ 100, b.spent.satang ~/ 100),
+    ];
+    expect(await budgets(), isEmpty);
+    await ledger.setBudget('seed-drinks', const Money.baht(50));
+    await ledger.setBudget('seed-food', const Money.baht(100));
+    await ledger.setBudget(null, const Money.baht(500));
+
+    final last = DateTime(2026, 11, 30, 23, 59);
+    for (final d in [
+      draft(EntryKind.expense, 65, category: 'seed-food'),
+      draft(EntryKind.expense, 60, category: 'seed-food'),
+      draft(EntryKind.expense, 10),
+      draft(EntryKind.expense, 99, category: 'seed-food', at: last),
+      draft(EntryKind.income, 900),
+    ]) {
+      await ledger.addEntry(d);
+    }
+    await ledger.correctBalance('seed-cash', Money.zero);
+    await ledger.deleteEntry(
+      await ledger.addEntry(draft(EntryKind.expense, 7, category: 'seed-food')),
+    );
+    expect(await budgets(), [
+      (null, 500, 135),
+      ('food', 100, 125),
+      ('drinks', 50, 0),
+    ]);
+
+    await ledger.setBudget('seed-food', const Money.baht(200));
+    await ledger.setBudget('seed-drinks', null);
+    expect(await budgets(), [(null, 500, 135), ('food', 200, 125)]);
+    await ledger.setBudget('seed-drinks', const Money.baht(70));
+    expect((await budgets()).last, ('drinks', 70, 0));
+    await expectLater(
+      ledger.setBudget('seed-food', Money.zero),
+      throwsA(anything),
+    );
+  });
+
   test('watching picks up new entries', () async {
     final counts = ledger
         .watchEntries(const EntryFilter(), limit: 10)

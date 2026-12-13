@@ -7,23 +7,26 @@ import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../ui/card.dart';
 import '../../ui/page_list.dart';
+import '../budgets/budgets.dart';
 import 'home_cards.dart';
 import 'scene.dart';
 
 /// The cards on the home page. The page is drawn from a list of these, so
 /// re-ordering only has to change the list.
-enum HomeCard { scene, month, spending, latest }
+enum HomeCard { scene, month, budgets, spending, latest }
 
 class OverviewTab extends ConsumerWidget {
   const OverviewTab({
     super.key,
     required this.onSpending,
     required this.onHistory,
+    required this.onBudgets,
     this.cards = HomeCard.values,
   });
 
   final VoidCallback onSpending;
   final VoidCallback onHistory;
+  final VoidCallback onBudgets;
   final List<HomeCard> cards;
 
   @override
@@ -36,6 +39,10 @@ class OverviewTab extends ConsumerWidget {
           ?switch (card) {
             HomeCard.scene => null,
             HomeCard.month => MonthCard(onTap: onSpending),
+            HomeCard.budgets =>
+              ref.watch(budgetsProvider).value?.isNotEmpty ?? false
+                  ? BudgetsCard(onTap: onBudgets)
+                  : null,
             HomeCard.spending => CategoriesCard(
               title: Strings.of(context).topSpending,
               kind: EntryKind.expense,

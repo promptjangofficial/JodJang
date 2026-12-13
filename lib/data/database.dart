@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
+import 'schema_versions.dart';
 import 'seed.dart';
 import 'wallet_type.dart';
 
@@ -74,6 +75,21 @@ class Entries extends Table with Record {
   ];
 }
 
+/// How much the user wants to spend in a month. At most one for each category
+/// and one for everything, so the id is that of the category, or `all`.
+@DataClassName('BudgetRow')
+class Budgets extends Table with Record {
+  /// Null for all spending together.
+  TextColumn get categoryId => text().nullable().references(Categories, #id)();
+
+  /// Satang.
+  IntColumn get amount => integer()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => ['CHECK (amount > 0)'];
+}
+
 /// Choices about the app itself.
 @DataClassName('PreferenceRow')
 class Preferences extends Table {
@@ -84,12 +100,12 @@ class Preferences extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Wallets, Categories, Entries, Preferences])
+@DriftDatabase(tables: [Wallets, Categories, Entries, Budgets, Preferences])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -97,6 +113,11 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await seed(this);
     },
+    // Each step uses the tables as they were in that version. After a change
+    // to a table run `tool/schema`, then add the step here.
+    onUpgrade: stepByStep(
+      from1To2: (m, schema) => m.createTable(schema.budgets),
+    ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
 }

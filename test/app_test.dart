@@ -10,10 +10,12 @@ import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
 import 'package:jodjang/state/providers.dart';
 import 'package:jodjang/theme/tokens.dart';
+import 'package:jodjang/ui/chip.dart';
 
 const phone = Size(393, 852);
 const tablet = Size(1152, 720);
@@ -101,7 +103,7 @@ void main() {
         ('History', ['Spending', 'Income', 'Transfers']),
         ('Wallets', ['Categories']),
         ('Settings', ['Backup']),
-        ('Home', ['Spending', 'Income']),
+        ('Home', ['Spending', 'Income', 'Budgets']),
       ]) {
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
@@ -387,6 +389,67 @@ void main() {
     await tap(tester, find.text('Save'));
     final wallets = await read(tester, ledger.watchWallets().first);
     expect(wallets.last.balance, const Money.baht(-300));
+  });
+
+  testWidgets('a budget is set, used, changed and removed', (tester) async {
+    final ledger = await open(tester, phone);
+    final tab = find.text('Budgets');
+    expect(tab, findsOneWidget, reason: 'no card before there is a budget');
+    await tap(tester, tab);
+    expect(find.text('No budgets yet'), findsOneWidget);
+    await tap(tester, find.text('Add budget'));
+    expect(
+      tester
+          .widgetList<ChoiceTile>(find.byType(ChoiceTile))
+          .where((t) => t.selected),
+      isEmpty,
+      reason: 'nothing is chosen yet',
+    );
+    await tap(tester, find.text('Food').last);
+    await tester.enterText(find.byType(TextField), '300');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save'));
+    expect(find.text('฿300 left'), findsOneWidget);
+
+    await read(
+      tester,
+      ledger.addEntry(
+        EntryDraft(
+          kind: EntryKind.expense,
+          amount: const Money.baht(365),
+          walletId: 'seed-cash',
+          categoryId: 'seed-food',
+          happenedAt: DateTime.now(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('฿65 over'), findsOneWidget);
+    expect(find.text('฿365 of ฿300'), findsOneWidget);
+
+    await tap(tester, find.text('Add budget'));
+    expect(find.text('All spending'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ChoiceTile), matching: find.text('Food')),
+      findsNothing,
+      reason: 'it has a budget already',
+    );
+    await tap(tester, find.byTooltip('Close'));
+
+    await tap(tester, find.text('฿65 over'));
+    await tester.enterText(find.byType(TextField), '1,000');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save'));
+    expect(find.text('฿635 left'), findsOneWidget);
+    await tap(tester, find.text('Overview'));
+    expect(find.text('฿635 left'), findsOneWidget, reason: 'on the home page');
+
+    await tap(tester, tab.first);
+    await tap(tester, find.text('฿635 left'));
+    await tap(tester, find.text('Remove budget'));
+    expect(find.text('No budgets yet'), findsOneWidget);
+    await tap(tester, find.text('Undo'));
+    expect(find.text('฿635 left'), findsOneWidget);
   });
 
   testWidgets('language and effects are saved', (tester) async {
