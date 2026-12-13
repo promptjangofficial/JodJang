@@ -17,7 +17,8 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text),
-        duration: const Duration(seconds: 4),
+        // Long enough to think about taking something back.
+        duration: Duration(seconds: action == null ? 4 : 7),
         persist: false,
         margin: phone
             ? const EdgeInsets.fromLTRB(

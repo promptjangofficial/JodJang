@@ -182,11 +182,14 @@ class _PressState extends State<Press> with TickerProviderStateMixin {
       ),
     );
     return Semantics(
+      // Never read out as one with what is around it.
+      container: true,
       button: true,
       enabled: on,
       selected: widget.selected,
       label: widget.label,
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       excludeSemantics: widget.label != null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

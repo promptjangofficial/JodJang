@@ -91,8 +91,8 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 Asked for by the owner: most things are still hard to edit or manage.
 
 - [x] Q-1 Hold a wallet: the wheel opens with edit, rename, fix balance, hide and delete
-- [ ] Q-2 Hold an entry in History: select several, then delete them at once, with undo
-- [ ] Q-3 Filter the lists in History by wallet and category, not only in Search
+- [x] Q-2 Hold an entry in History: select several, then delete them at once, with undo
+- [x] Q-3 Filter the lists in History by wallet and category, not only in Search
 - [ ] Q-4 The same hold for categories, budgets, recurring entries and the list
 
 ## Phase 3: Slip import

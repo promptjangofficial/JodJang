@@ -14,6 +14,7 @@ class PlaceTab {
     this.icon,
     this.subs = const [],
     this.firstSub = 0,
+    this.beside,
   });
 
   final String label;
@@ -24,6 +25,9 @@ class PlaceTab {
   /// Labels of the sub-tabs. Empty for none.
   final List<String> subs;
   final int firstSub;
+
+  /// Something at the end of the line of sub-tabs, for the open one.
+  final Widget Function(int sub)? beside;
 
   /// Builds the content for a sub-tab. Gets 0 when there are none.
   final Widget Function(int sub) builder;
@@ -109,10 +113,21 @@ class _PlaceTabsState extends State<PlaceTabs>
     return Column(
       children: [
         const SizedBox(height: Space.s),
-        _SubTabs(
-          labels: tab.subs,
-          index: sub,
-          onChanged: (s) => setState(() => _subs[i] = tab.subs[s]),
+        Row(
+          children: [
+            Expanded(
+              child: _SubTabs(
+                labels: tab.subs,
+                index: sub,
+                onChanged: (s) => setState(() => _subs[i] = tab.subs[s]),
+              ),
+            ),
+            if (tab.beside case final beside?)
+              Padding(
+                padding: const EdgeInsets.only(right: Space.m),
+                child: beside(sub),
+              ),
+          ],
         ),
         Expanded(
           child: AnimatedSwitcher(

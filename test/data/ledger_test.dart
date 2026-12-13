@@ -438,6 +438,51 @@ void main() {
     });
   });
 
+  test('several entries are deleted at once and come back', () async {
+    final ids = [
+      for (var i = 1; i <= 4; i++)
+        await ledger.addEntry(draft(EntryKind.expense, i)),
+    ];
+    await ledger.deleteEntry(ids[0]);
+    // The first one was deleted before, so it does not come back with them.
+    final gone = await ledger.deleteEntries(ids.take(3));
+    expect(gone.toSet(), {ids[1], ids[2]});
+    expect((await entries()).single.row.id, ids[3]);
+    await ledger.restoreEntries(gone);
+    expect(await entries(), hasLength(3));
+    expect(await ledger.entryIds(const EntryFilter()), ids.skip(1).toSet());
+    expect(
+      await ledger.entryIds(const EntryFilter(kind: EntryKind.income)),
+      isEmpty,
+    );
+  });
+
+  test('more entries than one question can hold are deleted', () async {
+    await ledger.db.batch((b) {
+      for (var i = 0; i < 12000; i++) {
+        b.insert(
+          ledger.db.entries,
+          EntriesCompanion.insert(
+            id: 'e$i',
+            kind: EntryKind.expense,
+            amount: 100,
+            walletId: 'seed-cash',
+            day: 20261213,
+            happenedAt: noon,
+            createdAt: noon,
+            updatedAt: noon,
+          ),
+        );
+      }
+    });
+    final all = await ledger.entryIds(const EntryFilter());
+    final gone = await ledger.deleteEntries(all);
+    expect(gone, hasLength(12000));
+    expect((await balance('seed-cash')).isZero, isTrue);
+    await ledger.restoreEntries(gone);
+    expect(await balance('seed-cash'), const Money.baht(-12000));
+  });
+
   group('a wallet that is no longer needed', () {
     late String bank;
     late String card;

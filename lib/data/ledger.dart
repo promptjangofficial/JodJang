@@ -366,23 +366,13 @@ class Ledger {
     final wallet = Value(to);
     final at = Value(_now());
     final gone = Value(deletedAt);
-    // SQLite takes only so many ids at once.
-    Future<void> each(
-      List<String> ids,
-      Future<void> Function(List<String>) write,
-    ) async {
-      for (var i = 0; i < ids.length; i += 5000) {
-        await write(ids.skip(i).take(5000).toList());
-      }
-    }
-
-    Future<void> entries(List<String> ids, EntriesCompanion change) => each(
+    Future<void> entries(List<String> ids, EntriesCompanion change) => _inParts(
       ids,
       (part) => (db.update(
         db.entries,
       )..where((e) => e.id.isIn(part))).write(change.copyWith(updatedAt: at)),
     );
-    Future<void> repeats(List<String> ids, RepeatsCompanion change) => each(
+    Future<void> repeats(List<String> ids, RepeatsCompanion change) => _inParts(
       ids,
       (part) => (db.update(
         db.repeats,
@@ -497,6 +487,58 @@ class Ledger {
   Future<void> deleteEntry(String id) => _setDeleted(id, _now());
 
   Future<void> restoreEntry(String id) => _setDeleted(id, null);
+
+  /// Deletes several at once. Returns those that were still there, which is
+  /// what [restoreEntries] has to bring back.
+  Future<List<String>> deleteEntries(Iterable<String> ids) =>
+      db.transaction(() async {
+        final now = _now();
+        final gone = <String>[];
+        await _inParts(ids.toList(), (part) async {
+          final rows =
+              await (db.update(db.entries)
+                    ..where((e) => e.id.isIn(part) & e.deletedAt.isNull()))
+                  .writeReturning(
+                    EntriesCompanion(
+                      deletedAt: Value(now),
+                      updatedAt: Value(now),
+                    ),
+                  );
+          gone.addAll(rows.map((e) => e.id));
+        });
+        return gone;
+      });
+
+  Future<void> restoreEntries(List<String> ids) => db.transaction(
+    () => _inParts(
+      ids,
+      (part) => (db.update(db.entries)..where((e) => e.id.isIn(part))).write(
+        EntriesCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(_now()),
+        ),
+      ),
+    ),
+  );
+
+  /// SQLite takes only so many values in one question.
+  static Future<void> _inParts(
+    List<String> ids,
+    Future<void> Function(List<String> part) run,
+  ) async {
+    for (var i = 0; i < ids.length; i += 5000) {
+      await run(ids.skip(i).take(5000).toList());
+    }
+  }
+
+  /// Every entry that fits, however many there are.
+  Future<Set<String>> entryIds(EntryFilter filter) async {
+    final id = db.entries.id;
+    final query = db.selectOnly(db.entries)
+      ..addColumns([id])
+      ..where(_matches(db.entries, filter));
+    return {for (final row in await query.get()) row.read(id)!};
+  }
 
   Future<void> _setDeleted(String id, DateTime? at) =>
       (db.update(db.entries)..where((e) => e.id.equals(id))).write(

@@ -13,6 +13,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/features/history/entry_list.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
@@ -768,6 +769,143 @@ void main() {
     await tap(tester, find.text('Cash').last);
     await tap(tester, find.byTooltip('Edit wallet'));
     expect(find.text('Hide wallet'), findsNothing);
+  });
+
+  group('History', () {
+    /// Three expenses, A to C, from two wallets, and one income.
+    Future<Ledger> start(WidgetTester tester, Size size) async {
+      final ledger = await open(tester, size);
+      final bank = await read(
+        tester,
+        ledger.addWallet(name: 'Trip', type: WalletType.bank),
+      );
+      final categories = await read(
+        tester,
+        ledger.db.select(ledger.db.categories).get(),
+      );
+      final food = categories.firstWhere((c) => c.seedKey == 'food').id;
+      for (final (note, baht, kind, wallet, category) in [
+        ('A', 10, EntryKind.expense, 'seed-cash', food),
+        ('B', 20, EntryKind.expense, bank, food),
+        ('C', 40, EntryKind.expense, bank, null),
+        ('D', 500, EntryKind.income, bank, null),
+      ]) {
+        await read(
+          tester,
+          ledger.addEntry(
+            EntryDraft(
+              kind: kind,
+              amount: Money.baht(baht),
+              walletId: wallet,
+              categoryId: category,
+              note: note,
+              happenedAt: DateTime.now(),
+            ),
+          ),
+        );
+      }
+      await tester.tap(find.text('History').last);
+      await tester.pumpAndSettle();
+      return ledger;
+    }
+
+    Finder row(String note) => find.byWidgetPredicate(
+      (w) => w is EntryRowTile && w.entry.row.note == note,
+    );
+
+    /// Not with [tap], which would scroll the tabs to reach the button.
+    Future<void> openFilter(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Set<String>> notes(WidgetTester tester, Ledger ledger) async => {
+      for (final e in await entries(tester, ledger)) e.note,
+    };
+
+    testWidgets('entries are chosen by holding one, deleted and brought back', (
+      tester,
+    ) async {
+      final ledger = await start(tester, phone);
+      await tester.longPress(row('A'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      await tap(tester, row('C'));
+      await tap(tester, row('B'));
+      await tap(tester, row('B'));
+      expect(find.text('2 selected'), findsOneWidget);
+      await tap(tester, find.text('Delete'));
+      expect(await notes(tester, ledger), {'B', 'D'});
+      expect(find.textContaining('selected'), findsNothing);
+      expect(find.text('2 entries deleted'), findsOneWidget);
+      await tap(tester, find.text('Undo'));
+      expect(await notes(tester, ledger), {'A', 'B', 'C', 'D'});
+    });
+
+    testWidgets('all that are listed can be chosen, and let go of', (
+      tester,
+    ) async {
+      final ledger = await start(tester, phone);
+      await tap(tester, find.text('Spending').last);
+      await tester.longPress(row('A'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('All').last);
+      expect(find.text('3 selected'), findsOneWidget);
+      // Going back only ends choosing.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('selected'), findsNothing);
+      expect(row('A'), findsOneWidget);
+      expect(await notes(tester, ledger), hasLength(4));
+    });
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('choosing and filtering fit on a $name', (tester) async {
+        await start(tester, size);
+        await tester.longPress(row('D'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.byTooltip('Cancel'));
+        await openFilter(tester);
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.widgetWithText(ChoiceTile, 'Trip').last);
+        await tap(tester, find.text('Show 3 entries'));
+        expect(tester.takeException(), isNull);
+        expect(find.text('3 entries'), findsOneWidget);
+      });
+    }
+
+    testWidgets('is filtered by wallet and category in every tab', (
+      tester,
+    ) async {
+      await start(tester, phone);
+      await openFilter(tester);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Trip'));
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Food'));
+      await tap(tester, find.text('Show 1 entry'));
+      expect(row('B'), findsOneWidget);
+      expect(row('A'), findsNothing);
+      expect(row('C'), findsNothing);
+      // A category of spending means nothing among income.
+      await tap(tester, find.text('Income').first);
+      expect(row('D'), findsOneWidget);
+      await tap(tester, find.text('Clear filters'));
+      await tap(tester, find.text('All').first);
+      expect(row('A'), findsOneWidget);
+    });
+
+    testWidgets('lets go of an entry in the form when it is deleted', (
+      tester,
+    ) async {
+      final ledger = await start(tester, tablet);
+      await tap(tester, row('A'));
+      expect(find.text('Edit entry'), findsOneWidget);
+      await tester.longPress(row('A'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Delete').first);
+      expect(await notes(tester, ledger), {'B', 'C', 'D'});
+      expect(find.text('Edit entry'), findsNothing);
+    });
   });
 
   group('holding a wallet', () {

@@ -98,6 +98,22 @@ class Perch extends StatefulWidget {
 class _PerchState extends State<Perch> {
   ParrotStage? _stage;
 
+  /// False from the moment it is taken off the page. It is still mounted for
+  /// the rest of that frame, but can no longer be asked where it is.
+  bool there = true;
+
+  @override
+  void deactivate() {
+    there = false;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    there = true;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -255,7 +271,9 @@ class _ParrotLayerState extends State<ParrotLayer>
     if (perch == null) {
       return Offset(spot.left ? 0 : screen.width, spot.along);
     }
-    if (!perch.mounted || !TickerMode.valuesOf(perch.context).enabled) {
+    if (!perch.mounted ||
+        !perch.there ||
+        !TickerMode.valuesOf(perch.context).enabled) {
       return null;
     }
     final rect = _rectOf(perch.context);

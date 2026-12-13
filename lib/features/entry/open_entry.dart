@@ -10,9 +10,17 @@ typedef OpenEntry = void Function({EntryKind kind, Entry? entry});
 
 /// Lets a page with an entry form beside it take over opening entries.
 class EntryPlace extends InheritedWidget {
-  const EntryPlace({super.key, required this.open, required super.child});
+  const EntryPlace({
+    super.key,
+    required this.open,
+    required this.onDeleted,
+    required super.child,
+  });
 
   final OpenEntry open;
+
+  /// Entries that were deleted elsewhere. The form may be showing one.
+  final ValueChanged<Set<String>> onDeleted;
 
   @override
   bool updateShouldNotify(EntryPlace old) => false;

@@ -13,6 +13,7 @@ import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
 import '../features/history/entry_list.dart';
+import '../features/history/history_tab.dart';
 import '../features/history/search_tab.dart';
 import '../features/home/home_tabs.dart';
 import '../features/home/scene.dart';
@@ -152,6 +153,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         s.sayMonth(baht(month.expense)),
       s.sayMove,
       s.sayHold,
+      s.sayPick,
       if (DayPart.at(DateTime.now().hour) == DayPart.night) s.sayNight,
     ];
     return lines[_remark++ % lines.length];
@@ -204,11 +206,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               label: label,
               subs: periodNames,
               firstSub: 1,
-              builder: (i) => EntryList(
-                filter: EntryFilter(
-                  kind: kind,
-                  range: periods[i].around(today),
-                ),
+              builder: (i) =>
+                  HistoryTab(kind: kind, range: periods[i].around(today)),
+              beside: (i) => HistoryFilterButton(
+                kind: kind,
+                range: periods[i].around(today),
               ),
             ),
           PlaceTab(
@@ -259,6 +261,15 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final media = MediaQuery.of(context);
     final rail = media.size.width >= Breakpoints.rail;
     final beside = _formBeside;
+    // An entry being changed beside the page is let go when its wallet is
+    // deleted, or saving would put it into another one.
+    ref.listen(allWalletsProvider, (_, now) {
+      final wallets = now.value;
+      final row = _form.entry?.row;
+      if (wallets == null || row == null) return;
+      bool gone(String? id) => id != null && !wallets.any((w) => w.id == id);
+      if (gone(row.walletId) || gone(row.toWalletId)) setState(_clearForm);
+    });
 
     final names = {
       Place.home: s.navHome,
@@ -427,6 +438,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     }
     return EntryPlace(
       open: _openEntry,
+      onDeleted: (ids) {
+        if (ids.contains(_form.entry?.row.id)) setState(_clearForm);
+      },
       child: ReminderKeeper(
         child: Scaffold(
           // The keyboard only ever belongs to a form, which makes room for it
@@ -442,6 +456,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   child: ParrotLayer(
                     homes: [
                       if (_place == Place.home) HomeScene.branch,
+                      if (_place == Place.history) EntryList.perch,
                       _place.name,
                     ],
                     page: EdgeInsets.only(
