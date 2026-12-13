@@ -68,7 +68,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 ## Before sharing the app
 
 - [x] S-1 License, and a page in Settings with the licenses of fonts and packages
-- [ ] S-2 A release signing key of its own. Until then release builds use the debug key
+- [~] S-2 A release signing key of its own: `tool/key`. The build is ready; the key, its copies and the move on both devices are still to do
 
 ## Phase 2: Daily comfort
 

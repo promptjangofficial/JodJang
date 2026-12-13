@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# The key that signs JodJang. It lives in ~/.keys/jodjang, never in this repo,
+# and the password is only ever typed here.
+#   tool/key new              make the key. Asks for the password from Bitwarden
+#   tool/key copy             put the key on the clipboard as text, for a Bitwarden note
+#   tool/key check [FILE]     prove that a copy is good: the text on the clipboard, or a .jks file
+#   tool/key restore [FILE]   put a copy back on a computer that has no key
+set -euo pipefail
+umask 077
+export LC_ALL=C
+DIR="${JODJANG_KEYS:-$HOME/.keys/jodjang}"
+KEY="$DIR/jodjang-release.jks"
+PROPS="$DIR/key.properties"
+ALIAS=jodjang
+die() { echo "$*" >&2; exit 1; }
+
+ask() { # the password into PASS
+  IFS= read -rsp "Key password: " PASS; echo
+  export PASS
+}
+fingerprint() { # of the key in file $1, opened with PASS
+  keytool -list -keystore "$1" -alias "$ALIAS" -storepass:env PASS 2>/dev/null | sed -n 's/.*(SHA-256): //p'
+}
+write_props() {
+  printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\n' "$KEY" "$PASS" "$ALIAS" > "$PROPS"
+}
+fetch() { # a copy from file $1, or from the clipboard, into file $2
+  if [ -n "$1" ]; then cp -- "$1" "$2"; else
+    wl-paste --no-newline | tr -d '[:space:]' | base64 -d > "$2" 2>/dev/null ||
+      die "The clipboard does not hold the key. Copy the whole text from the note first."
+  fi
+}
+unused() { [ ! -e "$KEY" ] && [ ! -e "$PROPS" ] || die "There is already a key in $DIR. Nothing was changed."; }
+
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+case "${1:-}" in
+  new)
+    unused; ask; first="$PASS"
+    [[ "$PASS" =~ ^[A-Za-z0-9]{20,}$ ]] || die "Use at least 20 letters and numbers, nothing else. Nothing was made."
+    echo "Once more."; ask
+    [ "$PASS" = "$first" ] || die "The two are not the same. Nothing was made."
+    keytool -genkeypair -keystore "$TMP/key" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 \
+      -validity 10000 -dname "CN=PromptJang, O=PromptJang" -storepass:env PASS 2>/dev/null || die "keytool could not make the key."
+    print="$(fingerprint "$TMP/key")"; [ -n "$print" ] || die "The new key could not be read back."
+    mkdir -p "$DIR"; mv "$TMP/key" "$KEY"; write_props
+    echo "Made $KEY"; echo "Fingerprint, for the Bitwarden note:"; echo "$print" ;;
+  copy)
+    [ -f "$KEY" ] || die "No key in $DIR."
+    base64 -w0 "$KEY" | wl-copy --sensitive
+    echo "The key is on the clipboard, $(base64 -w0 "$KEY" | wc -c) characters. Paste it into the note, then run: wl-copy --clear" ;;
+  check)
+    [ -f "$KEY" ] || die "No key in $DIR to compare with. Use restore."
+    fetch "${2:-}" "$TMP/copy"
+    cmp -s "$TMP/copy" "$KEY" || die "NOT the same as the key on this computer. Do not rely on this copy."
+    ask; print="$(fingerprint "$TMP/copy")" || true
+    [ -n "$print" ] || die "The copy is the same, but this password does NOT open it."
+    echo "Good: the same key, and the password opens it."; echo "$print" ;;
+  restore)
+    unused; fetch "${2:-}" "$TMP/copy"; ask; print="$(fingerprint "$TMP/copy")" || true
+    [ -n "$print" ] || die "The password does not open this copy. Nothing was changed."
+    mkdir -p "$DIR"; mv "$TMP/copy" "$KEY"; write_props
+    echo "Restored. Compare the fingerprint with the note:"; echo "$print" ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
+esac

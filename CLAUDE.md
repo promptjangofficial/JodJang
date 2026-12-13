@@ -6,6 +6,7 @@ Income and expense tracking for Android phones and tablets, and a showcase for P
 
 - `tool/check` must pass before every commit: text generation, formatting, analysis, colour rule, tests.
 - `tool/tablet run [preview]` builds, installs and starts the app on the tablet. `preview` fills it with sample data. `tool/tablet phone` shrinks the display to phone size; always finish with `tool/tablet restore`.
+- `tool/key` makes, copies and checks the signing key. It lives in `~/.keys/jodjang`, outside the repo; never read, print or move it. Release builds stop without it, profile builds fall back to the debug key. An app signed with another key refuses to update: never uninstall it to get past that without a checked backup and the owner's yes.
 - Look at UI changes on the tablet in landscape, portrait and phone size before calling them done.
 - When a plan task is finished: tick it in PLAN.md, commit, push to `main`. The repo belongs to the GitHub account `promptjangofficial`; this clone is set up for it, so leave the global git and `gh` settings alone.
 - `agy` with a Gemini 4 Neon model is available for research, review and separate small tasks, e.g. `agy --model gemini-4-neon-high --mode plan -p "..."`. Check its output before using it.

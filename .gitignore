@@ -12,6 +12,7 @@ lib/l10n/gen/
 .claude/settings.local.json
 # Secrets
 *.jks
+*.p12
 *.keystore
 key.properties
 .env

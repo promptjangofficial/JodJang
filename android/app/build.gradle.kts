@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The signing key lives outside the repo. See tool/key.
+val keyFolder = File(System.getenv("JODJANG_KEYS") ?: "${System.getProperty("user.home")}/.keys/jodjang")
+val signing = Properties().apply {
+    val file = File(keyFolder, "key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasKey = signing.getProperty("storeFile")?.let { File(it).exists() } ?: false
 
 android {
     namespace = "com.promptjang.jodjang"
@@ -26,12 +36,33 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasKey) {
+            create("release") {
+                storeFile = File(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
+        // Signed like a release, so that either can be installed over the other
+        // without losing data. Without the key it gets the debug key.
+        maybeCreate("profile").apply {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+}
+
+// Never an unsigned release, or one signed with the wrong key.
+gradle.taskGraph.whenReady {
+    if (!hasKey && allTasks.any { it.project == project && it.name in setOf("packageRelease", "bundleRelease") }) {
+        throw GradleException("No signing key in $keyFolder. Make one with 'tool/key new', or put a copy back with 'tool/key restore'.")
     }
 }
 
