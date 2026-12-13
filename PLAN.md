@@ -21,6 +21,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Every place has browser-style top tabs and sub-tabs. New features become tabs, not new places. |
 | 2026-12-13 | Pages are built from cards. The home page is a list of cards, so it can be re-ordered later. |
 | 2026-12-13 | The source is public to read, but all rights are reserved. It can be opened up later; an open license could not be taken back. |
+| 2026-12-13 | One public app for offline and online, not two builds. Online features stay off until the user signs in, and offline stays complete. The server is private, in its own repo, and holds the AI prompts, billing and every API key. |
 
 ## Phase 0: Foundation
 
