@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +20,7 @@ import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
 import 'package:jodjang/state/providers.dart';
 import 'package:jodjang/theme/tokens.dart';
+import 'package:jodjang/ui/card.dart';
 import 'package:jodjang/ui/chip.dart';
 
 const phone = Size(393, 852);
@@ -587,6 +590,30 @@ void main() {
       findsOneWidget,
       reason: 'without a name or category it still says what it is',
     );
+  });
+
+  testWidgets('a short page starts at the top', (tester) async {
+    await open(tester, phone);
+    for (final (place, tab, sub) in [
+      ('Home', 'Spending', 'This month'),
+      ('Home', 'Income', 'This month'),
+      ('History', 'Spending', 'This month'),
+      ('Wallets', 'Wallets', 'All'),
+      ('Wallets', 'Categories', 'Expense'),
+    ]) {
+      await tap(tester, find.text(place).last);
+      await tap(tester, find.text(tab).first);
+      final under = tester.getBottomLeft(find.text(sub).last).dy;
+      final cards = [
+        for (final card in find.byType(FlatCard).evaluate())
+          tester.getTopLeft(find.byWidget(card.widget)).dy,
+      ].where((y) => y > under);
+      expect(
+        cards.reduce(math.min) - under,
+        lessThan(40),
+        reason: '$place, $tab',
+      );
+    }
   });
 
   testWidgets('language and effects are saved', (tester) async {

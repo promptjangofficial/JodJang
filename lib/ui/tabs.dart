@@ -119,6 +119,9 @@ class _PlaceTabsState extends State<PlaceTabs>
             duration: Effects.span(context, Motion.move),
             switchInCurve: Motion.curve,
             transitionBuilder: slideIn,
+            // A short page would sit in the middle otherwise.
+            layoutBuilder: (current, old) =>
+                Stack(fit: StackFit.expand, children: [...old, ?current]),
             child: KeyedSubtree(key: ValueKey(tab.subs[sub]), child: content),
           ),
         ),
