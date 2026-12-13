@@ -44,7 +44,10 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] P1-9 Home: total, spent today, spent this month, wallets, latest entries
 - [x] P1-12 Dock with centre +, wheel, top tabs and sub-tabs, cards
 - [x] P1-10 Backup to a file and restore, CSV export
-- [~] P1-11 Speed check: done on the tablet (cold start 0.56 s; 10,000 entries scroll at 2 ms a frame, worst 9 ms). Still to do on the phone
+- [~] P1-11 Speed check. Tablet: cold start 0.56 s, 10,000 entries scroll at 2 ms a frame. Phone (Redmi Note 14, 120 Hz, so 8.3 ms a frame): cold start 1.0 to 1.2 s
+  - Glass on: Home 10 ms, History 8 to 9 ms. Glass off: Home 3 ms (slowest tenth 10 ms), History 2.5 ms. The dock's blur costs about 7 ms
+  - [ ] Decide after the owner's phone test: cheaper glass, or glass off on slower phones
+  - [ ] Tapping the words beside the effects switch should turn it too
 
 ## Phase 2: Daily comfort
 
