@@ -6,6 +6,7 @@ import '../../theme/tokens.dart';
 import '../../ui/card.dart';
 import '../../ui/chip.dart';
 import '../../ui/page_list.dart';
+import 'licenses_page.dart';
 import 'settings.dart';
 
 class GeneralTab extends ConsumerWidget {
@@ -92,6 +93,18 @@ class GeneralTab extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        FlatCard(
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const LicensesPage())),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.licenses, style: context.type.titleMedium),
+              Text(s.licensesBody, style: context.type.bodySmall),
+            ],
           ),
         ),
       ],

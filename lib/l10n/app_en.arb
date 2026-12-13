@@ -80,6 +80,8 @@
   "languageSystem": "Same as device",
   "fullEffects": "Animation",
   "fullEffectsBody": "Turn off for an app that keeps still.",
+  "licenses": "Licenses",
+  "licensesBody": "© 2026 PromptJang. All rights reserved. The fonts and open source code in the app are listed here too.",
   "backupSave": "Save a backup",
   "backupSaveBody": "Everything in one file. Keep a copy somewhere other than this device. Anyone who opens it can read it.",
   "backupRestore": "Restore a backup",

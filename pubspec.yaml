@@ -28,6 +28,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # Shown in the app with those of the packages. The first line is the name.
+  licenses:
+    - assets/fonts/Mitr-OFL.txt
+    - assets/fonts/Prompt-OFL.txt
+    - assets/fonts/MaterialIcons-LICENSE.txt
   fonts:
     - family: Mitr
       fonts:

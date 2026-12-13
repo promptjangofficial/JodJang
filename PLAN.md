@@ -20,6 +20,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Dock order: Home, History, +, Wallets, Settings. Tap + for the entry page, hold it for the wheel. |
 | 2026-12-13 | Every place has browser-style top tabs and sub-tabs. New features become tabs, not new places. |
 | 2026-12-13 | Pages are built from cards. The home page is a list of cards, so it can be re-ordered later. |
+| 2026-12-13 | The source is public to read, but all rights are reserved. It can be opened up later; an open license could not be taken back. |
 
 ## Phase 0: Foundation
 
@@ -62,6 +63,11 @@ Goal: use Onyx every day for real, without needing another app.
 - [ ] R-9 Show JodJang on promptjang.com, when the owner wants it there
 
 Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms.
+
+## Before sharing the app
+
+- [x] S-1 License, and a page in Settings with the licenses of fonts and packages
+- [ ] S-2 A release signing key of its own. Until then release builds use the debug key
 
 ## Phase 2: Daily comfort
 

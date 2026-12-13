@@ -1,0 +1,15 @@
+Copyright (c) 2026 PromptJang. All rights reserved.
+
+JodJang is not open source. Its source code is public so that people can read it.
+
+1. What this covers. Everything in this repository, in every version of it, belongs to PromptJang, except the parts named under 4. That includes the code, the drawings, the parrot, the icons, the texts and the documents.
+
+2. What you may do. You may read the source code. You may use what GitHub's Terms of Service allow every GitHub user to do with a public repository, such as viewing it and forking it on GitHub. You may install and use copies of the app that PromptJang has released.
+
+3. What needs written permission from PromptJang first. Anything else, including copying, changing, publishing, distributing or selling JodJang or any part of it, and using any part of it in another product. The names JodJang, จดจัง and PromptJang, the parrot and the app icon may not be used for other products.
+
+4. What belongs to others. The fonts in assets/fonts, the Material icons, Flutter, the packages the app uses and the build files that come with those tools belong to their owners and are under their own licenses. Nothing here limits the rights those licenses give you. The app lists them under Settings, Licenses.
+
+5. No warranty. JodJang is provided as it is, without warranty of any kind. As far as the law allows, PromptJang is not liable for any damage that comes from using it.
+
+To ask for permission: https://promptjang.com

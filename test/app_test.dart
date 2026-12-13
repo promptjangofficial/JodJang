@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -377,6 +378,30 @@ void main() {
       expect(tester.element(find.text(label)).colors.dark, dark);
     }
     expect((await read(tester, ledger.preferences()))['theme'], 'light');
+  });
+
+  testWidgets('licenses are listed by name, JodJang first', (tester) async {
+    LicenseRegistry.reset();
+    addTearDown(LicenseRegistry.reset);
+    LicenseRegistry.addLicense(
+      () => Stream.fromIterable(const [
+        LicenseEntryWithLineBreaks(['zlib', 'apples'], 'Shared text.'),
+        LicenseEntryWithLineBreaks(['jodjang'], 'All rights reserved.'),
+        LicenseEntryWithLineBreaks(['apples'], 'Second text.'),
+      ]),
+    );
+    await open(tester, phone);
+    await tap(tester, find.text('Settings').last);
+    await tap(tester, find.text('Licenses'));
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(top('JodJang'), lessThan(top('apples')));
+    expect(top('apples'), lessThan(top('zlib')));
+
+    await tap(tester, find.text('apples'));
+    expect(find.text('Shared text.'), findsOneWidget);
+    expect(find.text('Second text.'), findsOneWidget);
+    expect(find.text('All rights reserved.'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('everything works with animation off', (tester) async {

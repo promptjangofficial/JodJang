@@ -1,0 +1,7 @@
+Material Icons (font)
+
+Material Icons by Google, https://github.com/google/material-design-icons
+
+Licensed under the Creative Commons Attribution 4.0 International license. The full text is at https://creativecommons.org/licenses/by/4.0/legalcode
+
+The app contains only the icons it uses. The icons themselves are not changed.
