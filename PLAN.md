@@ -14,6 +14,9 @@ Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-13 | Offline first. Online features wait for phase 7. |
 | 2026-12-13 | True black background. Glass comes from light and edges. Real blur only on the nav bar or one sheet, and off on weak devices. |
 | 2026-12-13 | Bank slips arrive through the share sheet, and the user confirms each one. No folder watching, no reading notifications. |
+| 2026-12-13 | Dock order: Home, History, +, Wallets, Settings. Tap + for the entry page, hold it for the wheel. |
+| 2026-12-13 | Every place has browser-style top tabs and sub-tabs. New features become tabs, not new places. |
+| 2026-12-13 | Pages are built from cards. The home page is a list of cards, so it can be re-ordered later. |
 
 ## Phase 0: Foundation
 
@@ -31,15 +34,15 @@ Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 Goal: use Onyx every day for real, without needing another app.
 
 - [x] P1-1 Money type: whole satang, never floating point
-- [ ] P1-2 Database: wallets, categories, transactions, with tested upgrades
-  - Also save language and effects settings, which are only kept in memory so far
-- [ ] P1-3 First start goes straight to adding an entry, with a ready-made cash wallet
-- [ ] P1-4 Add expense, income, transfer with Onyx's own keypad (5 taps or fewer on phone)
-- [ ] P1-5 Tablet: keypad always open beside the history
-- [ ] P1-6 Wallets: cash, bank, e-wallet, savings, credit card, other
-- [ ] P1-7 Categories: ready-made set, editable
-- [ ] P1-8 History: by day, edit, delete with undo
-- [ ] P1-9 Home: total, spent today, spent this month, wallets, latest entries
+- [x] P1-2 Database: wallets, categories, transactions, with tested upgrades
+- [x] P1-3 First start goes straight to adding an entry, with a ready-made cash wallet
+- [x] P1-4 Add expense, income, transfer with Onyx's own keypad (5 taps or fewer on phone)
+- [x] P1-5 Tablet: keypad always open beside the history
+- [x] P1-6 Wallets: cash, bank, e-wallet, savings, credit card, other
+- [x] P1-7 Categories: ready-made set, editable
+- [x] P1-8 History: by day, edit, delete with undo
+- [x] P1-9 Home: total, spent today, spent this month, wallets, latest entries
+- [x] P1-12 Dock with centre +, wheel, top tabs and sub-tabs, cards
 - [ ] P1-10 Backup to a file and restore, CSV export
 - [ ] P1-11 Speed check on tablet, then on the phone
 

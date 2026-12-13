@@ -51,6 +51,66 @@ ThemeData onyxTheme([OnyxColors c = OnyxColors.onyx]) {
     splashFactory: InkSparkle.splashFactory,
     highlightColor: c.light.withValues(alpha: 0.04),
     splashColor: c.light.withValues(alpha: 0.08),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: c.raised,
+      hintStyle: text.bodyLarge!.copyWith(color: c.textSoft),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Space.m,
+        vertical: 12,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c.light.withValues(alpha: 0.5)),
+      ),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: c.light,
+      selectionColor: c.light.withValues(alpha: 0.25),
+      selectionHandleColor: c.light,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 52),
+        textStyle: text.labelLarge,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: c.text,
+        textStyle: text.labelLarge,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: c.raised,
+      contentTextStyle: text.bodyLarge,
+      actionTextColor: c.light,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: c.light.withValues(alpha: 0.16)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.raised,
+      titleTextStyle: text.titleLarge,
+      contentTextStyle: text.bodyLarge!.copyWith(color: c.textSoft),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: c.light.withValues(alpha: 0.16)),
+      ),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: c.raised,
+      headerBackgroundColor: c.raised,
+      headerForegroundColor: c.text,
+    ),
     extensions: [c],
   );
 }

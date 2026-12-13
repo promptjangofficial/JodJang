@@ -1,120 +1,332 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/history/history_screen.dart';
-import '../features/home/home_data.dart';
-import '../features/home/home_screen.dart';
+import '../data/day.dart';
+import '../data/ledger.dart';
+import '../data/wallet_type.dart';
+import '../features/categories/categories_tab.dart';
+import '../features/entry/entry_form.dart';
+import '../features/entry/open_entry.dart';
+import '../features/history/entry_list.dart';
+import '../features/home/home_tabs.dart';
+import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
-import '../features/settings/settings_screen.dart';
-import '../features/wallets/wallets_screen.dart';
+import '../features/wallets/wallet_editor.dart';
+import '../features/wallets/wallets_tab.dart';
 import '../l10n/gen/strings.dart';
+import '../money/entry_kind.dart';
+import '../state/providers.dart';
 import '../theme/tokens.dart';
+import '../ui/card.dart';
 import '../ui/glass.dart';
+import '../ui/names.dart';
+import '../ui/tabs.dart';
+import 'wheel.dart';
 
-/// The four places in the app and the add button. A floating bar on a phone,
-/// a rail at the side on a tablet.
-class AppFrame extends StatefulWidget {
-  const AppFrame({
-    super.key,
-    required this.data,
-    required this.settings,
-    this.onAdd,
-  });
+enum Place { home, history, wallets, settings }
 
-  final HomeData data;
-  final Settings settings;
+/// The four places and the add button between them. A floating dock on a
+/// phone, the same dock standing at the side on a tablet, where the entry form
+/// also stays open when there is room for it.
+class AppFrame extends ConsumerStatefulWidget {
+  const AppFrame({super.key});
 
-  /// Null hides the add button.
-  final VoidCallback? onAdd;
+  /// Height the dock takes from the bottom of a phone screen.
+  static const double dockSpace = 76;
 
   @override
-  State<AppFrame> createState() => _AppFrameState();
+  ConsumerState<AppFrame> createState() => _AppFrameState();
 }
 
-class _AppFrameState extends State<AppFrame> {
-  int _place = 0;
+class _AppFrameState extends ConsumerState<AppFrame> {
+  Place _place = Place.home;
 
-  static const _icons = [
-    (Icons.layers_outlined, Icons.layers),
-    (Icons.notes_rounded, Icons.notes_rounded),
-    (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet),
-    (Icons.tune_rounded, Icons.tune_rounded),
-  ];
+  /// The open tab in each place.
+  final _tab = {for (final p in Place.values) p: 0};
+
+  /// What the form beside the page is for. A new number starts it afresh.
+  ({int number, EntryKind kind, Entry? entry}) _form = (
+    number: 0,
+    kind: EntryKind.expense,
+    entry: null,
+  );
+
+  static const _icons = {
+    Place.home: (Icons.layers_outlined, Icons.layers),
+    Place.history: (Icons.notes_rounded, Icons.notes_rounded),
+    Place.wallets: (
+      Icons.account_balance_wallet_outlined,
+      Icons.account_balance_wallet,
+    ),
+    Place.settings: (Icons.tune_rounded, Icons.tune_rounded),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(settingsProvider).started) return;
+    // The very first time, start with an entry: that is what the app is for.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(settingsProvider.notifier).setStarted();
+      if (!_twoPane) showEntryPanel(context);
+    });
+  }
+
+  bool get _twoPane =>
+      MediaQuery.sizeOf(context).width >= Breakpoints.twoPane &&
+      MediaQuery.sizeOf(context).height >= 480;
+
+  bool get _formBeside =>
+      _twoPane && (_place == Place.home || _place == Place.history);
+
+  void _go(Place place, [int? tab]) => setState(() {
+    _place = place;
+    if (tab != null) _tab[place] = tab;
+  });
+
+  void _openEntry({EntryKind kind = EntryKind.expense, Entry? entry}) {
+    if (!_twoPane) return showEntryPanel(context, kind: kind, entry: entry);
+    setState(() {
+      if (!_formBeside) _place = Place.home;
+      _form = (number: _form.number + 1, kind: kind, entry: entry);
+    });
+  }
+
+  List<PlaceTab> _tabs(Strings s) {
+    const periods = [Period.week, Period.month, Period.year, Period.all];
+    final periodNames = [
+      s.periodWeek,
+      s.periodMonth,
+      s.periodYear,
+      s.periodAll,
+    ];
+    switch (_place) {
+      case Place.home:
+        return [
+          PlaceTab(
+            label: s.tabOverview,
+            builder: (_) => OverviewTab(
+              onWallets: () => _go(Place.wallets, 0),
+              onSpending: () => _go(Place.home, 1),
+              onHistory: () => _go(Place.history, 0),
+            ),
+          ),
+          for (final (label, kind) in [
+            (s.tabSpending, EntryKind.expense),
+            (s.tabIncome, EntryKind.income),
+          ])
+            PlaceTab(
+              label: label,
+              subs: periodNames,
+              firstSub: 1,
+              builder: (i) => ReportTab(kind: kind, period: periods[i]),
+            ),
+        ];
+      case Place.history:
+        final today = ref.watch(todayProvider);
+        return [
+          for (final (label, kind) in [
+            (s.tabAll, null),
+            (s.tabSpending, EntryKind.expense),
+            (s.tabIncome, EntryKind.income),
+            (s.tabTransfers, EntryKind.transfer),
+          ])
+            PlaceTab(
+              label: label,
+              subs: periodNames,
+              firstSub: 1,
+              builder: (i) => EntryList(
+                filter: (
+                  kind: kind,
+                  walletId: null,
+                  range: periods[i].around(today),
+                ),
+              ),
+            ),
+        ];
+      case Place.wallets:
+        final all = ref.watch(allWalletsProvider).value ?? const <Wallet>[];
+        final types = [
+          for (final t in WalletType.values)
+            if (all.any((w) => w.row.type == t && !w.row.hidden)) t,
+        ];
+        final hidden = all.any((w) => w.row.hidden);
+        return [
+          PlaceTab(
+            label: s.wallets,
+            subs: [
+              s.tabAll,
+              for (final t in types) s.walletTypeName(t),
+              if (hidden) s.hiddenWallets,
+            ],
+            builder: (i) => WalletsTab(
+              type: i == 0 || i > types.length ? null : types[i - 1],
+              hidden: i > types.length,
+            ),
+          ),
+          PlaceTab(
+            label: s.tabCategories,
+            subs: [s.expense, s.income],
+            builder: (i) => CategoriesTab(
+              kind: i == 0 ? EntryKind.expense : EntryKind.income,
+            ),
+          ),
+        ];
+      case Place.settings:
+        return [
+          PlaceTab(label: s.tabGeneral, builder: (_) => const GeneralTab()),
+        ];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
-    final labels = [s.navHome, s.navHistory, s.navWallets, s.navSettings];
-    final items = [
-      for (final (i, label) in labels.indexed)
-        _NavItem(
-          icon: i == _place ? _icons[i].$2 : _icons[i].$1,
-          label: label,
-          selected: i == _place,
-          onTap: () => setState(() => _place = i),
-        ),
-    ];
-    final add = widget.onAdd == null
-        ? null
-        : _AddButton(label: s.addEntry, onTap: widget.onAdd!);
     final media = MediaQuery.of(context);
     final rail = media.size.width >= Breakpoints.rail;
+    final beside = _formBeside;
+
+    final names = {
+      Place.home: s.navHome,
+      Place.history: s.navHistory,
+      Place.wallets: s.navWallets,
+      Place.settings: s.navSettings,
+    };
+    Widget item(Place p) => Expanded(
+      child: _DockItem(
+        icon: p == _place ? _icons[p]!.$2 : _icons[p]!.$1,
+        label: names[p]!,
+        selected: p == _place,
+        onTap: () => _go(p),
+      ),
+    );
+    final add = WheelButton(
+      label: s.addEntry,
+      direction: rail ? AxisDirection.right : AxisDirection.up,
+      onTap: _openEntry,
+      actions: [
+        WheelAction(
+          icon: Icons.pie_chart_outline_rounded,
+          label: s.wheelSpending,
+          onChosen: () => _go(Place.home, 1),
+        ),
+        WheelAction(
+          icon: Icons.south_west_rounded,
+          label: s.income,
+          onChosen: () => _openEntry(kind: EntryKind.income),
+        ),
+        WheelAction(
+          icon: Icons.north_east_rounded,
+          label: s.expense,
+          onChosen: _openEntry,
+        ),
+        WheelAction(
+          icon: Icons.swap_horiz_rounded,
+          label: s.transfer,
+          onChosen: () => _openEntry(kind: EntryKind.transfer),
+        ),
+        WheelAction(
+          icon: Icons.account_balance_wallet_outlined,
+          label: s.wheelWallet,
+          onChosen: () => showWalletEditor(context),
+        ),
+      ],
+    );
+    final dockItems = [
+      item(Place.home),
+      item(Place.history),
+      const SizedBox.square(dimension: WheelButton.size + Space.m),
+      item(Place.wallets),
+      item(Place.settings),
+    ];
 
     final page = AnimatedSwitcher(
       duration: media.disableAnimations ? Duration.zero : Motion.quick,
-      switchInCurve: Motion.curve,
       child: KeyedSubtree(
         key: ValueKey(_place),
-        child: switch (_place) {
-          0 => HomeScreen(data: widget.data),
-          1 => HistoryScreen(data: widget.data),
-          2 => WalletsScreen(data: widget.data),
-          _ => ListenableBuilder(
-            listenable: widget.settings,
-            builder: (_, _) => SettingsScreen(settings: widget.settings),
-          ),
-        },
+        child: PlaceTabs(
+          tabs: _tabs(s),
+          index: _tab[_place]!,
+          onChanged: (i) => setState(() => _tab[_place] = i),
+        ),
       ),
     );
 
+    final Widget body;
     if (rail) {
-      return Scaffold(
-        body: Row(
-          children: [
-            SizedBox(
-              width: 96 + media.padding.left,
-              child: SafeArea(
-                right: false,
-                child: Column(
-                  children: [
-                    const SizedBox(height: Space.l),
-                    ?add,
-                    if (add != null) const SizedBox(height: Space.l),
-                    for (final item in items)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                        child: SizedBox(width: 80, height: 64, child: item),
-                      ),
-                  ],
+      final height = (media.size.height - media.padding.vertical - Space.l)
+          .clamp(0.0, 460.0);
+      body = Row(
+        children: [
+          SizedBox(
+            width: 84 + media.padding.left,
+            child: SafeArea(
+              right: false,
+              child: Padding(
+                padding: const EdgeInsets.only(left: Space.s),
+                child: Center(
+                  child: SizedBox(
+                    height: height,
+                    width: 76,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned.fill(
+                          child: Glass(
+                            radius: 34,
+                            child: Column(children: dockItems),
+                          ),
+                        ),
+                        add,
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            Expanded(child: page),
-          ],
-        ),
+          ),
+          Expanded(child: page),
+          if (beside)
+            SafeArea(
+              left: false,
+              child: Container(
+                width: 400,
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  Space.s,
+                  Space.m,
+                  Space.m,
+                ),
+                child: OnyxCard(
+                  padding: EdgeInsets.zero,
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    removeBottom: true,
+                    child: EntryForm(
+                      key: ValueKey(_form.number),
+                      kind: _form.kind,
+                      entry: _form.entry,
+                      onClose: _form.entry == null ? null : _openEntry,
+                      onDone: _form.entry == null ? null : _openEntry,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       );
-    }
-
-    const barHeight = 64.0;
-    final barSpace = barHeight + Space.m;
-    return Scaffold(
-      body: Stack(
+    } else {
+      const height = AppFrame.dockSpace - Space.s;
+      body = Stack(
         children: [
-          // Pages scroll under the bar but can always be scrolled clear of it.
+          // Pages scroll under the dock but can be scrolled clear of it.
           Positioned.fill(
             child: MediaQuery(
               data: media.copyWith(
                 padding: media.padding.copyWith(
-                  bottom: media.padding.bottom + barSpace,
+                  bottom: media.padding.bottom + AppFrame.dockSpace,
                 ),
               ),
               child: page,
@@ -124,29 +336,37 @@ class _AppFrameState extends State<AppFrame> {
             left: Space.m,
             right: Space.m,
             bottom: media.padding.bottom + Space.s,
-            height: barHeight,
-            child: Row(
+            height: height,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
+                Positioned.fill(
                   child: Glass(
-                    radius: barHeight / 2,
-                    child: Row(
-                      children: [for (final i in items) Expanded(child: i)],
-                    ),
+                    radius: height / 2,
+                    child: Row(children: dockItems),
                   ),
                 ),
-                if (add != null) ...[const SizedBox(width: Space.s), add],
+                add,
               ],
             ),
           ),
         ],
+      );
+    }
+    return EntryPlace(
+      open: _openEntry,
+      child: Scaffold(
+        // The keyboard only ever belongs to a form, and the form beside the
+        // page makes room for it by itself.
+        resizeToAvoidBottomInset: rail,
+        body: body,
       ),
     );
   }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
+class _DockItem extends StatelessWidget {
+  const _DockItem({
     required this.icon,
     required this.label,
     required this.selected,
@@ -167,49 +387,21 @@ class _NavItem extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         radius: 40,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 22, color: color),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textScaler: MediaQuery.textScalerOf(context)
-                  .clamp(maxScaleFactor: 1.2),
-              style: context.type.labelMedium!.copyWith(color: color),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The one main action, so the one thing that is solid light.
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      label: label,
-      child: SizedBox.square(
-        dimension: 64,
-        child: Material(
-          color: c.light,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            splashColor: c.ground.withValues(alpha: 0.12),
-            child: Icon(Icons.add_rounded, size: 32, color: c.ground),
+        child: SizedBox.expand(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 22, color: color),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.2),
+                style: context.type.labelMedium!.copyWith(color: color),
+              ),
+            ],
           ),
         ),
       ),

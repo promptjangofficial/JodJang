@@ -1,72 +1,100 @@
 /// The app filled with made-up data, for judging the design:
-/// `tool/tablet run preview`. Not part of the real app.
+/// `tool/tablet run preview`. Keeps nothing and never touches real data.
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart';
 
 import 'app.dart';
-import 'features/home/home_data.dart';
+import 'data/database.dart';
+import 'data/ledger.dart';
+import 'data/wallet_type.dart';
 import 'money/entry_kind.dart';
 import 'money/money.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(OnyxApp(data: previewData, onAdd: () {}));
+  final db = OnyxDatabase(NativeDatabase.memory());
+  await fillWithSamples(Ledger(db));
+  await startOnyx(db);
 }
 
-const previewData = HomeData(
-  spentToday: Money.baht(245),
-  spentThisMonth: Money(1248050),
-  wallets: [
-    WalletLine(name: 'KBank', balance: Money(2841275)),
-    WalletLine(name: 'NEXT', balance: Money.baht(12500)),
-    WalletLine(name: 'TrueMoney', balance: Money(438050)),
-    WalletLine(name: 'เงินสด', balance: Money.baht(1860)),
-  ],
-  entries: [
-    EntryLine(
-      title: 'ข้าวกะเพราไก่ไข่ดาว',
-      detail: 'อาหาร, เงินสด',
-      icon: Icons.restaurant_rounded,
-      amount: Money.baht(65),
-      kind: EntryKind.expense,
+Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
+  final today = now ?? DateTime.now();
+  await ledger.setPreference('started', 'yes');
+  await ledger.changeWallet('seed-cash', opening: const Money.baht(2100));
+  final kbank = await ledger.addWallet(
+    name: 'KBank',
+    type: WalletType.bank,
+    opening: const Money(1582500),
+  );
+  final next = await ledger.addWallet(
+    name: 'NEXT',
+    type: WalletType.bank,
+    opening: const Money.baht(12919),
+  );
+  await ledger.addWallet(
+    name: 'BAAC',
+    type: WalletType.savings,
+    opening: const Money.baht(8000),
+  );
+  final trueMoney = await ledger.addWallet(
+    name: 'TrueMoney',
+    type: WalletType.eWallet,
+    opening: const Money(342750),
+  );
+
+  Future<void> add(
+    int daysAgo,
+    int hour,
+    EntryKind kind,
+    int satang,
+    String wallet, {
+    String? category,
+    String? to,
+    String note = '',
+  }) => ledger.addEntry(
+    EntryDraft(
+      kind: kind,
+      amount: Money(satang),
+      walletId: wallet,
+      toWalletId: to,
+      categoryId: category == null ? null : 'seed-$category',
+      note: note,
+      happenedAt: DateTime(today.year, today.month, today.day - daysAgo, hour),
     ),
-    EntryLine(
-      title: 'BTS',
-      detail: 'เดินทาง, TrueMoney',
-      icon: Icons.directions_transit_rounded,
-      amount: Money.baht(47),
-      kind: EntryKind.expense,
-    ),
-    EntryLine(
-      title: 'KBank ไป TrueMoney',
-      detail: 'โอน',
-      icon: Icons.swap_horiz_rounded,
-      amount: Money.baht(1000),
-      kind: EntryKind.transfer,
-    ),
-    EntryLine(
-      title: 'เงินเดือน',
-      detail: 'รายได้, KBank',
-      icon: Icons.payments_outlined,
-      amount: Money.baht(28000),
-      kind: EntryKind.income,
-    ),
-    EntryLine(
-      title: 'ค่าไฟ',
-      detail: 'บิล, KBank',
-      icon: Icons.bolt_rounded,
-      amount: Money(91275),
-      kind: EntryKind.expense,
-    ),
-    EntryLine(
-      title: 'Netflix',
-      detail: 'ความบันเทิง, NEXT',
-      icon: Icons.movie_outlined,
-      amount: Money.baht(419),
-      kind: EntryKind.expense,
-    ),
-  ],
-);
+  );
+
+  const out = EntryKind.expense;
+  const cash = 'seed-cash';
+  await add(40, 9, EntryKind.income, 2800000, kbank, category: 'salary');
+  await add(38, 12, out, 450000, kbank, category: 'home', note: 'ค่าห้อง');
+  await add(11, 9, EntryKind.income, 2800000, kbank, category: 'salary');
+  await add(10, 10, out, 450000, kbank, category: 'home', note: 'ค่าห้อง');
+  await add(
+    8,
+    20,
+    out,
+    41900,
+    next,
+    category: 'subscriptions',
+    note: 'Netflix',
+  );
+  await add(6, 18, out, 91275, kbank, category: 'bills', note: 'ค่าไฟ');
+  await add(4, 13, out, 129000, kbank, category: 'shopping', note: 'รองเท้า');
+  await add(3, 19, EntryKind.income, 150000, kbank, category: 'freelance');
+  await add(2, 8, out, 4500, cash, category: 'drinks', note: 'กาแฟ');
+  await add(2, 17, out, 32000, next, category: 'groceries');
+  await add(1, 12, out, 8500, cash, category: 'food', note: 'ก๋วยเตี๋ยวเรือ');
+  await add(1, 18, EntryKind.transfer, 100000, kbank, to: trueMoney);
+  await add(0, 7, out, 4700, trueMoney, category: 'transport', note: 'BTS');
+  await add(
+    0,
+    8,
+    out,
+    6500,
+    cash,
+    category: 'food',
+    note: 'ข้าวกะเพราไก่ไข่ดาว',
+  );
+}

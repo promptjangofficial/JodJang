@@ -1,0 +1,117 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/database.dart';
+import '../data/day.dart';
+import '../data/ledger.dart';
+import '../money/entry_kind.dart';
+import '../money/money.dart';
+
+/// Opened in main before the first frame and handed in from there.
+final ledgerProvider = Provider<Ledger>((_) => throw UnimplementedError());
+
+/// The current day. Moves on at midnight and when the app comes back.
+final todayProvider = NotifierProvider<TodayNotifier, Day>(TodayNotifier.new);
+
+class TodayNotifier extends Notifier<Day> {
+  Timer? _midnight;
+
+  @override
+  Day build() {
+    final life = AppLifecycleListener(onResume: _refresh);
+    ref.onDispose(() {
+      _midnight?.cancel();
+      life.dispose();
+    });
+    return _readAndPlan();
+  }
+
+  void _refresh() => state = _readAndPlan();
+
+  Day _readAndPlan() {
+    final now = DateTime.now();
+    final today = Day.of(now);
+    _midnight?.cancel();
+    _midnight = Timer(
+      today.plusDays(1).date.difference(now) + const Duration(seconds: 1),
+      _refresh,
+    );
+    return today;
+  }
+}
+
+/// Every wallet, hidden ones included.
+final allWalletsProvider = StreamProvider<List<Wallet>>(
+  (ref) => ref.watch(ledgerProvider).watchWallets(),
+);
+
+/// The wallets in use, in the user's order.
+final walletsProvider = Provider<List<Wallet>>(
+  (ref) => [
+    for (final w in ref.watch(allWalletsProvider).value ?? const <Wallet>[])
+      if (!w.row.hidden) w,
+  ],
+);
+
+/// Wallets as bands in the stone: the largest lies at the bottom. Every mark
+/// of a wallet uses its place in this list, so band and mark always match.
+final bandsProvider = Provider<List<Wallet>>(
+  (ref) =>
+      [...ref.watch(walletsProvider)]
+        ..sort((a, b) => b.balance.satang.compareTo(a.balance.satang)),
+);
+
+final totalProvider = Provider<Money>(
+  (ref) =>
+      ref.watch(walletsProvider).fold(Money.zero, (sum, w) => sum + w.balance),
+);
+
+final allCategoriesProvider = StreamProvider<List<CategoryRow>>(
+  (ref) => ref.watch(ledgerProvider).watchCategories(),
+);
+
+final categoriesProvider = Provider.family<List<CategoryRow>, EntryKind>(
+  (ref, kind) => [
+    for (final c
+        in ref.watch(allCategoriesProvider).value ?? const <CategoryRow>[])
+      if (c.kind == kind && !c.hidden) c,
+  ],
+);
+
+final entriesProvider = StreamProvider.autoDispose
+    .family<List<Entry>, ({EntryFilter filter, int limit})>(
+      (ref, q) =>
+          ref.watch(ledgerProvider).watchEntries(q.filter, limit: q.limit),
+    );
+
+final daysProvider = StreamProvider.autoDispose
+    .family<Map<Day, Totals>, EntryFilter>(
+      (ref, filter) => ref.watch(ledgerProvider).watchDays(filter),
+    );
+
+/// Income and expense added up over a whole period.
+final totalsProvider = Provider.autoDispose.family<Totals, DayRange>((
+  ref,
+  range,
+) {
+  final days =
+      ref
+          .watch(daysProvider((kind: null, walletId: null, range: range)))
+          .value ??
+      const <Day, Totals>{};
+  var income = Money.zero;
+  var expense = Money.zero;
+  for (final t in days.values) {
+    income += t.income;
+    expense += t.expense;
+  }
+  return (income: income, expense: expense);
+});
+
+final categoryTotalsProvider = StreamProvider.autoDispose
+    .family<List<CategoryTotal>, ({EntryKind kind, DayRange range})>(
+      (ref, q) =>
+          ref.watch(ledgerProvider).watchCategoryTotals(q.kind, q.range),
+    );

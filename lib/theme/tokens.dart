@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../money/entry_kind.dart';
+
 /// Every colour in Onyx. Widgets read colours from here and never write their
 /// own, so a later theme only has to supply another [OnyxColors].
 @immutable
@@ -50,6 +52,12 @@ class OnyxColors extends ThemeExtension<OnyxColors> {
   final Color expense;
   final Color transfer;
   final Color warning;
+
+  Color kind(EntryKind kind) => switch (kind) {
+    EntryKind.expense => expense,
+    EntryKind.income => income,
+    EntryKind.transfer => transfer,
+  };
 
   @override
   OnyxColors copyWith({

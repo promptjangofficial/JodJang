@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'data/database.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const OnyxApp());
+  startOnyx(OnyxDatabase(driftDatabase(name: 'onyx')));
 }

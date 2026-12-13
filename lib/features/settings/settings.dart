@@ -1,22 +1,62 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Choices the user makes about the app itself. Kept in memory until the
-/// database arrives in phase 1.
-class Settings extends ChangeNotifier {
+import '../../state/providers.dart';
+
+/// Choices about the app itself, saved with the rest of the data. Anything
+/// not chosen yet has a default here.
+@immutable
+class Settings {
+  const Settings([this.saved = const {}]);
+
+  final Map<String, String> saved;
+
+  static const _language = 'language';
+  static const _effects = 'effects';
+  static const _started = 'started';
+  static const _lastWallet = 'lastWallet';
+
   /// Null follows the device.
-  Locale? get locale => _locale;
-  Locale? _locale;
-  set locale(Locale? value) {
-    if (value == _locale) return;
-    _locale = value;
-    notifyListeners();
-  }
+  Locale? get locale => switch (saved[_language]) {
+    final code? => Locale(code),
+    null => null,
+  };
+  bool get fullEffects => saved[_effects] != 'light';
 
-  bool get fullEffects => _fullEffects;
-  bool _fullEffects = true;
-  set fullEffects(bool value) {
-    if (value == _fullEffects) return;
-    _fullEffects = value;
-    notifyListeners();
+  /// Whether the app has been opened before.
+  bool get started => saved[_started] == 'yes';
+
+  /// The wallet of the last new entry, offered first for the next one.
+  String? get lastWallet => saved[_lastWallet];
+}
+
+/// What was saved when the app opened. Handed in from main.
+final savedSettingsProvider = Provider<Settings>((_) => const Settings());
+
+final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(
+  SettingsNotifier.new,
+);
+
+class SettingsNotifier extends Notifier<Settings> {
+  @override
+  Settings build() => ref.read(savedSettingsProvider);
+
+  Future<void> setLocale(Locale? locale) =>
+      _set(Settings._language, locale?.languageCode);
+
+  Future<void> setFullEffects(bool full) =>
+      _set(Settings._effects, full ? null : 'light');
+
+  Future<void> setStarted() => _set(Settings._started, 'yes');
+
+  Future<void> setLastWallet(String id) => _set(Settings._lastWallet, id);
+
+  Future<void> _set(String key, String? value) {
+    state = Settings({
+      for (final MapEntry(key: k, value: v) in state.saved.entries)
+        if (k != key) k: v,
+      key: ?value,
+    });
+    return ref.read(ledgerProvider).setPreference(key, value);
   }
 }

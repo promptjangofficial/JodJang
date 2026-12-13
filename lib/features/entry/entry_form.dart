@@ -1,0 +1,581 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/database.dart';
+import '../../data/day.dart';
+import '../../data/ledger.dart';
+import '../../l10n/gen/strings.dart';
+import '../../money/entry_kind.dart';
+import '../../state/providers.dart';
+import '../../theme/tokens.dart';
+import '../../ui/chip.dart';
+import '../../ui/names.dart';
+import '../../ui/panel.dart';
+import '../../ui/toast.dart';
+import '../settings/settings.dart';
+import '../wallets/wallet_editor.dart';
+import 'amount_input.dart';
+import 'keypad.dart';
+
+/// Everything about one entry. Opens as a page on a phone and stays open
+/// beside the page on a wide screen.
+class EntryForm extends ConsumerStatefulWidget {
+  const EntryForm({
+    super.key,
+    this.kind = EntryKind.expense,
+    this.entry,
+    this.onClose,
+    this.onDone,
+  });
+
+  final EntryKind kind;
+
+  /// The entry to change. Null makes a new one.
+  final Entry? entry;
+
+  /// Shows a close button.
+  final VoidCallback? onClose;
+
+  /// After saving or deleting.
+  final VoidCallback? onDone;
+
+  @override
+  ConsumerState<EntryForm> createState() => _EntryFormState();
+}
+
+class _EntryFormState extends ConsumerState<EntryForm> {
+  late EntryKind _kind;
+  late AmountInput _amount;
+  late final _note = TextEditingController(text: widget.entry?.row.note);
+  String? _wallet;
+  String? _toWallet;
+  String? _category;
+
+  /// Null means now, worked out when saving.
+  DateTime? _when;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.entry;
+    _kind = e?.row.kind ?? widget.kind;
+    _amount = e == null ? const AmountInput() : AmountInput.of(e.amount);
+    _wallet = e?.row.walletId;
+    _toWallet = e?.row.toWalletId;
+    _category = e?.row.categoryId;
+    _when = e?.row.happenedAt;
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  /// Wallets to choose from: those in use, and hidden ones this entry is
+  /// already in.
+  List<Wallet> get _wallets => [
+    for (final w in ref.watch(allWalletsProvider).value ?? const <Wallet>[])
+      if (!w.row.hidden ||
+          w.id == widget.entry?.row.walletId ||
+          w.id == widget.entry?.row.toWalletId)
+        w,
+  ];
+
+  ({String? from, String? to}) _places(List<Wallet> wallets) {
+    if (wallets.isEmpty) return (from: null, to: null);
+    final ids = [for (final w in wallets) w.id];
+    final last = ref.read(settingsProvider).lastWallet;
+    final from = ids.contains(_wallet)
+        ? _wallet!
+        : ids.contains(last)
+        ? last!
+        : ids.first;
+    final to = _toWallet != from && ids.contains(_toWallet)
+        ? _toWallet
+        : ids.where((id) => id != from).firstOrNull;
+    return (from: from, to: to);
+  }
+
+  Future<void> _save(String from, String? to) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final s = Strings.of(context);
+    final ledger = ref.read(ledgerProvider);
+    final settings = ref.read(settingsProvider.notifier);
+    final draft = EntryDraft(
+      kind: _kind,
+      amount: _amount.value,
+      walletId: from,
+      toWalletId: _kind == EntryKind.transfer ? to : null,
+      categoryId: _category,
+      note: _note.text,
+      happenedAt: _when ?? DateTime.now(),
+    );
+    try {
+      if (widget.entry case final e?) {
+        await ledger.changeEntry(e.row.id, draft);
+        showToast(s.saved);
+      } else {
+        final id = await ledger.addEntry(draft);
+        unawaited(settings.setLastWallet(from));
+        showToast(
+          '${s.saved}  ฿${draft.amount.digits}',
+          action: s.undo,
+          onAction: () => ledger.deleteEntry(id),
+        );
+      }
+    } on Object {
+      showToast(s.saveFailed);
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _amount = const AmountInput();
+      _note.clear();
+      _category = null;
+      _when = null;
+    });
+    widget.onDone?.call();
+  }
+
+  Future<void> _delete(Entry e) async {
+    final s = Strings.of(context);
+    final ledger = ref.read(ledgerProvider);
+    await ledger.deleteEntry(e.row.id);
+    showToast(
+      s.deleted,
+      action: s.undo,
+      onAction: () => ledger.restoreEntry(e.row.id),
+    );
+    widget.onDone?.call();
+  }
+
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final at = _when ?? now;
+    final day = await showDatePicker(
+      context: context,
+      initialDate: at,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 1, 12, 31),
+    );
+    if (day == null || !mounted) return;
+    setState(
+      () => _when = Day.of(day) == Day.of(now) && widget.entry == null
+          ? null
+          : DateTime(day.year, day.month, day.day, at.hour, at.minute),
+    );
+  }
+
+  void _setKind(EntryKind kind) => setState(() {
+    if (kind == _kind) return;
+    _kind = kind;
+    _category = null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final wallets = _wallets;
+    final (:from, :to) = _places(wallets);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final transfer = _kind == EntryKind.transfer;
+    final ready =
+        !_saving &&
+        _amount.value.satang > 0 &&
+        from != null &&
+        (!transfer || to != null);
+
+    final header = PanelHeader(
+      onClose: widget.onClose,
+      title: widget.entry == null ? s.addEntry : s.editEntry,
+      actions: [
+        if (widget.entry case final e?)
+          IconButton(
+            tooltip: s.delete,
+            onPressed: () => _delete(e),
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+      ],
+    );
+    final kinds = Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, 0),
+      child: _Kinds(kind: _kind, onChanged: _setKind),
+    );
+    final details = Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
+      child: Row(
+        children: [
+          ChoiceTile(
+            icon: Icons.calendar_today_rounded,
+            label: s.dayName(
+              Day.of(_when ?? DateTime.now()),
+              ref.watch(todayProvider),
+            ),
+            onTap: _pickDay,
+          ),
+          const SizedBox(width: Space.s),
+          Expanded(
+            child: TextField(
+              controller: _note,
+              maxLength: 200,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: s.note,
+                isDense: true,
+                counterText: '',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final keypad = LayoutBuilder(
+      builder: (context, _) => Keypad(
+        keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),
+        onKey: (k) => setState(() => _amount = _amount.press(k)),
+        onBack: () => setState(() => _amount = _amount.back),
+        onClear: () => setState(() => _amount = const AmountInput()),
+        onSave: ready ? () => _save(from, to) : null,
+      ),
+    );
+
+    Widget walletLine(String? chosen, ValueChanged<String> onChosen) =>
+        ChipLine(
+          children: [
+            for (final w in wallets)
+              ChoiceTile(
+                icon: walletIcon(w.row.type),
+                label: s.wallet(w.row),
+                selected: w.id == chosen,
+                onTap: () => onChosen(w.id),
+              ),
+            ChoiceTile(
+              icon: Icons.add_rounded,
+              label: wallets.length < 3 ? s.addWallet : '',
+              onTap: () => showWalletEditor(context),
+            ),
+          ],
+        );
+
+    final choices = transfer
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Label(s.fromWallet),
+              walletLine(
+                from,
+                (id) => setState(() {
+                  // Choosing the other side swaps the two.
+                  if (id == to) _toWallet = from;
+                  _wallet = id;
+                }),
+              ),
+              _Label(s.toWallet),
+              if (wallets.length < 2)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.m,
+                    0,
+                    Space.m,
+                    Space.s,
+                  ),
+                  child: Text(
+                    s.needTwoWallets,
+                    style: context.type.bodyMedium!.copyWith(
+                      color: context.colors.textSoft,
+                    ),
+                  ),
+                ),
+              walletLine(
+                to,
+                (id) => setState(() {
+                  if (id == from) _wallet = to;
+                  _toWallet = id;
+                }),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              walletLine(from, (id) => setState(() => _wallet = id)),
+              const SizedBox(height: Space.s),
+              _Categories(
+                categories: ref.watch(categoriesProvider(_kind)),
+                current: widget.entry?.category,
+                chosen: _category,
+                onChosen: (id) =>
+                    setState(() => _category = id == _category ? null : id),
+              ),
+            ],
+          );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final end = MediaQuery.paddingOf(context).bottom + Space.s;
+        // Too low for everything at once, such as a phone on its side: let
+        // the whole form scroll.
+        if (box.maxHeight < 560 && !typing) {
+          return ListView(
+            padding: EdgeInsets.only(bottom: end),
+            children: [
+              header,
+              kinds,
+              _Sum(amount: _amount, kind: _kind),
+              choices,
+              details,
+              keypad,
+            ],
+          );
+        }
+        return Column(
+          children: [
+            header,
+            kinds,
+            _Sum(amount: _amount, kind: _kind),
+            Expanded(child: SingleChildScrollView(child: choices)),
+            details,
+            if (!typing) keypad,
+            SizedBox(height: typing ? 0 : end),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, Space.s),
+    child: Text(text, style: context.type.bodySmall),
+  );
+}
+
+/// Expense, income or transfer, in one groove with a sliding marker.
+class _Kinds extends StatelessWidget {
+  const _Kinds({required this.kind, required this.onChanged});
+
+  final EntryKind kind;
+  final ValueChanged<EntryKind> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = Strings.of(context);
+    const all = EntryKind.values;
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.light.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: Motion.quick,
+            curve: Motion.curve,
+            alignment: Alignment(-1 + all.indexOf(kind).toDouble(), 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / all.length,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.kind(kind).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final k in all)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: k == kind,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(k),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            s.kind(k),
+                            style: context.type.labelLarge!.copyWith(
+                              color: k == kind ? c.kind(k) : c.textSoft,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What has been typed, and the result when it is a sum.
+class _Sum extends StatelessWidget {
+  const _Sum({required this.amount, required this.kind});
+
+  final AmountInput amount;
+  final EntryKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final empty = amount.text.isEmpty;
+    final big = context.type.displayLarge!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.m),
+      child: SizedBox(
+        height: 88,
+        width: double.infinity,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '฿',
+                        style: TextStyle(
+                          color: c.kind(kind).withValues(alpha: 0.8),
+                        ),
+                      ),
+                      TextSpan(
+                        text: empty ? '0' : amount.shown,
+                        style: TextStyle(color: empty ? c.textSoft : c.text),
+                      ),
+                    ],
+                  ),
+                  style: big,
+                ),
+              ),
+            ),
+            if (amount.isSum)
+              Text(
+                '= ${amount.value.digits}',
+                style: context.type.titleMedium!.copyWith(color: c.textSoft),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Categories extends StatelessWidget {
+  const _Categories({
+    required this.categories,
+    required this.current,
+    required this.chosen,
+    required this.onChosen,
+  });
+
+  final List<CategoryRow> categories;
+
+  /// The category the entry already has, which may be hidden by now.
+  final CategoryRow? current;
+  final String? chosen;
+  final ValueChanged<String> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    final all = [
+      ...categories,
+      if (current case final current?
+          when current.hidden && current.id == chosen)
+        current,
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.m - 3),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = math.max(4, box.maxWidth ~/ 92);
+          final width = box.maxWidth / columns;
+          return Wrap(
+            children: [
+              for (final category in all)
+                SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Semantics(
+                      button: true,
+                      selected: category.id == chosen,
+                      child: Material(
+                        color: category.id == chosen
+                            ? c.light
+                            : c.light.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => onChosen(category.id),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 4,
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  categoryIcon(category),
+                                  size: 22,
+                                  color: category.id == chosen
+                                      ? c.ground
+                                      : c.text,
+                                ),
+                                const SizedBox(height: 4),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    s.category(category),
+                                    maxLines: 1,
+                                    style: context.type.labelMedium!.copyWith(
+                                      color: category.id == chosen
+                                          ? c.ground
+                                          : c.textSoft,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

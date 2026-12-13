@@ -26,4 +26,13 @@ void main() {
     }
     expect(sum, const Money.baht(100));
   });
+
+  test('reads typed amounts', () {
+    expect(Money.tryParse('1,234.5'), const Money(123450));
+    expect(Money.tryParse('.05'), const Money(5));
+    expect(Money.tryParse(''), Money.zero);
+    expect(Money.tryParse('1.234'), isNull);
+    expect(Money.tryParse('-5'), isNull);
+    expect(Money.tryParse('abc'), isNull);
+  });
 }

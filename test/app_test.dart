@@ -1,63 +1,266 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onyx/app.dart';
+import 'package:onyx/data/database.dart';
+import 'package:onyx/data/ledger.dart';
+import 'package:onyx/data/wallet_type.dart';
+import 'package:onyx/features/settings/settings.dart';
 import 'package:onyx/preview.dart';
-import 'package:onyx/ui/effects.dart';
+import 'package:onyx/state/providers.dart';
 
-Future<void> open(WidgetTester tester, Size size, Widget app) async {
+const phone = Size(393, 852);
+const tablet = Size(1152, 720);
+
+/// Starts the app on an empty in-memory database, or one with sample data.
+Future<Ledger> open(
+  WidgetTester tester,
+  Size size, {
+  bool samples = false,
+  bool started = true,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(app);
+  final ledger = Ledger(
+    OnyxDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    ),
+  );
+  addTearDown(ledger.db.close);
+  if (samples) await fillWithSamples(ledger);
+  if (started) await ledger.setPreference('started', 'yes');
+  final settings = Settings(await ledger.preferences());
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ledgerProvider.overrideWithValue(ledger),
+        savedSettingsProvider.overrideWithValue(settings),
+      ],
+      child: const OnyxApp(),
+    ),
+  );
   await tester.pumpAndSettle();
+  return ledger;
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+final addButton = find.bySemanticsLabel('Add entry');
+final saveKey = find.bySemanticsLabel('Save');
+
+/// Waits for the database. Time stands still in a widget test, so it has to
+/// be moved along meanwhile.
+Future<T> read<T>(WidgetTester tester, Future<T> future) async {
+  T? value;
+  var done = false;
+  future.then((v) {
+    value = v;
+    done = true;
+  }).ignore();
+  for (var i = 0; i < 100 && !done; i++) {
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+  expect(done, isTrue, reason: 'the database did not answer');
+  return value as T;
+}
+
+/// What is stored, newest first, without deleted entries.
+Future<List<EntryRow>> entries(WidgetTester tester, Ledger ledger) async {
+  final rows = await read(tester, ledger.db.select(ledger.db.entries).get());
+  return rows.where((e) => e.deletedAt == null).toList().reversed.toList();
 }
 
 void main() {
   const sizes = {
     'small phone': Size(320, 600),
-    'phone': Size(393, 852),
+    'phone': phone,
+    'phone on its side': Size(852, 393),
     'tablet portrait': Size(720, 1152),
-    'tablet landscape': Size(1152, 720),
+    'tablet landscape': tablet,
   };
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
-    testWidgets('every place opens without overflow on a $name', (
-      tester,
-    ) async {
-      await open(tester, size, OnyxApp(data: previewData, onAdd: () {}));
-      for (final place in ['History', 'Wallets', 'Settings', 'Home']) {
+    testWidgets('everything opens without overflow on a $name', (tester) async {
+      await open(tester, size, samples: true);
+      for (final (place, tabs) in [
+        ('History', ['Spending', 'Income', 'Transfers']),
+        ('Wallets', ['Categories']),
+        ('Settings', <String>[]),
+        ('Home', ['Spending', 'Income']),
+      ]) {
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: place);
+        for (final tab in tabs) {
+          await tap(tester, find.text(tab).first);
+          expect(tester.takeException(), isNull, reason: '$place, $tab');
+        }
       }
+      await tester.tap(addButton.first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'entry form');
     });
   }
 
-  testWidgets('large system text does not break the phone layout', (
-    tester,
-  ) async {
+  testWidgets('large system text fits on a phone', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await open(
-      tester,
-      const Size(360, 740),
-      OnyxApp(data: previewData, onAdd: () {}),
-    );
+    await open(tester, const Size(360, 740), samples: true);
     expect(tester.takeException(), isNull);
+    for (final place in ['History', 'Wallets', 'Settings']) {
+      await tester.tap(find.text(place).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: place);
+    }
+    await tester.tap(addButton.first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'entry form');
   });
 
-  testWidgets('language and effects can be changed', (tester) async {
-    await open(tester, const Size(393, 852), const OnyxApp());
+  testWidgets('the first start opens the entry form, later ones do not', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone, started: false);
+    expect(saveKey, findsOneWidget);
+    expect((await read(tester, ledger.preferences()))['started'], 'yes');
+  });
+
+  testWidgets('an expense takes five taps on a phone', (tester) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, addButton);
+    await tap(tester, find.text('6'));
+    await tap(tester, find.text('5'));
+    await tap(tester, find.text('Food'));
+    await tap(tester, saveKey);
+
+    final entry = (await entries(tester, ledger)).single;
+    expect(entry.amount, 6500);
+    expect(entry.categoryId, 'seed-food');
+    expect(entry.walletId, 'seed-cash');
+    expect(saveKey, findsNothing);
+
+    await tap(tester, find.text('Undo'));
+    expect(await entries(tester, ledger), isEmpty);
+  });
+
+  testWidgets('on a tablet the form stays open beside the page', (
+    tester,
+  ) async {
+    final ledger = await open(tester, tablet);
+    await tap(tester, find.text('4'));
+    await tap(tester, find.text('00'));
+    await tap(tester, saveKey);
+    await tap(tester, find.text('7'));
+    await tap(tester, saveKey);
+    expect((await entries(tester, ledger)).map((e) => e.amount), [700, 40000]);
+  });
+
+  testWidgets('a transfer needs two different wallets', (tester) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, addButton);
+    await tap(tester, find.text('Transfer'));
+    await tap(tester, find.text('5'));
+    await tap(tester, saveKey);
+    expect(await entries(tester, ledger), isEmpty);
+
+    await read(tester, ledger.addWallet(name: 'KBank', type: WalletType.bank));
+    await tester.pumpAndSettle();
+    await tap(tester, saveKey);
+    final entry = (await entries(tester, ledger)).single;
+    expect(entry.walletId, 'seed-cash');
+    expect(entry.toWalletId, isNot('seed-cash'));
+  });
+
+  testWidgets('an entry can be changed, deleted and brought back', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone, samples: true);
+    final before = (await entries(tester, ledger)).length;
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('BTS'));
+    await tap(tester, find.bySemanticsLabel('Erase last digit'));
+    await tap(tester, find.text('9'));
+    await tap(tester, saveKey);
+    final bts = (await entries(
+      tester,
+      ledger,
+    )).firstWhere((e) => e.note == 'BTS');
+    expect(bts.amount, 4900);
+    expect(bts.happenedAt.hour, 7);
+
+    await tap(tester, find.text('BTS'));
+    await tap(tester, find.byTooltip('Delete'));
+    expect(await entries(tester, ledger), hasLength(before - 1));
+    await tap(tester, find.text('Undo'));
+    expect(await entries(tester, ledger), hasLength(before));
+  });
+
+  testWidgets('holding + opens the wheel, sliding chooses', (tester) async {
+    await open(tester, phone);
+    final centre = tester.getCenter(addButton);
+    final finger = await tester.startGesture(centre);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Report'), findsOneWidget);
+    // Far left, the first slice.
+    await finger.moveTo(centre + const Offset(-110, -20));
+    await tester.pump();
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Report'), findsNothing);
+    expect(find.text('This month'), findsOneWidget);
+    expect(find.text('Left over'), findsOneWidget);
+  });
+
+  testWidgets('a released wheel stays open and can be tapped away', (
+    tester,
+  ) async {
+    await open(tester, phone);
+    await tester.longPress(addButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Report'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('Report'), findsNothing);
+  });
+
+  testWidgets('a wallet is added from a ready-made one', (tester) async {
+    final ledger = await open(tester, phone);
+    await tester.tap(find.text('Wallets').last);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Add wallet'));
+    await tap(tester, find.text('TrueMoney'));
+    await tester.enterText(find.byType(TextField).last, '1,250.50');
+    await tap(tester, find.text('Save'));
+    final wallet = (await read(
+      tester,
+      ledger.db.select(ledger.db.wallets).get(),
+    )).last;
+    expect(wallet.name, 'TrueMoney');
+    expect(wallet.type, WalletType.eWallet);
+    expect(wallet.opening, 125050);
+  });
+
+  testWidgets('language and effects are saved', (tester) async {
+    final ledger = await open(tester, phone);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('ไทย'));
-    await tester.pumpAndSettle();
+    await tap(tester, find.text('ไทย'));
     expect(find.text('ภาษา'), findsOneWidget);
-
-    expect(Effects.of(tester.element(find.text('ภาษา'))), isTrue);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(Effects.of(tester.element(find.text('ภาษา'))), isFalse);
+    await tap(tester, find.byType(Switch));
+    final saved = Settings(await read(tester, ledger.preferences()));
+    expect(saved.locale, const Locale('th'));
+    expect(saved.fullEffects, isFalse);
   });
 }

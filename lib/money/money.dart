@@ -5,6 +5,17 @@ extension type const Money(int satang) {
 
   static const zero = Money(0);
 
+  /// Reads `1,234.50`. Null when it is not an amount with at most two
+  /// decimals.
+  static Money? tryParse(String text) {
+    final m = RegExp(r'^(\d{0,12})(?:\.(\d{0,2}))?$')
+        .firstMatch(text.replaceAll(',', '').trim());
+    if (m == null) return null;
+    final whole = int.tryParse(m[1]!) ?? 0;
+    final part = int.parse((m[2] ?? '').padRight(2, '0'));
+    return Money(whole * 100 + part);
+  }
+
   bool get isZero => satang == 0;
   bool get isNegative => satang < 0;
   Money get abs => Money(satang.abs());
