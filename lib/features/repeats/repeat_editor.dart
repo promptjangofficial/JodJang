@@ -13,10 +13,11 @@ import '../../ui/amount_field.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
 import '../entry/entry_parts.dart';
 import '../settings/settings.dart';
-import '../wallets/wallet_editor.dart';
+import 'confirm.dart';
 import 'repeats.dart';
 
 /// Without a [repeat] it makes a new one.
@@ -82,15 +83,11 @@ class _RepeatEditorState extends ConsumerState<RepeatEditor> {
   }
 
   Future<void> _remove(String id) async {
-    final s = Strings.of(context);
-    final ledger = ref.read(ledgerProvider);
-    if (!await _write((ledger) => ledger.deleteRepeat(id))) return;
-    if (mounted) Navigator.pop(context);
-    showToast(
-      s.recurringRemoved,
-      action: s.undo,
-      onAction: () => ledger.restoreRepeat(id),
-    );
+    if (_saving) return;
+    _saving = true;
+    final done = await removeRepeat(context, ref, id);
+    _saving = false;
+    if (done && mounted) Navigator.pop(context);
   }
 
   Future<void> _pickDay() async {

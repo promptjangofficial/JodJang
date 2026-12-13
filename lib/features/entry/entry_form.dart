@@ -273,6 +273,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
+    ref.listen(allCategoriesProvider, (_, now) {
+      // The chosen one may have been deleted while this form stayed open.
+      if (now.value?.every((c) => c.id != _category) ?? false) {
+        setState(() => _category = null);
+      }
+    });
     final wallets = _wallets;
     final (:from, :to) = pickWallets(
       wallets,

@@ -233,10 +233,19 @@
   "moveAndRemove": "ย้ายแล้วลบ",
   "movedTo": "ย้ายไป {name} แล้ว",
   "hideInstead": "หรือเก็บไว้พร้อมรายการ แค่ไม่ให้เห็น",
-  "sayHold": "กดค้างที่กระเป๋าเพื่อจัดการได้นะ",
+  "sayHold": "กดค้างที่กระเป๋า หมวดหมู่ หรืองบ เพื่อจัดการได้นะ",
   "filter": "ตัวกรอง",
   "showEntries": "{count, plural, =0{ไม่มีรายการที่ตรง} other{ดู {count} รายการ}}",
   "picked": "เลือกแล้ว {count}",
   "entriesDeleted": "ลบ {count} รายการแล้ว",
-  "sayPick": "กดค้างที่รายการเพื่อเลือกหลายอันได้นะ"
+  "sayPick": "กดค้างที่รายการเพื่อเลือกหลายอันได้นะ",
+  "skip": "ข้าม",
+  "categoryHidden": "ซ่อนหมวดหมู่แล้ว",
+  "categoryShown": "แสดงหมวดหมู่แล้ว",
+  "categoryRemoved": "ลบหมวดหมู่แล้ว",
+  "categoryAndBudgetRemoved": "ลบหมวดหมู่และงบแล้ว",
+  "removeCategory": "ลบหมวดหมู่",
+  "removeCategoryBody": "มี {count} รายการใน {name} จะย้ายไปหมวดหมู่ไหน",
+  "moveDropsBudget": "งบของหมวดหมู่นี้จะถูกลบด้วย",
+  "removeWalletMoney": "มี {amount} ใน {name} จะย้ายไปกระเป๋าไหน"
 }

@@ -11,8 +11,12 @@ import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
-import '../wallets/wallet_editor.dart';
+import 'manage_category.dart';
+
+/// The longest name a category can have.
+const categoryNameLength = 30;
 
 void showCategoryEditor(
   BuildContext context, {
@@ -97,7 +101,7 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
               const SizedBox(height: Space.xs),
               TextField(
                 controller: _name,
-                maxLength: 30,
+                maxLength: categoryNameLength,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   counterText: '',
@@ -138,6 +142,23 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
                         : Icons.visibility_off_outlined,
                     label: category.hidden ? s.showCategory : s.hideCategory,
                     onTap: () => _write(hidden: !category.hidden),
+                  ),
+                ),
+                const SizedBox(height: Space.m),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ChoiceTile(
+                    icon: Icons.delete_outline_rounded,
+                    label: s.removeCategory,
+                    onTap: () {
+                      // Closes first: what comes next may be another panel.
+                      final navigator = Navigator.of(context)..pop();
+                      removeCategory(
+                        navigator.context,
+                        ref.read(ledgerProvider),
+                        category,
+                      );
+                    },
                   ),
                 ),
               ],

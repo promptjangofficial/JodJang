@@ -47,6 +47,9 @@ class Categories extends Table with Record {
   TextColumn get icon => text()();
   IntColumn get position => integer()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+
+  /// Only a category that nothing points to any more can be deleted.
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
 @DataClassName('EntryRow')
@@ -171,7 +174,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -187,6 +190,8 @@ class AppDatabase extends _$AppDatabase {
       from3To4: (m, schema) => m.createTable(schema.listItems),
       from4To5: (m, schema) =>
           m.addColumn(schema.wallets, schema.wallets.deletedAt),
+      from5To6: (m, schema) =>
+          m.addColumn(schema.categories, schema.categories.deletedAt),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

@@ -67,3 +67,26 @@ Future<bool> skipRepeat(
   );
   return true;
 }
+
+/// Ends what comes back, with a way back. The entries it made stay. False
+/// when that could not be saved.
+Future<bool> removeRepeat(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+) async {
+  final s = Strings.of(context);
+  final ledger = ref.read(ledgerProvider);
+  try {
+    await ledger.deleteRepeat(id);
+  } on Object {
+    showToast(s.saveFailed);
+    return false;
+  }
+  showToast(
+    s.recurringRemoved,
+    action: s.undo,
+    onAction: () => ledger.restoreRepeat(id),
+  );
+  return true;
+}

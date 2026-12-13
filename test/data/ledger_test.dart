@@ -483,6 +483,121 @@ void main() {
     expect(await balance('seed-cash'), const Money.baht(-12000));
   });
 
+  group('a category that is no longer needed', () {
+    late String own;
+    late String food;
+    Future<List<String>> everything() async => [
+      for (final c in await ledger.watchCategories().first) c.id,
+      for (final e
+          in await ledger.watchEntries(const EntryFilter(), limit: -1).first)
+        '${e.row.id} ${e.row.amount} ${e.category?.id}',
+      for (final r in await ledger.watchRepeats().first)
+        '${r.id} ${r.category?.id}',
+      for (final b
+          in await ledger.watchBudgets(Period.month.around(Day.of(noon))).first)
+        '${b.category?.id} ${b.limit.satang} ${b.spent.satang}',
+    ];
+
+    setUp(() async {
+      own = await ledger.addCategory(
+        name: 'Own',
+        kind: EntryKind.expense,
+        icon: 'star',
+      );
+      food = (await ledger.watchCategories().first)
+          .firstWhere((c) => c.seedKey == 'food')
+          .id;
+    });
+
+    Future<void> fill() async {
+      await ledger.addEntry(draft(EntryKind.expense, 30, category: own));
+      await ledger.addEntry(draft(EntryKind.expense, 50, category: own));
+      await ledger.addEntry(draft(EntryKind.expense, 70, category: food));
+      await ledger.addRepeat(
+        RepeatDraft(
+          kind: EntryKind.expense,
+          amount: const Money.baht(5),
+          walletId: 'seed-cash',
+          categoryId: own,
+          rhythm: Rhythm.month,
+          next: const Day(20261231),
+        ),
+      );
+      await ledger.setBudget(own, const Money.baht(500));
+      await ledger.setBudget(food, const Money.baht(900));
+    }
+
+    test('knows what is in it', () async {
+      expect(await ledger.categoryUses(own), (entries: 0, budget: false));
+      await fill();
+      expect(await ledger.categoryUses(own), (entries: 3, budget: true));
+    });
+
+    for (final (name, into) in [('another one', true), ('none', false)]) {
+      test('goes into $name, and comes back with everything', () async {
+        await fill();
+        final before = await everything();
+        final total = await balance('seed-cash');
+        final done = await ledger.mergeCategory(own, into ? food : null);
+
+        expect(await ledger.categoryUses(own), (entries: 0, budget: false));
+        expect(
+          (await ledger.watchCategories().first).any((c) => c.id == own),
+          isFalse,
+        );
+        expect(await balance('seed-cash'), total);
+        final budgets = await ledger
+            .watchBudgets(Period.month.around(Day.of(noon)))
+            .first;
+        expect(budgets.single.spent, Money.baht(into ? 150 : 70));
+        expect(
+          (await ledger.watchRepeats().first).single.category?.id,
+          into ? food : null,
+        );
+
+        await ledger.unmergeCategory(done);
+        expect(await everything(), before);
+      });
+    }
+
+    test('comes back around what was changed meanwhile', () async {
+      final a = await ledger.addEntry(
+        draft(EntryKind.expense, 30, category: own),
+      );
+      final b = await ledger.addEntry(
+        draft(EntryKind.expense, 40, category: own),
+      );
+      final done = await ledger.mergeCategory(own, null);
+      // Neither of these can be in a category of spending.
+      await ledger.changeEntry(
+        a,
+        draft(
+          EntryKind.transfer,
+          30,
+          to: await ledger.addWallet(name: 'B', type: WalletType.bank),
+        ),
+      );
+      await ledger.changeEntry(b, draft(EntryKind.income, 40));
+      await ledger.unmergeCategory(done);
+      expect((await entries()).map((e) => e.category), [null, null]);
+      expect(
+        (await ledger.watchCategories().first).any((c) => c.id == own),
+        isTrue,
+      );
+    });
+
+    test('is not in a backup once it is gone', () async {
+      await fill();
+      await ledger.mergeCategory(own, null);
+      final before = await everything();
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await Backup.read(await Backup.write(ledger.db)).restoreTo(other);
+      ledger = Ledger(other);
+      expect(await everything(), before);
+    });
+  });
+
   group('a wallet that is no longer needed', () {
     late String bank;
     late String card;
@@ -539,10 +654,63 @@ void main() {
     }
 
     test('is deleted when nothing is in it, and can come back', () async {
-      expect(await ledger.deleteWallet(bank), isTrue);
-      expect((await balances()).keys, ['Cash', 'Card']);
-      await ledger.restoreWallet(bank);
-      expect((await balances())['Bank'], 500);
+      expect(await ledger.deleteWallet(card), isTrue);
+      expect((await balances()).keys, ['Cash', 'Bank']);
+      await ledger.restoreWallet(card);
+      expect((await balances())['Card'], 0);
+    });
+
+    test('is not deleted with the money it started with', () async {
+      expect(await ledger.walletUses(bank), 0);
+      expect(await ledger.deleteWallet(bank), isFalse);
+      final done = await ledger.mergeWallet(bank, 'seed-cash');
+      expect(await balances(), {'Cash': 1500, 'Card': 0});
+      await ledger.unmergeWallet(done);
+      expect(await balances(), {'Cash': 1000, 'Bank': 500, 'Card': 0});
+    });
+
+    test('comes back around what was changed meanwhile', () async {
+      final transfer = await ledger.addEntry(
+        draft(EntryKind.transfer, 20, wallet: card, to: bank),
+      );
+      final spent = await ledger.addEntry(
+        draft(EntryKind.expense, 100, wallet: bank),
+      );
+      final done = await ledger.mergeWallet(bank, 'seed-cash');
+      // One is no transfer any more, the other went to a third wallet.
+      await ledger.changeEntry(
+        transfer,
+        draft(EntryKind.expense, 20, wallet: card),
+      );
+      await ledger.changeEntry(
+        spent,
+        draft(EntryKind.expense, 100, wallet: card),
+      );
+      await ledger.unmergeWallet(done);
+      expect(await balances(), {'Cash': 1000, 'Bank': 500, 'Card': -120});
+      // Once more does nothing.
+      await ledger.unmergeWallet(done);
+      expect(await balances(), {'Cash': 1000, 'Bank': 500, 'Card': -120});
+    });
+
+    test('only goes into one that is in use', () async {
+      await ledger.deleteWallet(card);
+      expect(ledger.mergeWallet(bank, card), throwsStateError);
+      expect(ledger.mergeWallet(card, bank), throwsStateError);
+      expect(ledger.mergeWallet(bank, bank), throwsStateError);
+      await ledger.setWalletHidden('seed-cash', hidden: true);
+      await expectLater(
+        ledger.mergeWallet(bank, 'seed-cash'),
+        throwsStateError,
+      );
+      expect(await ledger.setWalletHidden(bank, hidden: true), isFalse);
+      expect(await balances(), {'Cash': 1000, 'Bank': 500});
+    });
+
+    test('says how many transfers go with it, recurring ones too', () async {
+      await fill();
+      expect(await ledger.transfersBetween(bank, 'seed-cash'), 3);
+      expect(await ledger.transfersBetween(card, bank), 3);
     });
 
     test('is not deleted while something is in it', () async {
@@ -554,7 +722,7 @@ void main() {
     });
 
     test('is not deleted when it is the last one in use', () async {
-      await ledger.deleteWallet(bank);
+      await ledger.mergeWallet(bank, 'seed-cash');
       await ledger.changeWallet(card, hidden: true);
       expect(await ledger.deleteWallet('seed-cash'), isFalse);
       expect(await ledger.deleteWallet(card), isTrue);

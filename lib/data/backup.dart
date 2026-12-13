@@ -57,7 +57,9 @@ class Backup {
     final wallets = await (db.select(
       db.wallets,
     )..where((w) => w.deletedAt.isNull())).get();
-    final categories = await db.select(db.categories).get();
+    final categories = await (db.select(
+      db.categories,
+    )..where((c) => c.deletedAt.isNull())).get();
     final entries = await (db.select(
       db.entries,
     )..where((e) => e.deletedAt.isNull())).get();

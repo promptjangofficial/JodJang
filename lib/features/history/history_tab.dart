@@ -9,12 +9,12 @@ import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
-import '../../ui/big_button.dart';
 import '../../ui/chip.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
+import '../../ui/save_bar.dart';
 import 'entry_list.dart';
 import 'found.dart';
 
@@ -256,17 +256,9 @@ class _FilterPanel extends ConsumerWidget {
             ],
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            Space.m,
-            Space.s,
-            Space.m,
-            MediaQuery.paddingOf(context).bottom + Space.m,
-          ),
-          child: BigButton(
-            label: count == null ? s.show : s.showEntries(count),
-            onTap: () => Navigator.pop(context),
-          ),
+        SaveBar(
+          label: count == null ? s.show : s.showEntries(count),
+          onSave: () => Navigator.pop(context),
         ),
       ],
     );

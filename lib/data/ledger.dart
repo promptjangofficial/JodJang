@@ -95,6 +95,28 @@ class WalletMerge {
   final List<String> repeatsBetween;
 }
 
+/// What [Ledger.mergeCategory] did, so that it can be taken back.
+@immutable
+class CategoryMerge {
+  const CategoryMerge._({
+    required this.from,
+    required this.into,
+    required this.kind,
+    required this.entries,
+    required this.repeats,
+    required this.budget,
+  });
+
+  final String from;
+  final String? into;
+  final EntryKind kind;
+  final List<String> entries;
+  final List<String> repeats;
+
+  /// Whether it had a budget, which is deleted with it.
+  final bool budget;
+}
+
 /// What may be spent in a month, and what already was.
 @immutable
 class Budget {
@@ -278,13 +300,17 @@ class Ledger {
     return row.read('uses');
   }
 
+  /// Transfers between two wallets, recurring ones included.
   Future<int> transfersBetween(String a, String b) async {
     final row = await db
         .customSelect(
           '''
-          SELECT COUNT(*) AS n FROM entries WHERE deleted_at IS NULL
-            AND ((wallet_id = ?1 AND to_wallet_id = ?2)
-              OR (wallet_id = ?2 AND to_wallet_id = ?1))
+          SELECT COUNT(*) AS n FROM (
+            SELECT wallet_id, to_wallet_id FROM entries WHERE deleted_at IS NULL
+            UNION ALL
+            SELECT wallet_id, to_wallet_id FROM repeats WHERE deleted_at IS NULL
+          ) WHERE (wallet_id = ?1 AND to_wallet_id = ?2)
+               OR (wallet_id = ?2 AND to_wallet_id = ?1)
           ''',
           variables: [Variable(a), Variable(b)],
         )
@@ -292,15 +318,28 @@ class Ledger {
     return row.read('n');
   }
 
-  /// Deletes a wallet that nothing is in. False, and nothing happens, when
-  /// something is, or when it is the last one in use.
+  /// Deletes a wallet that nothing is in, money it started with included.
+  /// False, and nothing happens, when something is, or when it is the last
+  /// one in use.
   Future<bool> deleteWallet(String id) => db.transaction(() async {
     if (await walletUses(id) > 0) return false;
-    final others = await _wallets().get();
-    if (!others.any((w) => w.id != id && !w.row.hidden)) return false;
+    final all = await _wallets().get();
+    if (all.any((w) => w.id == id && w.row.opening != 0)) return false;
+    if (!_othersInUse(all, id)) return false;
     await _setWalletDeleted(id, _now());
     return true;
   });
+
+  static bool _othersInUse(List<Wallet> all, String id) =>
+      all.any((w) => w.id != id && !w.row.hidden);
+
+  /// False, and nothing happens, when it is the last one in use.
+  Future<bool> setWalletHidden(String id, {required bool hidden}) =>
+      db.transaction(() async {
+        if (hidden && !_othersInUse(await _wallets().get(), id)) return false;
+        await changeWallet(id, hidden: hidden);
+        return true;
+      });
 
   Future<void> restoreWallet(String id) => _setWalletDeleted(id, null);
 
@@ -314,7 +353,12 @@ class Ledger {
   /// are deleted.
   Future<WalletMerge> mergeWallet(String from, String into) =>
       db.transaction(() async {
-        assert(from != into, 'a wallet cannot go into itself');
+        final all = await _wallets().get();
+        if (from == into ||
+            !all.any((w) => w.id == from) ||
+            !all.any((w) => w.id == into && !w.row.hidden)) {
+          throw StateError('these wallets cannot become one');
+        }
         Future<List<String>> ids(String table, String where) async => [
           for (final row
               in await db
@@ -330,13 +374,10 @@ class Ledger {
             ' OR (wallet_id = ?2 AND to_wallet_id = ?1))';
         const out = 'wallet_id = ?1 AND to_wallet_id IS NOT ?2';
         const incoming = 'to_wallet_id = ?1 AND wallet_id <> ?2';
-        final wallet = await (db.select(
-          db.wallets,
-        )..where((w) => w.id.equals(from))).getSingle();
         final done = WalletMerge._(
           from: from,
           into: into,
-          opening: wallet.opening,
+          opening: all.firstWhere((w) => w.id == from).row.opening,
           out: await ids('entries', out),
           incoming: await ids('entries', incoming),
           between: await ids('entries', both),
@@ -345,45 +386,57 @@ class Ledger {
           repeatsBetween: await ids('repeats', both),
         );
         final now = _now();
-        await _moveWallet(done, into, deletedAt: now);
+        await _moveWallet(done, from, into, deletedAt: now);
         await _addToOpening(into, done.opening);
         await _setWalletDeleted(from, now);
         return done;
       });
 
-  /// Takes back [mergeWallet].
+  /// Takes back [mergeWallet]. What was moved on or changed since then stays
+  /// as it is.
   Future<void> unmergeWallet(WalletMerge done) => db.transaction(() async {
+    final all = await _wallets().get();
+    if (all.any((w) => w.id == done.from) ||
+        !all.any((w) => w.id == done.into)) {
+      return;
+    }
     await _setWalletDeleted(done.from, null);
-    await _moveWallet(done, done.from, deletedAt: null);
+    await _moveWallet(done, done.into, done.from, deletedAt: null);
     await _addToOpening(done.into, -done.opening);
   });
 
   Future<void> _moveWallet(
     WalletMerge m,
+    String old,
     String to, {
     required DateTime? deletedAt,
   }) async {
     final wallet = Value(to);
     final at = Value(_now());
     final gone = Value(deletedAt);
-    Future<void> entries(List<String> ids, EntriesCompanion change) => _inParts(
-      ids,
-      (part) => (db.update(
-        db.entries,
-      )..where((e) => e.id.isIn(part))).write(change.copyWith(updatedAt: at)),
-    );
-    Future<void> repeats(List<String> ids, RepeatsCompanion change) => _inParts(
-      ids,
-      (part) => (db.update(
-        db.repeats,
-      )..where((r) => r.id.isIn(part))).write(change.copyWith(updatedAt: at)),
-    );
-    await entries(m.out, EntriesCompanion(walletId: wallet));
-    await entries(m.incoming, EntriesCompanion(toWalletId: wallet));
-    await entries(m.between, EntriesCompanion(deletedAt: gone));
-    await repeats(m.repeatsOut, RepeatsCompanion(walletId: wallet));
-    await repeats(m.repeatsIn, RepeatsCompanion(toWalletId: wallet));
-    await repeats(m.repeatsBetween, RepeatsCompanion(deletedAt: gone));
+    await _inParts(m.out, (part) async {
+      await (db.update(db.entries)
+            ..where((e) => e.id.isIn(part) & e.walletId.equals(old)))
+          .write(EntriesCompanion(walletId: wallet, updatedAt: at));
+    });
+    await _inParts(m.incoming, (part) async {
+      await (db.update(db.entries)
+            ..where((e) => e.id.isIn(part) & e.toWalletId.equals(old)))
+          .write(EntriesCompanion(toWalletId: wallet, updatedAt: at));
+    });
+    await _inParts(m.between, (part) async {
+      await (db.update(db.entries)..where((e) => e.id.isIn(part))).write(
+        EntriesCompanion(deletedAt: gone, updatedAt: at),
+      );
+    });
+    await (db.update(db.repeats)
+          ..where((r) => r.id.isIn(m.repeatsOut) & r.walletId.equals(old)))
+        .write(RepeatsCompanion(walletId: wallet, updatedAt: at));
+    await (db.update(db.repeats)
+          ..where((r) => r.id.isIn(m.repeatsIn) & r.toWalletId.equals(old)))
+        .write(RepeatsCompanion(toWalletId: wallet, updatedAt: at));
+    await (db.update(db.repeats)..where((r) => r.id.isIn(m.repeatsBetween)))
+        .write(RepeatsCompanion(deletedAt: gone, updatedAt: at));
   }
 
   Future<void> _addToOpening(String id, int satang) => db.customUpdate(
@@ -396,10 +449,12 @@ class Ledger {
 
   /// All categories in the user's order, hidden ones included.
   Stream<List<CategoryRow>> watchCategories() =>
-      (db.select(db.categories)..orderBy([
-            (c) => OrderingTerm(expression: c.position),
-            (c) => OrderingTerm(expression: c.createdAt),
-          ]))
+      (db.select(db.categories)
+            ..where((c) => c.deletedAt.isNull())
+            ..orderBy([
+              (c) => OrderingTerm(expression: c.position),
+              (c) => OrderingTerm(expression: c.createdAt),
+            ]))
           .watch();
 
   Future<String> addCategory({
@@ -445,6 +500,105 @@ class Ledger {
       updatedAt: Value(_now()),
     ),
   );
+
+  /// How many entries and recurring entries a category has, and whether there
+  /// is a budget for it.
+  Future<({int entries, bool budget})> categoryUses(String id) async {
+    final row = await db
+        .customSelect(
+          '''
+          SELECT (SELECT COUNT(*) FROM entries
+                  WHERE deleted_at IS NULL AND category_id = ?1)
+               + (SELECT COUNT(*) FROM repeats
+                  WHERE deleted_at IS NULL AND category_id = ?1) AS entries,
+            EXISTS (SELECT 1 FROM budgets
+                    WHERE deleted_at IS NULL AND category_id = ?1) AS budget
+          ''',
+          variables: [Variable(id)],
+        )
+        .getSingle();
+    return (
+      entries: row.read<int>('entries'),
+      budget: row.read<bool>('budget'),
+    );
+  }
+
+  /// Deletes a category and its budget. What is in it moves to [into], which
+  /// may be null for no category.
+  Future<CategoryMerge> mergeCategory(String from, String? into) =>
+      db.transaction(() async {
+        assert(from != into, 'a category cannot go into itself');
+        Future<List<String>> ids(String table) async => [
+          for (final row
+              in await db
+                  .customSelect(
+                    'SELECT id FROM $table'
+                    ' WHERE deleted_at IS NULL AND category_id = ?1',
+                    variables: [Variable(from)],
+                  )
+                  .get())
+            row.read('id'),
+        ];
+        final category = await (db.select(
+          db.categories,
+        )..where((c) => c.id.equals(from))).getSingle();
+        final done = CategoryMerge._(
+          from: from,
+          into: into,
+          kind: category.kind,
+          entries: await ids('entries'),
+          repeats: await ids('repeats'),
+          budget: (await ids('budgets')).isNotEmpty,
+        );
+        await _moveCategory(done, from, into, deletedAt: _now());
+        return done;
+      });
+
+  /// Takes back [mergeCategory]. What was changed since then stays as it is.
+  Future<void> unmergeCategory(CategoryMerge done) => db.transaction(
+    () => _moveCategory(done, done.into, done.from, deletedAt: null),
+  );
+
+  Future<void> _moveCategory(
+    CategoryMerge m,
+    String? old,
+    String? to, {
+    required DateTime? deletedAt,
+  }) async {
+    final category = Value(to);
+    final gone = Value(deletedAt);
+    final at = Value(_now());
+    await _inParts(
+      m.entries,
+      (part) =>
+          (db.update(db.entries)..where(
+                (e) =>
+                    e.id.isIn(part) &
+                    e.categoryId.equalsNullable(old) &
+                    e.kind.equalsValue(m.kind),
+              ))
+              .write(EntriesCompanion(categoryId: category, updatedAt: at)),
+    );
+    await _inParts(
+      m.repeats,
+      (part) =>
+          (db.update(db.repeats)..where(
+                (r) =>
+                    r.id.isIn(part) &
+                    r.categoryId.equalsNullable(old) &
+                    r.kind.equalsValue(m.kind),
+              ))
+              .write(RepeatsCompanion(categoryId: category, updatedAt: at)),
+    );
+    if (m.budget) {
+      await (db.update(db.budgets)..where((b) => b.id.equals(m.from))).write(
+        BudgetsCompanion(deletedAt: gone, updatedAt: at),
+      );
+    }
+    await (db.update(db.categories)..where((c) => c.id.equals(m.from))).write(
+      CategoriesCompanion(deletedAt: gone, updatedAt: at),
+    );
+  }
 
   // ---------------------------------------------------------------- entries
 

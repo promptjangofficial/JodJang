@@ -13,6 +13,7 @@ import '../../ui/choose.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
+import '../../ui/wheel.dart';
 import 'budget_editor.dart';
 
 /// Every budget of this month as a card of its own. Tapping changes it.
@@ -68,16 +69,63 @@ class BudgetsTab extends ConsumerWidget {
       ],
       cards: [
         for (final b in budgets)
-          FlatCard(
-            onTap: () =>
-                showBudgetEditor(context, category: b.category, limit: b.limit),
-            child: BudgetLine(b),
+          _BudgetHold(
+            key: ValueKey(b.category?.id),
+            budget: b,
+            child: FlatCard(
+              onTap: () => showBudgetEditor(
+                context,
+                category: b.category,
+                limit: b.limit,
+              ),
+              child: BudgetLine(b),
+            ),
           ),
         AddCard(
           label: s.addBudget,
           onTap: () => _add(context, budgets, categories),
         ),
       ],
+    );
+  }
+}
+
+/// Opens a wheel with what can be done with a budget when [child] is held.
+class _BudgetHold extends ConsumerWidget {
+  const _BudgetHold({super.key, required this.budget, required this.child});
+
+  final Budget budget;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = Strings.of(context);
+    final category = budget.category;
+    return WheelHold(
+      title: budgetName(s, category),
+      picture: category?.icon ?? allSpendingPicture,
+      actions: [
+        WheelAction(
+          picture: 'edit',
+          label: s.editItem,
+          onChosen: () => showBudgetEditor(
+            context,
+            category: category,
+            limit: budget.limit,
+          ),
+        ),
+        WheelAction(
+          picture: 'bin',
+          label: s.delete,
+          onChosen: () => removeBudget(
+            s,
+            ref.read(ledgerProvider),
+            category?.id,
+            budget.limit,
+          ),
+        ),
+      ],
+      child: child,
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../ui/card.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
 import 'category_editor.dart';
+import 'manage_category.dart';
 
 /// The categories for expenses or income. Hidden ones come last, dimmed.
 class CategoriesTab extends ConsumerWidget {
@@ -77,10 +78,14 @@ class CategoriesTab extends ConsumerWidget {
         final c = ordered[i - 1];
         return Opacity(
           opacity: c.hidden ? 0.45 : 1,
-          child: card(
-            Art(c.icon, size: 40),
-            s.category(c),
-            () => showCategoryEditor(context, kind: kind, category: c),
+          child: CategoryHold(
+            key: ValueKey(c.id),
+            category: c,
+            child: card(
+              Art(c.icon, size: 40),
+              s.category(c),
+              () => showCategoryEditor(context, kind: kind, category: c),
+            ),
           ),
         );
       },

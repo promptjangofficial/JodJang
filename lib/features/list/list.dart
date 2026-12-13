@@ -16,6 +16,7 @@ import '../../ui/page_list.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import '../../ui/toast.dart';
+import '../../ui/wheel.dart';
 import '../entry/entry_form.dart';
 import 'item_editor.dart';
 
@@ -146,72 +147,95 @@ class ItemLine extends ConsumerWidget {
     final s = Strings.of(context);
     final c = context.colors;
     final ticked = item.tickedAt != null;
-    return Row(
+    void tick() => ref.read(ledgerProvider).tickItem(item.id, ticked: !ticked);
+    return WheelHold(
       key: ValueKey(item.id),
-      children: [
-        Press(
-          label: '${ticked ? s.untick : s.tick}: ${item.name}',
-          selected: ticked,
-          radius: 22,
-          onTap: () =>
-              ref.read(ledgerProvider).tickItem(item.id, ticked: !ticked),
-          child: SizedBox(
-            width: 40,
-            height: 44,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Icon(
-                ticked ? Icons.check_circle_rounded : Icons.circle_outlined,
-                size: 26,
-                color: ticked ? c.coral : c.textSoft,
+      title: item.name,
+      picture: 'list',
+      actions: [
+        WheelAction(
+          picture: 'edit',
+          label: s.editItem,
+          onChosen: () => showItemEditor(context, item),
+        ),
+        WheelAction(
+          picture: ticked ? 'untick' : 'tick',
+          label: ticked ? s.untick : s.tick,
+          onChosen: tick,
+        ),
+        WheelAction(
+          picture: 'bin',
+          label: s.delete,
+          onChosen: () => removeItems(context, ref, [item]),
+        ),
+      ],
+      child: Row(
+        children: [
+          Press(
+            label: '${ticked ? s.untick : s.tick}: ${item.name}',
+            selected: ticked,
+            radius: 22,
+            onTap: tick,
+            child: SizedBox(
+              width: 40,
+              height: 44,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Icon(
+                  ticked ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 26,
+                  color: ticked ? c.coral : c.textSoft,
+                ),
               ),
             ),
           ),
-        ),
-        Expanded(
-          child: Press(
-            onTap: () => showItemEditor(context, item),
-            style: PressStyle.marks,
-            radius: Corner.s,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.name,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.bodyLarge!.copyWith(
-                        color: ticked ? c.textSoft : c.text,
-                        decoration: ticked ? TextDecoration.lineThrough : null,
-                        decorationColor: c.textSoft,
+          Expanded(
+            child: Press(
+              onTap: () => showItemEditor(context, item),
+              style: PressStyle.marks,
+              radius: Corner.s,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.bodyLarge!.copyWith(
+                          color: ticked ? c.textSoft : c.text,
+                          decoration: ticked
+                              ? TextDecoration.lineThrough
+                              : null,
+                          decorationColor: c.textSoft,
+                        ),
                       ),
                     ),
-                  ),
-                  if (item.price case final price?)
-                    Padding(
-                      padding: const EdgeInsets.only(left: Space.m),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 110),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Amount(
-                            Money(price),
-                            style: context.type.titleMedium!.copyWith(
-                              color: ticked ? c.textSoft : c.text,
+                    if (item.price case final price?)
+                      Padding(
+                        padding: const EdgeInsets.only(left: Space.m),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 110),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Amount(
+                              Money(price),
+                              style: context.type.titleMedium!.copyWith(
+                                color: ticked ? c.textSoft : c.text,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

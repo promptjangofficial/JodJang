@@ -13,6 +13,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/history/entry_list.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/settings.dart';
@@ -894,6 +895,37 @@ void main() {
       expect(row('A'), findsOneWidget);
     });
 
+    testWidgets('a chosen entry is let go of when it leaves the list', (
+      tester,
+    ) async {
+      final ledger = await start(tester, phone);
+      await tap(tester, find.text('Spending').last);
+      await tester.longPress(row('A'));
+      await tester.pumpAndSettle();
+      await tap(tester, row('C'));
+      final a = (await entries(
+        tester,
+        ledger,
+      )).firstWhere((e) => e.note == 'A');
+      await read(
+        tester,
+        ledger.changeEntry(
+          a.id,
+          EntryDraft(
+            kind: EntryKind.income,
+            amount: const Money.baht(10),
+            walletId: a.walletId,
+            note: 'A',
+            happenedAt: a.happenedAt,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      await tap(tester, find.text('Delete'));
+      expect(await notes(tester, ledger), {'A', 'B', 'D'});
+    });
+
     testWidgets('lets go of an entry in the form when it is deleted', (
       tester,
     ) async {
@@ -916,14 +948,18 @@ void main() {
         )).where((w) => w.deletedAt == null).toList();
 
     /// The app on the Wallets page with Cash and an empty "Trip".
-    Future<(Ledger, String)> start(WidgetTester tester, Size size) async {
+    Future<(Ledger, String)> start(
+      WidgetTester tester,
+      Size size, {
+      int money = 0,
+    }) async {
       final ledger = await open(tester, size);
       final trip = await read(
         tester,
         ledger.addWallet(
           name: 'Trip',
           type: WalletType.bank,
-          opening: const Money.baht(500),
+          opening: Money.baht(money),
         ),
       );
       await tester.tap(find.text('Wallets').last);
@@ -1014,8 +1050,19 @@ void main() {
       expect(await wallets(tester, ledger), hasLength(2));
     });
 
+    testWidgets('asks where its money goes when it has no entries', (
+      tester,
+    ) async {
+      final (ledger, _) = await start(tester, phone, money: 500);
+      await choose(tester, 'Trip', 'Delete');
+      expect(find.textContaining('฿500 is in Trip'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Cash'));
+      await tap(tester, find.text('Move and delete'));
+      expect((await wallets(tester, ledger)).single.opening, 50000);
+    });
+
     testWidgets('moves what is in it before deleting it', (tester) async {
-      final (ledger, trip) = await start(tester, phone);
+      final (ledger, trip) = await start(tester, phone, money: 500);
       await spend(tester, ledger, EntryKind.expense, 120, trip);
       await spend(tester, ledger, EntryKind.transfer, 50, trip, 'seed-cash');
       await tester.pumpAndSettle();
@@ -1066,6 +1113,160 @@ void main() {
       await tester.longPress(jar);
       await tester.pumpAndSettle();
       expect(find.text('Rename'), findsOneWidget);
+    });
+  });
+
+  group('holding', () {
+    Future<void> choose(WidgetTester tester, Finder what, String action) async {
+      await tester.ensureVisible(what);
+      await tester.pumpAndSettle();
+      await tester.longPress(what);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<Set<String>> categories(WidgetTester tester, Ledger ledger) async =>
+        {
+          for (final c in await read(
+            tester,
+            ledger.db.select(ledger.db.categories).get(),
+          ))
+            if (c.deletedAt == null && !c.hidden) c.name ?? c.seedKey!,
+        };
+
+    testWidgets('a category renames, hides and deletes it', (tester) async {
+      final ledger = await open(tester, phone);
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Categories'));
+      await tester.pumpAndSettle();
+      await choose(tester, find.text('Drinks'), 'Rename');
+      await tester.enterText(find.byType(TextField).last, 'Coffee');
+      await tester.pump();
+      await tap(tester, find.text('Save'));
+      expect(await categories(tester, ledger), contains('Coffee'));
+      await choose(tester, find.text('Coffee'), 'Hide');
+      expect(await categories(tester, ledger), isNot(contains('Coffee')));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      await choose(tester, find.text('Coffee'), 'Delete');
+      expect(find.text('Category deleted'), findsOneWidget);
+      expect(await categories(tester, ledger), isNot(contains('Coffee')));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(await categories(tester, ledger), contains('Coffee'));
+    });
+
+    testWidgets('a category with entries asks where they go', (tester) async {
+      final ledger = await open(tester, phone);
+      final food = (await read(
+        tester,
+        ledger.db.select(ledger.db.categories).get(),
+      )).firstWhere((c) => c.seedKey == 'food').id;
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(60),
+            walletId: 'seed-cash',
+            categoryId: food,
+            happenedAt: DateTime.now(),
+          ),
+        ),
+      );
+      await read(tester, ledger.setBudget(food, const Money.baht(900)));
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Categories'));
+      await tester.pumpAndSettle();
+      await choose(tester, find.text('Food'), 'Delete');
+      expect(find.textContaining('1 entry is in Food'), findsOneWidget);
+      expect(find.text('Its budget will be deleted too.'), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'No category'));
+      await tap(tester, find.text('Move and delete'));
+      expect((await entries(tester, ledger)).single.categoryId, isNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect((await entries(tester, ledger)).single.categoryId, food);
+    });
+
+    testWidgets('a budget deletes it, with a way back', (tester) async {
+      final ledger = await open(tester, phone);
+      await read(tester, ledger.setBudget(null, const Money.baht(900)));
+      await tap(tester, find.text('Budgets').first);
+      await choose(tester, find.byType(BudgetLine).last, 'Delete');
+      expect(find.byType(BudgetLine), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BudgetLine), findsWidgets);
+    });
+
+    testWidgets('what comes back skips or deletes it', (tester) async {
+      final ledger = await open(tester, phone);
+      final today = Day.of(DateTime.now());
+      await read(
+        tester,
+        ledger.addRepeat(
+          RepeatDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(149),
+            walletId: 'seed-cash',
+            note: 'Music',
+            rhythm: Rhythm.week,
+            next: today,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<RepeatRow> row() async => (await read(
+        tester,
+        ledger.db.select(ledger.db.repeats).get(),
+      )).single;
+      // On the home page, where it waits.
+      await choose(tester, find.text('Music').first, 'Skip');
+      expect((await row()).nextDay, today.plusDays(7).number);
+      await tap(tester, find.text('Recurring').first);
+      await choose(tester, find.text('Music').last, 'Delete');
+      expect((await row()).deletedAt, isNotNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect((await row()).deletedAt, isNull);
+    });
+
+    testWidgets('a thing on the list ticks or deletes it', (tester) async {
+      final ledger = await open(tester, phone);
+      await read(tester, ledger.addItem('Milk'));
+      await tap(tester, find.text('List').first);
+      Future<ItemRow> row() async => (await read(
+        tester,
+        ledger.db.select(ledger.db.listItems).get(),
+      )).single;
+      await choose(tester, find.text('Milk').last, 'Tick');
+      expect((await row()).tickedAt, isNotNull);
+      await choose(tester, find.text('Milk').last, 'Untick');
+      expect((await row()).tickedAt, isNull);
+      await choose(tester, find.text('Milk').last, 'Delete');
+      expect((await row()).deletedAt, isNotNull);
+    });
+
+    testWidgets('a half-typed entry lets go of a deleted category', (
+      tester,
+    ) async {
+      final ledger = await open(tester, tablet);
+      final food = (await read(
+        tester,
+        ledger.db.select(ledger.db.categories).get(),
+      )).firstWhere((c) => c.seedKey == 'food').id;
+      await tap(tester, find.text('Food'));
+      await tap(tester, find.text('7'));
+      await read(tester, ledger.mergeCategory(food, null));
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey);
+      final entry = (await entries(tester, ledger)).single;
+      expect(entry.amount, 700);
+      expect(entry.categoryId, isNull);
     });
   });
 

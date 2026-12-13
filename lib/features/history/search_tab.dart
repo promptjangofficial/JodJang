@@ -131,10 +131,10 @@ class _SearchTabState extends ConsumerState<SearchTab> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final c = context.colors;
-    final search = ref.watch(searchProvider);
     final wallets = ref.watch(allWalletsProvider).value ?? const <Wallet>[];
     final categories =
         ref.watch(allCategoriesProvider).value ?? const <CategoryRow>[];
+    final search = ref.watch(searchProvider).known(wallets, categories);
     final wallet = wallets.where((w) => w.id == search.walletId).firstOrNull;
     final category = categories
         .where((c) => c.id == search.categoryId)

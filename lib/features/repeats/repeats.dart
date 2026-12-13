@@ -15,6 +15,7 @@ import '../../ui/page_list.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import '../../ui/toast.dart';
+import '../../ui/wheel.dart';
 import '../entry/entry_form.dart';
 import 'confirm.dart';
 import 'reminders.dart';
@@ -46,21 +47,62 @@ class RepeatsTab extends ConsumerWidget {
       ],
       cards: [
         for (final r in repeats)
-          FlatCard(
-            onTap: () => showRepeatEditor(context, repeat: r),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.m,
-              vertical: Space.s,
-            ),
-            child: AmountRow(
-              mark: Art(repeatPicture(r), size: 42, tinted: true),
-              title: s.repeatTitle(r),
-              detail: '${s.rhythm(r.row.rhythm)}, ${s.dayName(r.next, today)}',
-              amount: Amount(r.amount, kind: r.row.kind),
+          _RepeatHold(
+            key: ValueKey(r.id),
+            repeat: r,
+            child: FlatCard(
+              onTap: () => showRepeatEditor(context, repeat: r),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.m,
+                vertical: Space.s,
+              ),
+              child: AmountRow(
+                mark: Art(repeatPicture(r), size: 42, tinted: true),
+                title: s.repeatTitle(r),
+                detail:
+                    '${s.rhythm(r.row.rhythm)}, ${s.dayName(r.next, today)}',
+                amount: Amount(r.amount, kind: r.row.kind),
+              ),
             ),
           ),
         AddCard(label: s.addRecurring, onTap: () => showRepeatEditor(context)),
       ],
+    );
+  }
+}
+
+/// Opens a wheel with what can be done with something that comes back when
+/// [child] is held.
+class _RepeatHold extends ConsumerWidget {
+  const _RepeatHold({super.key, required this.repeat, required this.child});
+
+  final Repeat repeat;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = Strings.of(context);
+    return WheelHold(
+      title: s.repeatTitle(repeat),
+      picture: repeatPicture(repeat),
+      actions: [
+        WheelAction(
+          picture: 'edit',
+          label: s.editItem,
+          onChosen: () => showRepeatEditor(context, repeat: repeat),
+        ),
+        WheelAction(
+          picture: 'skip',
+          label: s.skip,
+          onChosen: () => skipRepeat(context, ref, repeat),
+        ),
+        WheelAction(
+          picture: 'bin',
+          label: s.delete,
+          onChosen: () => removeRepeat(context, ref, repeat.id),
+        ),
+      ],
+      child: child,
     );
   }
 }
@@ -128,16 +170,19 @@ class DueCard extends ConsumerWidget {
               key: ValueKey(r.id),
               children: [
                 Expanded(
-                  child: Press(
-                    onTap: () => _open(context, r),
-                    style: PressStyle.marks,
-                    radius: Corner.s,
-                    child: AmountRow(
-                      mark: Art(repeatPicture(r), size: 42, tinted: true),
-                      title: s.repeatTitle(r),
-                      detail:
-                          '${s.dayName(r.next, today)}, ${s.repeatWallets(r)}',
-                      amount: Amount(r.amount, kind: r.row.kind),
+                  child: _RepeatHold(
+                    repeat: r,
+                    child: Press(
+                      onTap: () => _open(context, r),
+                      style: PressStyle.marks,
+                      radius: Corner.s,
+                      child: AmountRow(
+                        mark: Art(repeatPicture(r), size: 42, tinted: true),
+                        title: s.repeatTitle(r),
+                        detail:
+                            '${s.dayName(r.next, today)}, ${s.repeatWallets(r)}',
+                        amount: Amount(r.amount, kind: r.row.kind),
+                      ),
                     ),
                   ),
                 ),

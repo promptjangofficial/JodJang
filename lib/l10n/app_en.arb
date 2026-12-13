@@ -397,7 +397,7 @@
     }
   },
   "hideInstead": "Or keep it with its entries, out of sight:",
-  "sayHold": "Hold a wallet to change it.",
+  "sayHold": "Hold a wallet, a category or a budget to change it.",
   "filter": "Filter",
   "showEntries": "{count, plural, =0{Nothing fits} =1{Show 1 entry} other{Show {count} entries}}",
   "@showEntries": {
@@ -423,5 +423,34 @@
       }
     }
   },
-  "sayPick": "Hold an entry to select several."
+  "sayPick": "Hold an entry to select several.",
+  "skip": "Skip",
+  "categoryHidden": "Category hidden",
+  "categoryShown": "Category shown again",
+  "categoryRemoved": "Category deleted",
+  "categoryAndBudgetRemoved": "Category and its budget deleted",
+  "removeCategory": "Delete category",
+  "removeCategoryBody": "{count, plural, =1{1 entry is} other{{count} entries are}} in {name}. Which category should take them over?",
+  "@removeCategoryBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveDropsBudget": "Its budget will be deleted too.",
+  "removeWalletMoney": "{amount} is in {name}. Which wallet should take it over?",
+  "@removeWalletMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

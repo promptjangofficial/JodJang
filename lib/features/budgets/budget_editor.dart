@@ -5,6 +5,7 @@ import '../../art/pictures.dart';
 import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/entry_filter.dart';
+import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../money/money.dart';
@@ -14,8 +15,8 @@ import '../../ui/amount_field.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
-import '../wallets/wallet_editor.dart';
 
 /// Stands for all spending together, where a category has its own picture.
 const allSpendingPicture = 'wallet';
@@ -34,6 +35,27 @@ void showBudgetEditor(
   (_) => BudgetEditor(category: category, limit: limit),
   maxHeight: 420,
 );
+
+/// Removes a budget, with a way back. False when that could not be saved.
+Future<bool> removeBudget(
+  Strings s,
+  Ledger ledger,
+  String? categoryId,
+  Money limit,
+) async {
+  try {
+    await ledger.setBudget(categoryId, null);
+  } on Object {
+    showToast(s.saveFailed);
+    return false;
+  }
+  showToast(
+    s.budgetRemoved,
+    action: s.undo,
+    onAction: () => ledger.setBudget(categoryId, limit),
+  );
+  return true;
+}
 
 class BudgetEditor extends ConsumerStatefulWidget {
   const BudgetEditor({super.key, required this.category, this.limit});
@@ -55,26 +77,23 @@ class _BudgetEditorState extends ConsumerState<BudgetEditor> {
     super.dispose();
   }
 
-  /// Null removes the budget.
-  Future<void> _write(Money? limit) async {
+  Future<void> _close(
+    Future<bool> Function(Strings s, Ledger ledger) work,
+  ) async {
     if (_saving) return;
     _saving = true;
-    final s = Strings.of(context);
-    final ledger = ref.read(ledgerProvider);
-    final id = widget.category?.id;
+    final done = await work(Strings.of(context), ref.read(ledgerProvider));
+    _saving = false;
+    if (done && mounted) Navigator.pop(context);
+  }
+
+  Future<bool> _save(Strings s, Ledger ledger) async {
     try {
-      await ledger.setBudget(id, limit);
-      if (mounted) Navigator.pop(context);
-      if (limit == null) {
-        showToast(
-          s.budgetRemoved,
-          action: s.undo,
-          onAction: () => ledger.setBudget(id, widget.limit),
-        );
-      }
+      await ledger.setBudget(widget.category?.id, Money.tryParse(_amount.text));
+      return true;
     } on Object {
-      _saving = false;
       showToast(s.saveFailed);
+      return false;
     }
   }
 
@@ -149,14 +168,21 @@ class _BudgetEditorState extends ConsumerState<BudgetEditor> {
                   child: ChoiceTile(
                     icon: Icons.delete_outline_rounded,
                     label: s.removeBudget,
-                    onTap: () => _write(null),
+                    onTap: () => _close(
+                      (s, ledger) => removeBudget(
+                        s,
+                        ledger,
+                        widget.category?.id,
+                        widget.limit!,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ],
           ),
         ),
-        SaveBar(onSave: limit.isZero ? null : () => _write(limit)),
+        SaveBar(onSave: limit.isZero ? null : () => _close(_save)),
       ],
     );
   }

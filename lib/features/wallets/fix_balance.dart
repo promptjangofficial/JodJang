@@ -13,8 +13,8 @@ import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
-import 'wallet_editor.dart';
 
 void showFixBalance(BuildContext context, String walletId) =>
     showPanel<void>(context, (_) => FixBalance(id: walletId), maxHeight: 400);

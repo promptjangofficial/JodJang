@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
-import '../../theme/tokens.dart';
-import '../../ui/big_button.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/rename.dart';
+import '../../ui/take_over.dart';
 import '../../ui/toast.dart';
 import '../../ui/wheel.dart';
 import 'fix_balance.dart';
@@ -39,8 +39,13 @@ class WalletHold extends ConsumerWidget {
         WheelAction(
           picture: 'sell',
           label: s.rename,
-          onChosen: () =>
-              showPanel<void>(context, (_) => _Rename(wallet), maxHeight: 280),
+          onChosen: () => showRename(
+            context,
+            name: wallet.row.name,
+            shown: s.wallet(wallet.row),
+            longest: walletNameLength,
+            save: (name) => ledger.changeWallet(wallet.id, name: name),
+          ),
         ),
         WheelAction(
           picture: 'correction',
@@ -73,19 +78,19 @@ Future<void> setWalletHidden(
   bool hidden,
 ) async {
   try {
-    await ledger.changeWallet(wallet.id, hidden: hidden);
+    if (!await ledger.setWalletHidden(wallet.id, hidden: hidden)) return;
   } on Object {
     return showToast(s.saveFailed);
   }
   showToast(
     hidden ? s.walletHidden : s.walletShown,
     action: s.undo,
-    onAction: () => ledger.changeWallet(wallet.id, hidden: !hidden),
+    onAction: () => ledger.setWalletHidden(wallet.id, hidden: !hidden),
   );
 }
 
 /// Deletes a wallet right away when nothing is in it. Otherwise it asks where
-/// its entries go, so that none is ever lost.
+/// its entries and its money go, so that nothing is ever lost.
 Future<void> removeWallet(
   BuildContext context,
   Ledger ledger,
@@ -94,7 +99,7 @@ Future<void> removeWallet(
   final s = Strings.of(context);
   try {
     final uses = await ledger.walletUses(wallet.id);
-    if (uses > 0) {
+    if (uses > 0 || wallet.row.opening != 0) {
       if (!context.mounted) return;
       await showPanel<void>(
         context,
@@ -112,73 +117,6 @@ Future<void> removeWallet(
     action: s.undo,
     onAction: () => ledger.restoreWallet(wallet.id),
   );
-}
-
-class _Rename extends ConsumerStatefulWidget {
-  const _Rename(this.wallet);
-
-  final Wallet wallet;
-
-  @override
-  ConsumerState<_Rename> createState() => _RenameState();
-}
-
-class _RenameState extends ConsumerState<_Rename> {
-  late final _name = TextEditingController(text: widget.wallet.row.name);
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  bool get _ready => _name.text.trim().isNotEmpty;
-
-  Future<void> _save() async {
-    if (_saving || !_ready) return;
-    _saving = true;
-    final s = Strings.of(context);
-    try {
-      await ref
-          .read(ledgerProvider)
-          .changeWallet(widget.wallet.id, name: _name.text.trim());
-      if (mounted) Navigator.pop(context);
-    } on Object {
-      _saving = false;
-      showToast(s.saveFailed);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Strings.of(context);
-    return Column(
-      children: [
-        PanelHeader(title: s.rename, onClose: () => Navigator.pop(context)),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(Space.m),
-            children: [
-              TextField(
-                controller: _name,
-                autofocus: true,
-                maxLength: 40,
-                textCapitalization: TextCapitalization.words,
-                onChanged: (_) => setState(() {}),
-                onEditingComplete: _save,
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: s.wallet(widget.wallet.row),
-                ),
-              ),
-            ],
-          ),
-        ),
-        SaveBar(onSave: _ready ? _save : null),
-      ],
-    );
-  }
 }
 
 /// Asks which wallet takes over what is in this one.
@@ -235,86 +173,36 @@ class _MoveAndRemoveState extends ConsumerState<_MoveAndRemove> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final wallet = widget.wallet;
-    final body = context.type.bodyMedium;
     final into = _into;
-    return Column(
-      children: [
-        PanelHeader(
-          title: s.removeWallet,
-          onClose: () => Navigator.pop(context),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(Space.m),
-            children: [
-              Text(
-                s.removeWalletBody(widget.uses, s.wallet(wallet.row)),
-                style: body,
-              ),
-              const SizedBox(height: Space.m),
-              Wrap(
-                spacing: Space.s,
-                runSpacing: Space.s,
-                children: [
-                  for (final w in ref.watch(walletsProvider))
-                    if (w.id != wallet.id)
-                      ChoiceTile(
-                        picture: walletPicture(w.row.type),
-                        label: s.wallet(w.row),
-                        selected: w.id == into?.id,
-                        onTap: () => _choose(w),
-                      ),
-                ],
-              ),
-              if (into != null) ...[
-                const SizedBox(height: Space.m),
-                Text(
-                  wallet.row.hidden ? s.moveAddsToTotal : s.moveKeepsTotal,
-                  style: body,
-                ),
-                if (_between > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Space.s),
-                    child: Text(s.moveBetween(_between), style: body),
-                  ),
-              ],
-              if (!wallet.row.hidden) ...[
-                const SizedBox(height: Space.l),
-                Text(s.hideInstead, style: context.type.bodySmall),
-                const SizedBox(height: Space.s),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ChoiceTile(
-                    icon: Icons.visibility_off_outlined,
-                    label: s.hideWallet,
-                    onTap: () {
-                      setWalletHidden(
-                        s,
-                        ref.read(ledgerProvider),
-                        wallet,
-                        true,
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            Space.m,
-            Space.s,
-            Space.m,
-            MediaQuery.paddingOf(context).bottom + Space.m,
-          ),
-          child: BigButton(
-            label: s.moveAndRemove,
-            onTap: into == null ? null : () => _move(into),
-          ),
-        ),
+    return TakeOver(
+      title: s.removeWallet,
+      question: widget.uses == 0
+          ? s.removeWalletMoney(
+              '${wallet.balance.isNegative ? '−' : ''}฿${wallet.balance.abs.digits}',
+              s.wallet(wallet.row),
+            )
+          : s.removeWalletBody(widget.uses, s.wallet(wallet.row)),
+      choices: [
+        for (final w in ref.watch(walletsProvider))
+          if (w.id != wallet.id)
+            ChoiceTile(
+              picture: walletPicture(w.row.type),
+              label: s.wallet(w.row),
+              selected: w.id == into?.id,
+              onTap: () => _choose(w),
+            ),
       ],
+      notes: [
+        if (into != null) ...[
+          wallet.row.hidden ? s.moveAddsToTotal : s.moveKeepsTotal,
+          if (_between > 0) s.moveBetween(_between),
+        ],
+      ],
+      hide: s.hideWallet,
+      onHide: wallet.row.hidden
+          ? null
+          : () => setWalletHidden(s, ref.read(ledgerProvider), wallet, true),
+      onMove: into == null ? null : () => _move(into),
     );
   }
 }

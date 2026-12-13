@@ -30,6 +30,14 @@ class Search {
   bool get hasFilters =>
       range != allDays || walletId != null || categoryId != null;
 
+  /// Without a wallet or category that was deleted since it was chosen.
+  Search known(List<Wallet> wallets, List<CategoryRow> categories) => Search(
+    text: text,
+    range: range,
+    walletId: wallets.any((w) => w.id == walletId) ? walletId : null,
+    categoryId: categories.any((c) => c.id == categoryId) ? categoryId : null,
+  );
+
   /// The same thing for the database. Words are also looked up in the names of
   /// categories and wallets, as they are shown in the language of [s].
   EntryFilter filter(
@@ -38,8 +46,7 @@ class Search {
     required List<CategoryRow> categories,
   }) => EntryFilter(
     range: range,
-    // It may have been deleted since it was chosen.
-    walletId: wallets.any((w) => w.id == walletId) ? walletId : null,
+    walletId: walletId,
     categoryId: categoryId,
     words: [
       for (final word in text.trim().split(RegExp(r'\s+')))

@@ -88,6 +88,17 @@ class _EntryListState extends ConsumerState<EntryList> {
         : {..._picked, id};
   });
 
+  /// Lets go of what was deleted or changed elsewhere, so that nothing is
+  /// deleted that cannot be seen in this list.
+  Future<void> _prune() async {
+    if (_picked.isEmpty) return;
+    final filter = widget.filter;
+    final all = await ref.read(ledgerProvider).entryIds(filter);
+    if (!mounted || filter != widget.filter) return;
+    final left = _picked.intersection(all);
+    if (left.length != _picked.length) setState(() => _picked = left);
+  }
+
   /// All that fit, also those not read yet. Once more lets go of them.
   Future<void> _pickAll() async {
     final filter = widget.filter;
@@ -105,11 +116,13 @@ class _EntryListState extends ConsumerState<EntryList> {
     try {
       final gone = await ledger.deleteEntries(_picked);
       place?.onDeleted(gone.toSet());
-      showToast(
-        s.entriesDeleted(gone.length),
-        action: s.undo,
-        onAction: () => ledger.restoreEntries(gone),
-      );
+      if (gone.isNotEmpty) {
+        showToast(
+          s.entriesDeleted(gone.length),
+          action: s.undo,
+          onAction: () => ledger.restoreEntries(gone),
+        );
+      }
       if (mounted) setState(() => _picked = const {});
     } on Object {
       showToast(s.saveFailed);
@@ -126,9 +139,9 @@ class _EntryListState extends ConsumerState<EntryList> {
       // The bar is a place for the parrot, which looks once it is there.
       ref.read(parrotStageProvider).moved();
     }
-    final read = ref.watch(
-      entriesProvider((filter: widget.filter, limit: _limit)),
-    );
+    final query = (filter: widget.filter, limit: _limit);
+    ref.listen(entriesProvider(query), (_, _) => _prune());
+    final read = ref.watch(entriesProvider(query));
     // Day sums count income and expense only. They would be wrong for one
     // wallet, where transfers matter too, and empty for transfers.
     final sumsRead =

@@ -8,8 +8,8 @@ import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount_field.dart';
 import '../../ui/panel.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
-import '../wallets/wallet_editor.dart';
 import 'list.dart';
 
 /// The longest text one thing on the list can have.

@@ -9,12 +9,15 @@ import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount_field.dart';
-import '../../ui/big_button.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
 import 'manage_wallet.dart';
+
+/// The longest name a wallet can have.
+const walletNameLength = 40;
 
 void showWalletEditor(BuildContext context, {WalletRow? wallet}) {
   showPanel<void>(context, (_) => WalletEditor(wallet: wallet), maxHeight: 620);
@@ -102,7 +105,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
   });
 
   Future<void> _setHidden(bool hidden) => _write(
-    (ledger) => ledger.changeWallet(widget.wallet!.id, hidden: hidden),
+    (ledger) => ledger.setWalletHidden(widget.wallet!.id, hidden: hidden),
   );
 
   /// Closes first: what comes next may be another panel.
@@ -163,7 +166,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                     const SizedBox(height: Space.xs),
                     TextField(
                       controller: _name,
-                      maxLength: 40,
+                      maxLength: walletNameLength,
                       textCapitalization: TextCapitalization.words,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
@@ -237,22 +240,4 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
       ],
     );
   }
-}
-
-/// Save at the bottom of a panel, above the keyboard.
-class SaveBar extends StatelessWidget {
-  const SaveBar({super.key, required this.onSave});
-
-  final VoidCallback? onSave;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      Space.m,
-      Space.s,
-      Space.m,
-      MediaQuery.paddingOf(context).bottom + Space.m,
-    ),
-    child: BigButton(label: Strings.of(context).save, onTap: onSave),
-  );
 }
