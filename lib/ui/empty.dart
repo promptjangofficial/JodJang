@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../art/parrot.dart';
+import '../art/pictures.dart';
 import '../theme/tokens.dart';
 
-/// What a list shows before there is anything in it: the parrot on a perch,
-/// what belongs here and how to get started.
+/// What a list shows before there is anything in it: a blank receipt,
+/// what belongs here and how to get started. No parrot: there is only one, and
+/// it is already sitting somewhere on the page.
 class Empty extends StatelessWidget {
   const Empty({super.key, required this.title, required this.body});
 
@@ -16,7 +18,7 @@ class Empty extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: Space.m),
     child: Column(
       children: [
-        const PerchedParrot(size: 96, width: 150),
+        const Art('receipt', size: 72, tinted: true),
         const SizedBox(height: Space.s),
         Text(
           title,
