@@ -19,19 +19,20 @@ Spec: [Onyx.md](Onyx.md). Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 
 - [x] P0-1 Check tools: tablet, root, adb, agy, gh, Flutter
 - [x] P0-2 Wipe the old repo, add spec and plan
-- [ ] P0-3 New Flutter project with strict lints
-- [ ] P0-4 Theme: colours, type, spacing, motion, light/full effects switch
-- [ ] P0-5 Onyx surface: light, edge, optional blur
-- [ ] P0-6 Thai and English text
-- [ ] P0-7 App frame: bottom bar on phone, side rail on tablet
-- [ ] P0-8 One command to build, install and screenshot on the tablet
+- [x] P0-3 New Flutter project with strict lints
+- [x] P0-4 Theme: colours, type, spacing, motion, light/full effects switch
+- [x] P0-5 Onyx surface: light, edge, optional blur
+- [x] P0-6 Thai and English text
+- [x] P0-7 App frame: bottom bar on phone, side rail on tablet
+- [x] P0-8 One command to build, install and screenshot on the tablet
 
 ## Phase 1: Daily core
 
 Goal: use Onyx every day for real, without needing another app.
 
-- [ ] P1-1 Money type: whole satang, never floating point
+- [x] P1-1 Money type: whole satang, never floating point
 - [ ] P1-2 Database: wallets, categories, transactions, with tested upgrades
+  - Also save language and effects settings, which are only kept in memory so far
 - [ ] P1-3 First start goes straight to adding an entry, with a ready-made cash wallet
 - [ ] P1-4 Add expense, income, transfer with Onyx's own keypad (5 taps or fewer on phone)
 - [ ] P1-5 Tablet: keypad always open beside the history

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Everything that must pass before a commit.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+flutter gen-l10n
+dart format --output=none --set-exit-if-changed $(git ls-files -co --exclude-standard '*.dart')
+flutter analyze
+if grep -rnE 'Color\(0x|Colors\.' lib --include='*.dart' | grep -v '^lib/theme/'; then
+  echo "Colours belong in lib/theme/tokens.dart" >&2; exit 1
+fi
+flutter test

@@ -1,0 +1,21 @@
+{
+  "@@locale": "en",
+  "navHome": "Home",
+  "navHistory": "History",
+  "navWallets": "Wallets",
+  "navSettings": "Settings",
+  "addEntry": "Add entry",
+  "allWallets": "In all wallets",
+  "spentToday": "Spent today",
+  "spentThisMonth": "Spent this month",
+  "wallets": "Wallets",
+  "latest": "Latest",
+  "noEntriesTitle": "No entries yet",
+  "noEntriesBody": "Add what you spend or earn and it shows up here, day by day.",
+  "noWalletsTitle": "No wallets yet",
+  "noWalletsBody": "A wallet is any place you keep money: cash, a bank account or an e-wallet.",
+  "language": "Language",
+  "languageSystem": "Same as device",
+  "fullEffects": "Glass and light effects",
+  "fullEffectsBody": "Turn off if Onyx feels slow on this device."
+}

@@ -1,0 +1,21 @@
+{
+  "@@locale": "th",
+  "navHome": "หน้าแรก",
+  "navHistory": "ประวัติ",
+  "navWallets": "กระเป๋า",
+  "navSettings": "ตั้งค่า",
+  "addEntry": "เพิ่มรายการ",
+  "allWallets": "เงินรวมทุกกระเป๋า",
+  "spentToday": "ใช้ไปวันนี้",
+  "spentThisMonth": "ใช้ไปเดือนนี้",
+  "wallets": "กระเป๋า",
+  "latest": "ล่าสุด",
+  "noEntriesTitle": "ยังไม่มีรายการ",
+  "noEntriesBody": "เพิ่มรายรับหรือรายจ่าย แล้วรายการจะแสดงที่นี่เรียงตามวัน",
+  "noWalletsTitle": "ยังไม่มีกระเป๋า",
+  "noWalletsBody": "กระเป๋าคือที่ที่คุณเก็บเงิน เช่น เงินสด บัญชีธนาคาร หรือวอลเล็ต",
+  "language": "ภาษา",
+  "languageSystem": "ตามเครื่อง",
+  "fullEffects": "เอฟเฟกต์กระจกและแสง",
+  "fullEffectsBody": "ปิดได้ถ้ารู้สึกว่าแอปช้าบนเครื่องนี้"
+}

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Build, install and look at Onyx on the tablet.
+#   tool/tablet run [preview]     build (profile), install, start. "preview" uses sample data
+#   tool/tablet shot NAME         screenshot to build/shots/NAME.png
+#   tool/tablet rot portrait|landscape|auto
+#   tool/tablet phone             shrink the display to phone size
+#   tool/tablet restore           undo phone and rotation
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+SERIAL="${ONYX_DEVICE:-SERIAL}"
+ADB=("$ANDROID_HOME/platform-tools/adb" -s "$SERIAL")
+APP=com.promptjang.onyx
+"${ADB[@]}" get-state >/dev/null 2>&1 || { echo "Device $SERIAL not found. Set the tablet's USB mode to File transfer." >&2; exit 1; }
+sh_() { "${ADB[@]}" shell "$@"; }
+fix_home() { sh_ am force-stop com.miui.home; } # HyperOS keeps stale gesture zones after a size change
+
+case "${1:-}" in
+  run)
+    target=lib/main.dart; [ "${2:-}" = preview ] && target=lib/preview.dart
+    flutter build apk --profile --target-platform android-arm64 -t "$target"
+    "${ADB[@]}" install -r build/app/outputs/flutter-apk/app-profile.apk
+    sh_ input keyevent KEYCODE_WAKEUP
+    sh_ am force-stop $APP; sh_ am start -W -n $APP/.MainActivity | grep -E 'Status|TotalTime' ;;
+  shot) mkdir -p build/shots; "${ADB[@]}" exec-out screencap -p > "build/shots/${2:?name}.png"; echo "build/shots/$2.png" ;;
+  rot)
+    case "${2:-}" in
+      auto) sh_ settings put system accelerometer_rotation 1 ;;
+      portrait|landscape) sh_ settings put system accelerometer_rotation 0
+        sh_ settings put system user_rotation "$([ "$2" = landscape ] && echo 1 || echo 0)" ;;
+      *) echo "portrait, landscape or auto" >&2; exit 1 ;;
+    esac ;;
+  phone) sh_ wm size 1080x2340; sh_ wm density 420; fix_home ;;
+  restore) sh_ wm size reset; sh_ wm density reset; fix_home; sh_ settings put system accelerometer_rotation 1 ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
+esac
