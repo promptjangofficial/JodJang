@@ -751,8 +751,12 @@ class Ledger {
   static String _lower(String text) =>
       text.replaceAllMapped(RegExp('[A-Z]+'), (m) => m[0]!.toLowerCase());
 
-  /// Newest first, at most [limit].
-  Stream<List<Entry>> watchEntries(EntryFilter filter, {required int limit}) {
+  /// Newest first, at most [limit]. Or those with the largest amounts first.
+  Stream<List<Entry>> watchEntries(
+    EntryFilter filter, {
+    required int limit,
+    bool largest = false,
+  }) {
     final from = db.alias(db.wallets, 'f');
     final to = db.alias(db.wallets, 't');
     final query =
@@ -766,6 +770,7 @@ class Ledger {
           ])
           ..where(_matches(db.entries, filter))
           ..orderBy([
+            if (largest) OrderingTerm.desc(db.entries.amount),
             OrderingTerm.desc(db.entries.day),
             OrderingTerm.desc(db.entries.happenedAt),
             OrderingTerm.desc(db.entries.id),
@@ -803,6 +808,30 @@ class Ledger {
       },
     );
   }
+
+  /// Income and expense of every month that has either, the oldest first.
+  Stream<Map<Month, Totals>> watchMonths() => db
+      .customSelect(
+        '''
+        SELECT day / 100 AS month,
+          SUM(CASE kind WHEN 'income' THEN amount ELSE 0 END) AS income,
+          SUM(CASE kind WHEN 'expense' THEN amount ELSE 0 END) AS expense
+        FROM entries
+        WHERE deleted_at IS NULL AND kind IN ('income', 'expense')
+        GROUP BY month ORDER BY month
+        ''',
+        readsFrom: {db.entries},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final r in rows)
+            Month(r.read<int>('month')): (
+              income: Money(r.read<int>('income')),
+              expense: Money(r.read<int>('expense')),
+            ),
+        },
+      );
 
   /// Everything that fits, however many there are.
   Stream<Sum> watchSum(EntryFilter filter) {

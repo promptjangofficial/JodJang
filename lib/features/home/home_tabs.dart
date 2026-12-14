@@ -21,6 +21,7 @@ class OverviewTab extends ConsumerWidget {
   const OverviewTab({
     super.key,
     required this.onSpending,
+    required this.onMonth,
     required this.onHistory,
     required this.onBudgets,
     required this.onList,
@@ -28,6 +29,7 @@ class OverviewTab extends ConsumerWidget {
   });
 
   final VoidCallback onSpending;
+  final VoidCallback onMonth;
   final VoidCallback onHistory;
   final VoidCallback onBudgets;
   final VoidCallback onList;
@@ -44,7 +46,7 @@ class OverviewTab extends ConsumerWidget {
             HomeCard.scene => null,
             HomeCard.due =>
               ref.watch(dueProvider).isEmpty ? null : const DueCard(),
-            HomeCard.month => MonthCard(onTap: onSpending),
+            HomeCard.month => MonthCard(onTap: onMonth),
             HomeCard.list =>
               ref.watch(itemsProvider).value?.isNotEmpty ?? false
                   ? ListCard(onTap: onList)
@@ -83,6 +85,8 @@ class ReportTab extends ConsumerWidget {
       wide: [
         FlatCard(
           child: Row(
+            // One may have shrunk to fit.
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Figure(label: s.spent, money: totals.expense),

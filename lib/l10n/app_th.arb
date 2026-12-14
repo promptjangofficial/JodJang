@@ -264,5 +264,18 @@
   "homeWidgetBody": "วางปุ่มจดรายจ่าย รายรับ และโอนไว้บนหน้าจอหลัก โดยไม่แสดงยอดเงิน",
   "homeWidgetDone": "วางไว้บนหน้าจอหลักแล้ว",
   "homeWidgetByHand": "กดค้างที่ว่างบนหน้าจอหลัก แล้วเลือกวิดเจ็ต และ JodJang",
+  "summary": "สรุป",
+  "incomeAndSpending": "รายรับและรายจ่าย",
+  "monthBefore": "เดือนก่อนหน้า",
+  "monthAfter": "เดือนถัดไป",
+  "spentMore": "มากกว่า {days} อยู่ {amount}",
+  "spentLess": "น้อยกว่า {days} อยู่ {amount}",
+  "spentSame": "เท่ากับ {days}",
+  "more": "เพิ่มขึ้น {amount}",
+  "less": "ลดลง {amount}",
+  "noChange": "เท่าเดิม",
+  "biggest": "รายจ่ายก้อนใหญ่",
+  "nothingSpent": "ไม่มีรายจ่าย",
+  "monthInWords": "{month} รับ {income} จ่าย {expense}",
   "reminderBodyPlain": "ครบกำหนด {date}"
 }

@@ -25,12 +25,47 @@ Future<void> main() async {
   final db = AppDatabase(NativeDatabase.memory());
   final ledger = Ledger(db);
   await fillWithSamples(ledger);
+  await _fillMonthsBefore(ledger);
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
   }
   await startApp(db);
 }
+
+/// A year of older months, so that there is something to look back at.
+Future<void> _fillMonthsBefore(Ledger ledger) =>
+    ledger.db.transaction(() async {
+      final now = DateTime.now();
+      const monthly = [
+        ('home', 4500, 1),
+        ('bills', 870, 6),
+        ('phone', 599, 8),
+        ('food', 3100, 12),
+        ('groceries', 1900, 17),
+        ('transport', 940, 20),
+        ('shopping', 1600, 24),
+      ];
+      for (var back = 14; back >= 2; back--) {
+        Future<void> add(EntryKind kind, int baht, String category, int day) =>
+            ledger.addEntry(
+              EntryDraft(
+                kind: kind,
+                amount: Money.baht(baht),
+                walletId: 'seed-cash',
+                categoryId: 'seed-$category',
+                happenedAt: DateTime(now.year, now.month - back, day, 12),
+              ),
+            );
+        await add(EntryKind.income, 16000 + back * 5 % 4 * 900, 'salary', 4);
+        if (back % 5 == 0) await add(EntryKind.income, 6400, 'freelance', 15);
+        if (back % 4 == 0) await add(EntryKind.expense, 5200, 'travel', 22);
+        for (final (i, (category, baht, day)) in monthly.indexed) {
+          final more = (back * 7 + i * 3) % 5;
+          await add(EntryKind.expense, baht + baht * more ~/ 10, category, day);
+        }
+      }
+    });
 
 const _stress = bool.fromEnvironment('JODJANG_STRESS');
 

@@ -346,9 +346,14 @@ class EntryRowTile extends StatelessWidget {
     this.walletId,
     this.picked,
     this.onPick,
+    this.day,
   });
 
   final Entry entry;
+
+  /// The name of its day, said instead of the category and wallet where the
+  /// list itself does not say it.
+  final String? day;
 
   /// The wallet this list is about. A transfer then shows which way the money
   /// went for that wallet.
@@ -379,7 +384,7 @@ class EntryRowTile extends StatelessWidget {
             ? const _Check()
             : Art(entryPicture(entry), size: 42, tinted: true),
         title: s.entryTitle(entry),
-        detail: s.entryDetail(entry),
+        detail: day ?? s.entryDetail(entry),
         amount: Amount(entry.amount, kind: entry.row.kind, sign: sign),
       ),
     );

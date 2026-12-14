@@ -136,5 +136,22 @@ final categoryTotalsProvider = StreamProvider.autoDispose
           ref.watch(ledgerProvider).watchCategoryTotals(q.kind, q.range),
     );
 
+/// Income and expense of every month that has either.
+final monthsProvider = StreamProvider.autoDispose<Map<Month, Totals>>(
+  (ref) => ref.watch(ledgerProvider).watchMonths(),
+);
+
+/// The largest expenses of a stretch of time.
+final largestProvider = StreamProvider.autoDispose
+    .family<List<Entry>, DayRange>(
+      (ref, range) => ref
+          .watch(ledgerProvider)
+          .watchEntries(
+            EntryFilter(kind: EntryKind.expense, range: range),
+            limit: 5,
+            largest: true,
+          ),
+    );
+
 /// The one parrot of the app.
 final parrotStageProvider = Provider((_) => ParrotStage());

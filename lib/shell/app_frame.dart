@@ -23,6 +23,7 @@ import '../features/repeats/reminders.dart';
 import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
+import '../features/summary/summary_tab.dart';
 import '../features/wallets/wallet_editor.dart';
 import '../features/wallets/wallets_tab.dart';
 import '../l10n/gen/strings.dart';
@@ -84,7 +85,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   // Where these are among the tabs of Home.
   static const _listTab = 1;
   static const _spendingTab = 2;
-  static const _budgetsTab = 4;
+  static const _summaryTab = 4;
+  static const _budgetsTab = 5;
 
   /// What the parrot says next when it is tapped.
   int _remark = 0;
@@ -209,6 +211,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             label: s.tabOverview,
             builder: (_) => OverviewTab(
               onSpending: () => _go(Place.home, _spendingTab),
+              onMonth: () => _go(Place.home, _summaryTab),
               onHistory: () => _go(Place.history, 0),
               onBudgets: () => _go(Place.home, _budgetsTab),
               onList: () => _go(Place.home, _listTab),
@@ -225,6 +228,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               firstSub: 1,
               builder: (i) => ReportTab(kind: kind, period: periods[i]),
             ),
+          PlaceTab(label: s.summary, builder: (_) => const SummaryTab()),
           PlaceTab(label: s.budgets, builder: (_) => const BudgetsTab()),
           PlaceTab(label: s.recurring, builder: (_) => const RepeatsTab()),
         ];

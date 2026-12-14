@@ -7,6 +7,7 @@ import '../data/rhythm.dart';
 import '../data/wallet_type.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
+import '../money/money.dart';
 
 /// Words and icons for records, in the language of the app.
 extension Names on Strings {
@@ -132,6 +133,32 @@ extension Names on Strings {
         ? name(range.from)
         : '${name(range.from)} – ${name(range.to)}';
   }
+
+  /// The month with its year, counted the Thai way in Thai.
+  String monthName(Month month) {
+    final first = month.range.from.date;
+    final year = localeName == 'th' ? first.year + 543 : first.year;
+    return '${DateFormat('MMMM', localeName).format(first)} $year';
+  }
+
+  String shortMonth(Month month) =>
+      DateFormat('MMM', localeName).format(month.range.from.date);
+
+  /// Some or all days of one month: `1–15 Dec` or `December`.
+  String daysOfMonth(DayRange range) {
+    final whole = range == Month.of(range.from).range;
+    final name = DateFormat(
+      whole ? 'MMMM' : 'MMM',
+      localeName,
+    ).format(range.from.date);
+    if (whole) return name;
+    final (from, to) = (range.from.date.day, range.to.date.day);
+    return from == to ? '$from $name' : '$from–$to $name';
+  }
+
+  /// Short, for the side of a chart: `20K`.
+  String roundAmount(Money money) =>
+      NumberFormat.compact(locale: localeName).format(money.satang ~/ 100);
 
   String percent(double share) =>
       NumberFormat.percentPattern(localeName).format(share);

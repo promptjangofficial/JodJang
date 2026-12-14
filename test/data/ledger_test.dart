@@ -295,6 +295,46 @@ void main() {
     ]);
   });
 
+  test('sums per month leave out transfers and deleted entries', () async {
+    final bank = await ledger.addWallet(name: 'K', type: WalletType.bank);
+    Future<String> add(EntryKind kind, int baht, DateTime at, {String? to}) =>
+        ledger.addEntry(
+          EntryDraft(
+            kind: kind,
+            amount: Money.baht(baht),
+            walletId: 'seed-cash',
+            toWalletId: to,
+            happenedAt: at,
+          ),
+        );
+    await add(EntryKind.expense, 40, DateTime(2027));
+    await add(EntryKind.expense, 65, DateTime(2026, 12, 31));
+    await add(EntryKind.expense, 35, DateTime(2026, 12));
+    await add(EntryKind.income, 500, DateTime(2026, 12, 4));
+    await add(EntryKind.transfer, 999, DateTime(2026, 10), to: bank);
+    await ledger.deleteEntry(
+      await add(EntryKind.expense, 7, DateTime(2026, 9)),
+    );
+    final months = await ledger.watchMonths().first;
+    expect(months.keys, const [Month(202612), Month(202701)]);
+    expect(months[const Month(202612)], (
+      income: const Money.baht(500),
+      expense: const Money.baht(100),
+    ));
+
+    final largest = await ledger
+        .watchEntries(
+          const EntryFilter(kind: EntryKind.expense),
+          limit: 2,
+          largest: true,
+        )
+        .first;
+    expect(largest.map((e) => e.amount), const [
+      Money.baht(65),
+      Money.baht(40),
+    ]);
+  });
+
   test('budgets count this month only, and only what was spent', () async {
     final month = Period.month.around(Day.of(noon));
     Future<List<(String?, int, int)>> budgets() async => [

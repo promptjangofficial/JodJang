@@ -469,6 +469,73 @@
   "homeWidgetBody": "Puts buttons for a new expense, income or transfer on the home screen. They never show an amount.",
   "homeWidgetDone": "It is on the home screen now",
   "homeWidgetByHand": "Hold an empty spot on the home screen, then choose Widgets and JodJang",
+  "summary": "Summary",
+  "incomeAndSpending": "Income and spending",
+  "monthBefore": "Month before",
+  "monthAfter": "Month after",
+  "spentMore": "{amount} more than {days}",
+  "@spentMore": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "spentLess": "{amount} less than {days}",
+  "@spentLess": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "spentSame": "As much as {days}",
+  "@spentSame": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "more": "{amount} more",
+  "@more": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "less": "{amount} less",
+  "@less": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noChange": "No change",
+  "biggest": "Biggest expenses",
+  "nothingSpent": "Nothing was spent",
+  "monthInWords": "{month}: earned {income}, spent {expense}",
+  "@monthInWords": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "income": {
+        "type": "String"
+      },
+      "expense": {
+        "type": "String"
+      }
+    }
+  },
   "reminderBodyPlain": "Due {date}",
   "@reminderBodyPlain": {
     "placeholders": {

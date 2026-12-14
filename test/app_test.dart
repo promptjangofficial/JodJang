@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:jodjang/app.dart';
 import 'package:jodjang/art/parrot.dart';
 import 'package:jodjang/data/database.dart';
@@ -208,7 +209,10 @@ void main() {
         ('History', ['Spending', 'Income', 'Transfers']),
         ('Wallets', ['Categories']),
         ('Settings', ['Backup']),
-        ('Home', ['List', 'Spending', 'Income', 'Budgets', 'Recurring']),
+        (
+          'Home',
+          ['List', 'Spending', 'Income', 'Summary', 'Budgets', 'Recurring'],
+        ),
       ]) {
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
@@ -1656,6 +1660,119 @@ void main() {
       expect(byHand, findsOneWidget);
       await tap(tester, find.text('ไทย'));
       expect(widget.language, 'th');
+    });
+  });
+
+  group('the summary', () {
+    final now = DateTime.now();
+    final thisMonth = Month.of(Day.of(now));
+
+    Future<Ledger> start(
+      WidgetTester tester, {
+      Map<String, String> saved = const {},
+    }) async {
+      final ledger = await open(tester, phone, saved: saved);
+      Future<void> add(int back, int baht, String category, String note) =>
+          read(
+            tester,
+            ledger.addEntry(
+              EntryDraft(
+                kind: EntryKind.expense,
+                amount: Money.baht(baht),
+                walletId: 'seed-cash',
+                categoryId: 'seed-$category',
+                note: note,
+                happenedAt: DateTime(now.year, now.month - back),
+              ),
+            ),
+          );
+      await add(0, 300, 'food', 'Noodles');
+      await add(1, 100, 'food', 'Rice');
+      await add(1, 900, 'shopping', 'Shoes');
+      await add(8, 70, 'fun', 'Cinema');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('This month'));
+      return ledger;
+    }
+
+    Finder month(int back) => find.bySemanticsLabel(
+      RegExp(
+        '^${DateFormat('MMMM y').format(thisMonth.plus(-back).range.from.date)}:',
+      ),
+    );
+
+    testWidgets('compares a month with the one before it', (tester) async {
+      await start(tester);
+      expect(find.textContaining('฿700 less than '), findsOneWidget);
+      expect(find.text('฿200 more'), findsOneWidget);
+      expect(find.text('฿900 less'), findsOneWidget);
+      expect(find.text('Noodles', skipOffstage: false), findsOneWidget);
+      expect(find.text('Shoes', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('goes to the month that is tapped, and further back', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(tester, month(1));
+      expect(find.text('Shoes', skipOffstage: false), findsOneWidget);
+      // Nothing to hold it against, so each gets its share.
+      expect(find.text('90%'), findsOneWidget);
+      expect(find.textContaining('less'), findsNothing);
+
+      expect(month(8), findsNothing);
+      for (var i = 0; i < 7; i++) {
+        await tap(tester, find.bySemanticsLabel('Month before'));
+      }
+      expect(month(8), findsOneWidget);
+      expect(find.text('Cinema', skipOffstage: false), findsOneWidget);
+      expect(find.bySemanticsLabel('Month before'), findsNothing);
+    });
+
+    testWidgets('follows what is changed', (tester) async {
+      await start(tester);
+      await tap(tester, find.text('Noodles', skipOffstage: false));
+      await tap(tester, find.byTooltip('Delete'));
+      expect(find.textContaining('฿1,000 less than '), findsOneWidget);
+      expect(find.text('Noodles', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('lets go of a later month with its last entry', (tester) async {
+      final ledger = await start(tester);
+      final id = await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(55),
+            walletId: 'seed-cash',
+            note: 'Later',
+            happenedAt: DateTime(now.year, now.month + 3),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, find.bySemanticsLabel('Month after'));
+      }
+      expect(month(-3), findsOneWidget);
+      expect(find.text('Later', skipOffstage: false), findsOneWidget);
+      await read(tester, ledger.deleteEntry(id));
+      await tester.pumpAndSettle();
+      expect(month(-3), findsNothing);
+      expect(month(-1), findsNothing);
+      expect(find.text('Noodles', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('keeps hidden amounts to itself', (tester) async {
+      await start(tester, saved: {'hideAmounts': 'yes'});
+      expect(find.textContaining('฿••• less than '), findsOneWidget);
+      final texts = tester.widgetList<RichText>(
+        find.byType(RichText, skipOffstage: false),
+      );
+      for (final t in texts) {
+        expect(t.text.toPlainText(), isNot(matches(r'300|700|900|200|500')));
+      }
     });
   });
 
