@@ -360,7 +360,12 @@ class _ParrotLayerState extends State<ParrotLayer>
     final errand = _errand;
     _spot = null;
     await _flyTo(() => _feetAt(spot) ?? _last, spot.size);
-    if (!mounted || errand != _errand) return;
+    if (!mounted) return;
+    // A newer errand may be over already, without a flight of its own. Then
+    // this is still where it lands, or it would flap in the air for good.
+    if (errand != _errand && (_carrying || _held != null || _spot != null)) {
+      return;
+    }
     setState(() {
       _spot = spot;
       _facesLeft = _facing(spot);
