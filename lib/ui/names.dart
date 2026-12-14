@@ -106,6 +106,9 @@ extension Names on Strings {
     return dateName(day, today);
   }
 
+  /// Only `26 Dec`, where there is little room and the year is clear.
+  String shortDate(Day day) => DateFormat('d MMM', localeName).format(day.date);
+
   /// The date, also when it is today.
   String dateName(Day day, Day today) {
     final date = DateFormat('EEE d MMM', localeName).format(day.date);

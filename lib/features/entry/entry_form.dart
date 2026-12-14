@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/parrot.dart';
 import '../../art/parrot_stage.dart';
+import '../../data/card_bill.dart';
 import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
+import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
@@ -34,6 +36,7 @@ class EntryForm extends ConsumerStatefulWidget {
     this.entry,
     this.repeat,
     this.items,
+    this.bill,
     this.onClose,
     this.onDone,
   });
@@ -48,6 +51,9 @@ class EntryForm extends ConsumerStatefulWidget {
 
   /// What was ticked on the list, to be written down as one expense.
   final List<ItemRow>? items;
+
+  /// The card bill to pay, as a transfer to the card.
+  final CardBill? bill;
 
   /// Shows a close button.
   final VoidCallback? onClose;
@@ -100,7 +106,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   void initState() {
     super.initState();
     _open = ref.read(_newForms);
-    if (widget.entry == null && widget.repeat == null && widget.items == null) {
+    if (widget.entry == null &&
+        widget.repeat == null &&
+        widget.items == null &&
+        widget.bill == null) {
       _open.add(this);
     }
     final e = widget.entry;
@@ -120,6 +129,17 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           .where((c) => c.seedKey == 'groceries')
           .firstOrNull
           ?.id;
+    }
+    if (widget.bill case final bill?) {
+      _kind = EntryKind.transfer;
+      if (!bill.left.isZero) _amount = AmountInput.of(bill.left);
+      _toWallet = bill.walletId;
+      final last = ref.read(settingsProvider).lastWallet;
+      final from = [
+        for (final w in ref.read(walletsProvider))
+          if (w.row.type != WalletType.credit) w.id,
+      ];
+      _wallet = from.contains(last) ? last : from.firstOrNull;
     }
     if (widget.repeat case final r?) {
       _kind = r.row.kind;
@@ -148,7 +168,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           w.id == widget.entry?.row.walletId ||
           w.id == widget.entry?.row.toWalletId ||
           w.id == widget.repeat?.row.walletId ||
-          w.id == widget.repeat?.row.toWalletId)
+          w.id == widget.repeat?.row.toWalletId ||
+          w.id == widget.bill?.walletId)
         w,
   ];
 
@@ -316,10 +337,15 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         from != null &&
         (!transfer || to != null);
 
+    final billed = widget.bill == null
+        ? null
+        : wallets.where((w) => w.id == widget.bill!.walletId).firstOrNull;
     final header = PanelHeader(
       onClose: widget.onClose,
       title: widget.repeat != null
           ? s.confirm
+          : billed != null
+          ? s.cardBillOf(s.wallet(billed.row))
           : widget.entry == null
           ? s.addEntry
           : s.editEntry,

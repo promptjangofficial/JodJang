@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/card_bill.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -130,6 +131,47 @@ List<Reminder> remindersFor(
         ),
 ];
 
+/// The reminders for card bills: the one that is open, and the next one when
+/// something is on it already. What that will come to is not known yet.
+List<Reminder> remindersForCards(
+  List<Wallet> wallets,
+  List<CardBill> bills,
+  Day today,
+  Strings s, {
+  bool amounts = true,
+}) {
+  final cards = {
+    for (final w in wallets)
+      if (!w.row.hidden) w.id: w,
+  };
+  return [
+    for (final bill in bills)
+      if (cards[bill.walletId] case final card?)
+        if (card.terms.remindDays case final before?) ...[
+          if (!bill.left.isZero)
+            Reminder(
+              tag: 'card-${card.id}/${bill.due.number}',
+              day: bill.due.plusDays(-before),
+              title: s.cardBillOf(s.wallet(card.row)),
+              body: amounts
+                  ? s.reminderBody(
+                      '฿${bill.left.digits}',
+                      s.dateName(bill.due, today),
+                    )
+                  : s.reminderBodyPlain(s.dateName(bill.due, today)),
+            ),
+          if (!bill.later.isZero)
+            if (bill.next(card.terms) case final due?)
+              Reminder(
+                tag: 'card-${card.id}/${due.number}',
+                day: due.plusDays(-before),
+                title: s.cardBillOf(s.wallet(card.row)),
+                body: s.reminderBodyPlain(s.dateName(due, today)),
+              ),
+        ],
+  ];
+}
+
 Iterable<Day> _daysOf(Repeat r, Day today) sync* {
   var ahead = 0;
   for (final day in r.row.rhythm.daysFrom(Day(r.row.firstDay), r.next)) {
@@ -154,14 +196,19 @@ class _ReminderKeeperState extends ConsumerState<ReminderKeeper> {
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
-    if (ref.watch(repeatsProvider).value case final repeats?) {
+    if ((
+          ref.watch(repeatsProvider).value,
+          ref.watch(allWalletsProvider).value,
+          ref.watch(cardBillsProvider).value,
+        )
+        case (final repeats?, final wallets?, final bills?)) {
       final settings = ref.watch(settingsProvider);
-      final all = remindersFor(
-        repeats,
-        ref.watch(todayProvider),
-        s,
-        amounts: !settings.lock && !settings.hideAmounts,
-      );
+      final today = ref.watch(todayProvider);
+      final amounts = !settings.lock && !settings.hideAmounts;
+      final all = [
+        ...remindersFor(repeats, today, s, amounts: amounts),
+        ...remindersForCards(wallets, bills, today, s, amounts: amounts),
+      ];
       final now = jsonEncode(all);
       if (now != _set) {
         _set = now;

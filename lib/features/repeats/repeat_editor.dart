@@ -193,19 +193,9 @@ class _RepeatEditorState extends ConsumerState<RepeatEditor> {
                   ),
                 ),
                 label(s.remindMe),
-                ChipLine(
-                  children: [
-                    for (final days in const [0, 1, 3, 7, null])
-                      ChoiceTile(
-                        label: switch (days) {
-                          null => s.remindNever,
-                          0 => s.remindSameDay,
-                          final days => s.remindBefore(days),
-                        },
-                        selected: days == _remind,
-                        onTap: () => setState(() => _remind = days),
-                      ),
-                  ],
+                RemindPicker(
+                  days: _remind,
+                  onChanged: (days) => setState(() => _remind = days),
                 ),
                 if (!transfer) label(s.csvWallet),
                 WalletPicker(

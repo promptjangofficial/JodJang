@@ -11,6 +11,7 @@ import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import '../history/entry_list.dart';
 import '../home/scene.dart';
+import 'card_bills.dart';
 import 'fix_balance.dart';
 import 'wallet_editor.dart';
 
@@ -108,7 +109,10 @@ class WalletPage extends ConsumerWidget {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: EntryList(filter: EntryFilter(walletId: id)),
+              child: EntryList(
+                filter: EntryFilter(walletId: id),
+                head: hasBillCard(wallet) ? BillCard(wallet) : null,
+              ),
             ),
           ),
         ],

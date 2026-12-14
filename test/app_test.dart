@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -87,6 +87,8 @@ Future<Ledger> open(
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
+  // Or it would be tapped where it was before.
+  await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
@@ -503,6 +505,215 @@ void main() {
     await tap(tester, find.text('Save'));
     final wallets = await read(tester, ledger.watchWallets().first);
     expect(wallets.last.balance, const Money.baht(-300));
+  });
+
+  group('a credit card', () {
+    final now = DateTime.now();
+    final statement = now.subtract(const Duration(days: 4));
+    final due = now.add(const Duration(days: 11));
+    final date = DateFormat('d MMM').format(due);
+
+    Future<(Ledger, String)> start(
+      WidgetTester tester,
+      Size size, {
+      Reminders reminders = const Reminders(),
+      Map<String, String> saved = const {},
+    }) async {
+      final ledger = await open(
+        tester,
+        size,
+        reminders: reminders,
+        saved: saved,
+      );
+      final card = await read(
+        tester,
+        ledger.addWallet(
+          name: 'KTC',
+          type: WalletType.credit,
+          terms: (
+            limit: const Money.baht(30000),
+            statementDay: statement.day,
+            dueDay: due.day,
+            remindDays: 3,
+          ),
+        ),
+      );
+      for (final (daysAgo, baht) in [(6, 12000), (1, 500)]) {
+        await read(
+          tester,
+          ledger.addEntry(
+            EntryDraft(
+              kind: EntryKind.expense,
+              amount: Money.baht(baht),
+              walletId: card,
+              happenedAt: DateTime(now.year, now.month, now.day - daysAgo),
+            ),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      return (ledger, card);
+    }
+
+    Future<void> openCard(WidgetTester tester) async {
+      await tap(tester, find.text('Wallets').last);
+      await tap(tester, find.text('KTC').last);
+    }
+
+    /// The bar at the bottom would be in front of it otherwise.
+    Future<void> pay(WidgetTester tester) async {
+      final button = find.bySemanticsLabel('Pay: KTC');
+      await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('KTC bill'), findsOneWidget);
+    }
+
+    testWidgets('gets its days and limit in the editor', (tester) async {
+      final ledger = await open(tester, phone);
+      await tap(tester, find.text('Wallets').last);
+      await tap(tester, find.text('Add wallet'));
+      expect(find.text('Day the bill is made up'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'KTC');
+      await tap(tester, find.text('Credit card'));
+      await tester.enterText(find.byType(TextField).last, '30000');
+      await tap(tester, find.text('Choose').first);
+      await tap(tester, find.bySemanticsLabel('Day 17'));
+      await tap(tester, find.text('Choose'));
+      await tap(tester, find.bySemanticsLabel('Last day of the month'));
+      expect(find.text('Day 17'), findsOneWidget);
+      await tester.drag(
+        find.text('Day it has to be paid by'),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('1 day before'));
+      await tap(tester, find.text('Save'));
+      final wallet = (await read(tester, ledger.watchWallets().first)).last;
+      expect(wallet.terms, (
+        limit: const Money.baht(30000),
+        statementDay: 17,
+        dueDay: 31,
+        remindDays: 1,
+      ));
+
+      // Something else than a card has none of it.
+      await tap(tester, find.text('KTC').last);
+      await tap(tester, find.byTooltip('Edit wallet'));
+      await tap(tester, find.text('Bank'));
+      await tap(tester, find.text('Save'));
+      expect(
+        (await read(tester, ledger.watchWallets().first)).last.row.statementDay,
+        isNull,
+      );
+    });
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('is paid from its bill on a $name', (tester) async {
+        final (ledger, card) = await start(tester, size);
+        expect(find.text('Card bills due'), findsOneWidget);
+        expect(find.text(date), findsOneWidget);
+        await pay(tester);
+        await tap(tester, saveKey.last);
+        final paid = (await entries(tester, ledger)).first;
+        expect(paid.kind, EntryKind.transfer);
+        expect(paid.amount, 1200000);
+        expect((paid.walletId, paid.toWalletId), ('seed-cash', card));
+        expect(find.text('Card bills due'), findsNothing);
+
+        await openCard(tester);
+        expect(find.text('Nothing left to pay on this bill.'), findsOneWidget);
+        expect(find.text('฿500 will be on the next bill.'), findsOneWidget);
+        expect(find.text('฿29,500 of ฿30,000 left to use'), findsOneWidget);
+      });
+    }
+
+    testWidgets('is in sight when it is paid', (tester) async {
+      final (ledger, _) = await start(tester, phone);
+      for (final name in ['KBank', 'NEXT', 'BAAC', 'TrueMoney']) {
+        final id = await read(
+          tester,
+          ledger.addWallet(name: name, type: WalletType.bank),
+        );
+        // In front of the card.
+        await read(
+          tester,
+          (ledger.db.update(ledger.db.wallets)..where((w) => w.id.equals(id)))
+              .write(const WalletsCompanion(position: Value(0))),
+        );
+      }
+      await tester.pumpAndSettle();
+      await pay(tester);
+      final chips = find.widgetWithText(ChoiceTile, 'KTC');
+      expect(tester.widget<ChoiceTile>(chips.last).selected, isTrue);
+      expect(tester.getRect(chips.last).right, lessThan(phone.width));
+    });
+
+    testWidgets('says what is the least to pay', (tester) async {
+      await start(tester, phone);
+      await openCard(tester);
+      expect(find.textContaining('The least is about ฿960'), findsOneWidget);
+      expect(find.text('฿17,500 of ฿30,000 left to use'), findsOneWidget);
+    });
+
+    testWidgets('fits with large text on a small phone', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await start(tester, const Size(320, 600));
+      expect(tester.takeException(), isNull);
+      await pay(tester);
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.byTooltip('Close'));
+      await openCard(tester);
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.byTooltip('Edit wallet'));
+      await tap(tester, find.text('Day ${statement.day}'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reminds of the open bill and of the next', (tester) async {
+      final reminders = FakeReminders();
+      final (ledger, card) = await start(tester, phone, reminders: reminders);
+      expect(reminders.all, hasLength(2));
+      final first = reminders.all.first;
+      expect(first.title, 'KTC bill');
+      expect(first.body, contains('฿12,000'));
+      expect(first.day, Day.of(due).plusDays(-3));
+      expect(reminders.all.last.body, isNot(contains('฿')));
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.transfer,
+            amount: const Money.baht(12500),
+            walletId: 'seed-cash',
+            toWalletId: card,
+            happenedAt: now,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reminders.all, isEmpty);
+    });
+
+    testWidgets('hides its amounts', (tester) async {
+      final reminders = FakeReminders();
+      await start(
+        tester,
+        phone,
+        reminders: reminders,
+        saved: {'hideAmounts': 'yes'},
+      );
+      expect(reminders.all.first.body, isNot(contains('฿')));
+      await openCard(tester);
+      for (final t in tester.widgetList<RichText>(find.byType(RichText))) {
+        expect(
+          t.text.toPlainText(),
+          isNot(matches('12,000|30,000|17,500|960|500')),
+        );
+      }
+    });
   });
 
   testWidgets('a budget is set, used, changed and removed', (tester) async {

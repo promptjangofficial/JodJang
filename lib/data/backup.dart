@@ -46,8 +46,8 @@ class Backup {
 
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
-  /// comes back, 5 the list.
-  static const _version = 5;
+  /// comes back, 5 the list, 6 the days and limit of credit cards.
+  static const _version = 6;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -86,6 +86,10 @@ class Backup {
             'opening': w.opening,
             'position': w.position,
             'hidden': w.hidden,
+            'creditLimit': w.creditLimit,
+            'statementDay': w.statementDay,
+            'dueDay': w.dueDay,
+            'remindDays': w.remindDays,
             ..._times(w.createdAt, w.updatedAt),
           },
       ],
@@ -185,6 +189,10 @@ class Backup {
             opening: m['opening']! as int,
             position: m['position']! as int,
             hidden: m['hidden']! as bool,
+            creditLimit: _within(m['creditLimit'], 1),
+            statementDay: _within(m['statementDay'], 1, 31),
+            dueDay: _within(m['dueDay'], 1, 31),
+            remindDays: _within(m['remindDays'], 0, 31),
             createdAt: _time(m['createdAt']),
             updatedAt: _time(m['updatedAt']),
           ),
@@ -271,6 +279,14 @@ class Backup {
       // Wrong types, missing fields and unknown names all end up here.
       throw const NotABackup();
     }
+  }
+
+  static int? _within(Object? number, int least, [int? most]) {
+    final n = number as int?;
+    if (n != null && (n < least || (most != null && n > most))) {
+      throw const NotABackup();
+    }
+    return n;
   }
 
   static DateTime _time(Object? ms) =>

@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/backup.dart';
+import 'package:jodjang/data/card_bill.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
@@ -19,12 +21,22 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     ledger = Ledger(db);
     await fillWithSamples(ledger);
+    await ledger.addWallet(
+      name: 'KTC',
+      type: WalletType.credit,
+      terms: (
+        limit: const Money.baht(45000),
+        statementDay: 17,
+        dueDay: 2,
+        remindDays: 3,
+      ),
+    );
   });
   tearDown(() => db.close());
 
   Future<List<String>> summary(Ledger l) async => [
     for (final w in await l.watchWallets().first)
-      '${w.row.name} ${w.balance.satang}',
+      '${w.row.name} ${w.balance.satang} ${w.terms}',
     for (final e in await l.watchEntries(const EntryFilter(), limit: 999).first)
       '${e.row.id} ${e.row.day} ${e.row.happenedAt} ${e.row.kind.name} '
           '${e.amount.satang} ${e.category?.seedKey} ${e.row.note}',
@@ -50,7 +62,7 @@ void main() {
       ),
     );
     final backup = Backup.read(bytes);
-    expect(backup.walletCount, 5);
+    expect(backup.walletCount, 6);
     await backup.restoreTo(other);
     expect(await summary(Ledger(other)), await summary(ledger));
   });
@@ -70,12 +82,23 @@ void main() {
       (2, ['budgets', 'repeats', 'items']),
       (3, ['repeats', 'items']),
       (4, ['items']),
+      (5, <String>[]),
     ]) {
       final file = jsonDecode(
         utf8.decode(await Backup.write(db)),
       ) as Map<String, Object?>;
       file['version'] = version;
       missing.forEach(file.remove);
+      for (final w in file['wallets']! as List<Object?>) {
+        for (final key in [
+          'creditLimit',
+          'statementDay',
+          'dueDay',
+          'remindDays',
+        ]) {
+          (w! as Map).remove(key);
+        }
+      }
       final other = AppDatabase(NativeDatabase.memory());
       addTearDown(other.close);
       await fillWithSamples(Ledger(other));
@@ -89,8 +112,32 @@ void main() {
         await restored.watchRepeats().first,
         version < 4 ? isEmpty : isNotEmpty,
       );
-      expect(await restored.watchItems().first, isEmpty);
-      expect(await restored.watchWallets().first, hasLength(5));
+      expect(
+        await restored.watchItems().first,
+        version < 5 ? isEmpty : isNotEmpty,
+      );
+      final card = (await restored.watchWallets().first).last;
+      expect(card.row.name, 'KTC');
+      expect(card.terms, noTerms);
+    }
+  });
+
+  test('a card with impossible days or limit is refused', () async {
+    for (final (key, value) in [
+      ('creditLimit', 0),
+      ('statementDay', 32),
+      ('dueDay', 0),
+      ('remindDays', -1),
+    ]) {
+      final file = jsonDecode(
+        utf8.decode(await Backup.write(db)),
+      ) as Map<String, Object?>;
+      ((file['wallets']! as List<Object?>).last! as Map)[key] = value;
+      expect(
+        () => Backup.read(utf8.encode(jsonEncode(file))),
+        throwsA(isA<NotABackup>()),
+        reason: key,
+      );
     }
   });
 

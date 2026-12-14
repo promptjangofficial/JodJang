@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/card_bill.dart';
 import '../../data/database.dart';
 import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
@@ -14,6 +15,8 @@ import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../repeats/repeats.dart';
+import 'day_of_month.dart';
 import 'manage_wallet.dart';
 
 /// The longest name a wallet can have.
@@ -65,7 +68,31 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
   void dispose() {
     _name.dispose();
     _amount.dispose();
+    _limit.dispose();
     super.dispose();
+  }
+
+  late final _limit = TextEditingController(
+    text: switch (widget.wallet?.creditLimit) {
+      null => '',
+      final limit => Money(limit).digits,
+    },
+  );
+  late int? _statementDay = widget.wallet?.statementDay;
+  late int? _dueDay = widget.wallet?.dueDay;
+  late int? _remind = _hasDays ? widget.wallet?.remindDays : 3;
+
+  bool get _hasDays => _statementDay != null && _dueDay != null;
+
+  CardTerms get _terms {
+    if (_type != WalletType.credit) return noTerms;
+    final limit = Money.tryParse(_limit.text) ?? Money.zero;
+    return (
+      limit: limit.isZero ? null : limit,
+      statementDay: _statementDay,
+      dueDay: _dueDay,
+      remindDays: _hasDays ? _remind : null,
+    );
   }
 
   bool _saving = false;
@@ -75,12 +102,17 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
       (_wasNegative && widget.wallet?.type == _type);
 
   /// Writes once, however often the button is tapped, then closes.
-  Future<void> _write(Future<void> Function(Ledger ledger) work) async {
+  Future<void> _write(
+    Future<void> Function(Ledger ledger) work, {
+    bool ask = false,
+  }) async {
     if (_saving) return;
     _saving = true;
     final s = Strings.of(context);
     try {
       await work(ref.read(ledgerProvider));
+      // Asked while the panel is still there, so it is clear what it is for.
+      if (ask && mounted) await askForReminders(context, ref);
       if (mounted) Navigator.pop(context);
     } on Object {
       _saving = false;
@@ -98,11 +130,17 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
         name: name.isEmpty ? null : name,
         type: _type,
         opening: opening,
+        terms: _terms,
       );
     } else {
-      await ledger.addWallet(name: name, type: _type, opening: opening);
+      await ledger.addWallet(
+        name: name,
+        type: _type,
+        opening: opening,
+        terms: _terms,
+      );
     }
-  });
+  }, ask: _terms.remindDays != null);
 
   Future<void> _setHidden(bool hidden) => _write(
     (ledger) => ledger.setWalletHidden(widget.wallet!.id, hidden: hidden),
@@ -200,6 +238,49 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                     }, style: label),
                     const SizedBox(height: Space.xs),
                     AmountField(controller: _amount),
+                    if (_type == WalletType.credit) ...[
+                      const SizedBox(height: Space.m),
+                      Text(s.creditLimit, style: label),
+                      const SizedBox(height: Space.xs),
+                      AmountField(controller: _limit),
+                      const SizedBox(height: Space.m),
+                      DayOfMonthField(
+                        label: s.statementDay,
+                        day: _statementDay,
+                        onChanged: (day) => setState(() => _statementDay = day),
+                      ),
+                      const SizedBox(height: Space.m),
+                      DayOfMonthField(
+                        label: s.dueDay,
+                        day: _dueDay,
+                        onChanged: (day) => setState(() => _dueDay = day),
+                      ),
+                      const SizedBox(height: Space.s),
+                      Text(s.cardDaysBody, style: label),
+                    ],
+                  ],
+                ),
+              ),
+              if (_type == WalletType.credit && _hasDays) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.m,
+                    Space.m,
+                    Space.m,
+                    Space.xs,
+                  ),
+                  child: Text(s.remindMe, style: label),
+                ),
+                RemindPicker(
+                  days: _remind,
+                  onChanged: (days) => setState(() => _remind = days),
+                ),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     // At least one wallet has to stay in use.
                     if (wallet != null &&
                         (wallet.hidden ||

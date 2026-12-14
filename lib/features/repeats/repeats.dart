@@ -9,6 +9,7 @@ import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
 import '../../ui/amount_row.dart';
 import '../../ui/card.dart';
+import '../../ui/chip.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
@@ -135,6 +136,33 @@ class _RemindersOff extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// How many days ahead to remind, or not at all.
+class RemindPicker extends StatelessWidget {
+  const RemindPicker({super.key, required this.days, required this.onChanged});
+
+  final int? days;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    return ChipLine(
+      children: [
+        for (final choice in const [0, 1, 3, 7, null])
+          ChoiceTile(
+            label: switch (choice) {
+              null => s.remindNever,
+              0 => s.remindSameDay,
+              final days => s.remindBefore(days),
+            },
+            selected: choice == days,
+            onTap: () => onChanged(choice),
+          ),
+      ],
     );
   }
 }

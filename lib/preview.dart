@@ -26,11 +26,44 @@ Future<void> main() async {
   final ledger = Ledger(db);
   await fillWithSamples(ledger);
   await _fillMonthsBefore(ledger);
+  await _addCard(ledger);
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
   }
   await startApp(db);
+}
+
+/// A credit card with an open bill.
+Future<void> _addCard(Ledger ledger) async {
+  final now = DateTime.now();
+  final card = await ledger.addWallet(
+    name: 'KTC',
+    type: WalletType.credit,
+    terms: (
+      limit: const Money.baht(45000),
+      statementDay: now.subtract(const Duration(days: 4)).day,
+      dueDay: now.add(const Duration(days: 11)).day,
+      remindDays: 3,
+    ),
+  );
+  for (final (daysAgo, baht, category, note) in [
+    (16, 4290, 'shopping', 'Shopee'),
+    (9, 1350, 'fuel', 'PTT'),
+    (6, 890, 'food', 'ชาบู'),
+    (2, 640, 'groceries', 'Lotus'),
+  ]) {
+    await ledger.addEntry(
+      EntryDraft(
+        kind: EntryKind.expense,
+        amount: Money.baht(baht),
+        walletId: card,
+        categoryId: 'seed-$category',
+        note: note,
+        happenedAt: DateTime(now.year, now.month, now.day - daysAgo, 12),
+      ),
+    );
+  }
 }
 
 /// A year of older months, so that there is something to look back at.

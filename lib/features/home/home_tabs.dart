@@ -10,12 +10,13 @@ import '../../ui/page_list.dart';
 import '../budgets/budgets.dart';
 import '../list/list.dart';
 import '../repeats/repeats.dart';
+import '../wallets/card_bills.dart';
 import 'home_cards.dart';
 import 'scene.dart';
 
 /// The cards on the home page. The page is drawn from a list of these, so
 /// re-ordering only has to change the list.
-enum HomeCard { scene, due, month, list, budgets, spending, latest }
+enum HomeCard { scene, due, bills, month, list, budgets, spending, latest }
 
 class OverviewTab extends ConsumerWidget {
   const OverviewTab({
@@ -46,6 +47,8 @@ class OverviewTab extends ConsumerWidget {
             HomeCard.scene => null,
             HomeCard.due =>
               ref.watch(dueProvider).isEmpty ? null : const DueCard(),
+            HomeCard.bills =>
+              ref.watch(openBillsProvider).isEmpty ? null : const BillsCard(),
             HomeCard.month => MonthCard(onTap: onMonth),
             HomeCard.list =>
               ref.watch(itemsProvider).value?.isNotEmpty ?? false

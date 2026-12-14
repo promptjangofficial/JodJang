@@ -543,5 +543,89 @@
         "type": "String"
       }
     }
-  }
+  },
+  "creditLimit": "Credit limit, if you want to see what is left",
+  "statementDay": "Day the bill is made up",
+  "dueDay": "Day it has to be paid by",
+  "dayOfMonth": "Day {day}",
+  "@dayOfMonth": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "lastDay": "Last day of the month",
+  "chooseDay": "Choose",
+  "cardDaysBody": "Both are on the bill of your card. With them the app shows what to pay and when.",
+  "cardBill": "Card bill",
+  "cardBills": "Card bills due",
+  "cardBillOf": "{card} bill",
+  "@cardBillOf": {
+    "placeholders": {
+      "card": {
+        "type": "String"
+      }
+    }
+  },
+  "leftToPay": "Left to pay",
+  "billedOn": "{amount} billed on {day}",
+  "@billedOn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "billPaidPart": "{amount} paid",
+  "@billPaidPart": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billPaid": "Nothing left to pay on this bill.",
+  "billLater": "{amount} will be on the next bill.",
+  "@billLater": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billMinimum": "The least is about {amount} more. When a bill is not paid in full, interest of up to 16% a year counts from the day of each purchase.",
+  "@billMinimum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "creditLeft": "{amount} of {limit} left to use",
+  "@creditLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "creditOver": "{amount} over the limit of {limit}",
+  "@creditOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "payBill": "Pay"
 }

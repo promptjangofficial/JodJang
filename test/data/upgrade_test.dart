@@ -43,6 +43,7 @@ void main() {
       (await ledger.watchWallets().first).single.balance,
       const Money(3750),
     );
+    expect((await ledger.watchWallets().first).single.row.dueDay, isNull);
     expect(await ledger.preferences(), {'language': 'th'});
     await ledger.setBudget('seed-food', const Money.baht(100));
     final budget = (await ledger.watchBudgets(allDays).first).single;

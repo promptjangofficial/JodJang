@@ -28,7 +28,7 @@ import '../entry/open_entry.dart';
 ///
 /// Holding one starts choosing several, to delete them at once.
 class EntryList extends ConsumerStatefulWidget {
-  const EntryList({super.key, required this.filter, this.empty});
+  const EntryList({super.key, required this.filter, this.empty, this.head});
 
   final EntryFilter filter;
 
@@ -38,6 +38,9 @@ class EntryList extends ConsumerStatefulWidget {
 
   /// Shown when nothing fits, instead of how to get started.
   final Empty? empty;
+
+  /// Scrolls along above the entries.
+  final Widget? head;
 
   @override
   ConsumerState<EntryList> createState() => _EntryListState();
@@ -155,11 +158,18 @@ class _EntryListState extends ConsumerState<EntryList> {
       _sums = sums;
     }
     final entries = _entries;
+    final head = widget.head == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: CardPage.gap),
+            child: widget.head,
+          );
     if (entries == null) return const SizedBox.shrink();
     if (entries.isEmpty) {
       return ListView(
         padding: pageInsets(context),
         children: [
+          ?head,
           FlatCard(
             child:
                 widget.empty ??
@@ -184,9 +194,10 @@ class _EntryListState extends ConsumerState<EntryList> {
         padding: picking
             ? room + const EdgeInsets.only(bottom: _PickBar.height + Space.s)
             : room,
-        itemCount: days.length,
+        itemCount: days.length + (head == null ? 0 : 1),
         itemBuilder: (context, i) {
-          final (day, list) = days[i];
+          if (head != null && i == 0) return head;
+          final (day, list) = days[head == null ? i : i - 1];
           final sum = _sums[day];
           final net = sum == null ? Money.zero : sum.income - sum.expense;
           return Padding(

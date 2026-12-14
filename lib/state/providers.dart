@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../art/parrot_stage.dart';
+import '../data/card_bill.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/entry_filter.dart';
@@ -63,6 +64,11 @@ final bandsProvider = Provider<List<Wallet>>(
   (ref) =>
       [...ref.watch(walletsProvider)]
         ..sort((a, b) => b.balance.satang.compareTo(a.balance.satang)),
+);
+
+/// The last bill of every credit card, hidden ones included.
+final cardBillsProvider = StreamProvider<List<CardBill>>(
+  (ref) => ref.watch(ledgerProvider).watchCardBills(ref.watch(todayProvider)),
 );
 
 final totalProvider = Provider<Money>(

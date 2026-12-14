@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../money/entry_kind.dart';
 import '../money/money.dart';
+import 'card_bill.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
@@ -18,6 +19,18 @@ class Wallet {
   final Money balance;
 
   String get id => row.id;
+
+  CardTerms get terms => row.type == WalletType.credit
+      ? (
+          limit: switch (row.creditLimit) {
+            final limit? => Money(limit),
+            null => null,
+          },
+          statementDay: row.statementDay,
+          dueDay: row.dueDay,
+          remindDays: row.remindDays,
+        )
+      : noTerms;
 }
 
 /// An entry together with the wallets and category it points to.
@@ -243,6 +256,7 @@ class Ledger {
     required String name,
     required WalletType type,
     Money opening = Money.zero,
+    CardTerms terms = noTerms,
   }) async {
     final id = _uuid.v7();
     final now = _now();
@@ -259,6 +273,10 @@ class Ledger {
               type: type,
               opening: Value(opening.satang),
               position: last.read<int>('p') + 1,
+              creditLimit: Value(terms.limit?.satang),
+              statementDay: Value(terms.statementDay),
+              dueDay: Value(terms.dueDay),
+              remindDays: Value(terms.remindDays),
               createdAt: now,
               updatedAt: now,
             ),
@@ -267,19 +285,94 @@ class Ledger {
     return id;
   }
 
-  /// Leaves out what is null. [name] replaces a translated name for good.
+  /// The last bill of every credit card whose days are known.
+  Stream<List<CardBill>> watchCardBills(Day today) => db
+      .customSelect(
+        '''
+        SELECT w.id, w.opening, w.statement_day, w.due_day, e.day,
+          SUM(CASE WHEN e.to_wallet_id = w.id OR e.kind IN ('income', 'correctionUp')
+              THEN e.amount ELSE 0 END) AS came,
+          SUM(CASE WHEN e.to_wallet_id = w.id OR e.kind IN ('income', 'correctionUp')
+              THEN 0 ELSE e.amount END) AS went,
+          SUM(CASE WHEN e.to_wallet_id = w.id THEN e.amount ELSE 0 END) AS paid
+        FROM wallets w
+        LEFT JOIN entries e ON e.deleted_at IS NULL
+          AND (e.wallet_id = w.id OR e.to_wallet_id = w.id)
+        WHERE w.deleted_at IS NULL AND w.type = 'credit'
+          AND w.statement_day IS NOT NULL AND w.due_day IS NOT NULL
+        GROUP BY w.id, e.day
+        ORDER BY w.position, w.created_at, w.id
+        ''',
+        readsFrom: {db.wallets, db.entries},
+      )
+      .watch()
+      .map((rows) {
+        final cards = <String, List<QueryRow>>{};
+        for (final r in rows) {
+          (cards[r.read<String>('id')] ??= []).add(r);
+        }
+        return [
+          for (final MapEntry(key: id, value: days) in cards.entries)
+            _bill(id, days, today),
+        ];
+      });
+
+  static CardBill _bill(String id, List<QueryRow> days, Day today) {
+    final statementDay = days.first.read<int>('statement_day');
+    final statement = lastStatement(statementDay, today);
+    var then = days.first.read<int>('opening');
+    var now = then;
+    var paid = 0;
+    for (final r in days) {
+      final day = r.read<int?>('day');
+      if (day == null || day > today.number) continue;
+      final change = r.read<int>('came') - r.read<int>('went');
+      now += change;
+      if (day <= statement.number) {
+        then += change;
+      } else {
+        paid += r.read<int>('paid');
+      }
+    }
+    return CardBill(
+      walletId: id,
+      statement: statement,
+      due: dueAfter(
+        statement,
+        statementDay: statementDay,
+        dueDay: days.first.read('due_day'),
+      ),
+      billed: Money(then < 0 ? -then : 0),
+      paid: Money(paid),
+      owed: Money(now < 0 ? -now : 0),
+    );
+  }
+
+  /// Leaves out what is null. [name] replaces a translated name for good,
+  /// [terms] all that was known about a card.
   Future<void> changeWallet(
     String id, {
     String? name,
     WalletType? type,
     Money? opening,
     bool? hidden,
+    CardTerms? terms,
   }) => (db.update(db.wallets)..where((w) => w.id.equals(id))).write(
     WalletsCompanion(
       name: Value.absentIfNull(name),
       type: Value.absentIfNull(type),
       opening: Value.absentIfNull(opening?.satang),
       hidden: Value.absentIfNull(hidden),
+      creditLimit: terms == null
+          ? const Value.absent()
+          : Value(terms.limit?.satang),
+      statementDay: terms == null
+          ? const Value.absent()
+          : Value(terms.statementDay),
+      dueDay: terms == null ? const Value.absent() : Value(terms.dueDay),
+      remindDays: terms == null
+          ? const Value.absent()
+          : Value(terms.remindDays),
       updatedAt: Value(_now()),
     ),
   );

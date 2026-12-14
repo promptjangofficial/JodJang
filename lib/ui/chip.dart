@@ -66,8 +66,9 @@ class ChoiceTile extends StatelessWidget {
   }
 }
 
-/// Chips in one line that scrolls sideways when they do not fit.
-class ChipLine extends StatelessWidget {
+/// Chips in one line that scrolls sideways when they do not fit. Opens with
+/// the chosen one in sight.
+class ChipLine extends StatefulWidget {
   const ChipLine({super.key, required this.children, this.edge = Space.m});
 
   final List<Widget> children;
@@ -76,17 +77,52 @@ class ChipLine extends StatelessWidget {
   final double edge;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: EdgeInsets.symmetric(horizontal: edge),
-    child: Row(
-      children: [
-        for (final (i, child) in children.indexed)
-          Padding(
-            padding: EdgeInsets.only(left: i == 0 ? 0 : Space.s),
-            child: child,
-          ),
-      ],
-    ),
-  );
+  State<ChipLine> createState() => _ChipLineState();
+}
+
+class _ChipLineState extends State<ChipLine> {
+  final _line = ScrollController();
+  final _chosen = GlobalKey();
+
+  /// The one chosen at first. The key stays there, or what a chip is in the
+  /// middle of would move to another one.
+  late final int _first;
+
+  @override
+  void initState() {
+    super.initState();
+    _first = widget.children.indexWhere((c) => c is ChoiceTile && c.selected);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chip = _chosen.currentContext?.findRenderObject();
+      // Only this line: the page around it stays where it is.
+      if (chip != null && _line.hasClients) {
+        _line.position.ensureVisible(chip, alignment: 0.5).ignore();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _line.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      controller: _line,
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: widget.edge),
+      child: Row(
+        children: [
+          for (final (i, child) in widget.children.indexed)
+            Padding(
+              key: i == _first ? _chosen : null,
+              padding: EdgeInsets.only(left: i == 0 ? 0 : Space.s),
+              child: child,
+            ),
+        ],
+      ),
+    );
+  }
 }

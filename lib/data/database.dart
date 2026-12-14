@@ -33,6 +33,17 @@ class Wallets extends Table with Record {
   IntColumn get position => integer()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
 
+  /// For a credit card: the most that can be owed, in satang.
+  IntColumn get creditLimit => integer().nullable()();
+
+  /// For a credit card: the day of the month its bill is made up, and the one
+  /// it has to be paid by. 31 is the last day of a shorter month.
+  IntColumn get statementDay => integer().nullable()();
+  IntColumn get dueDay => integer().nullable()();
+
+  /// How many days before that to remind. Null for never.
+  IntColumn get remindDays => integer().nullable()();
+
   /// Only a wallet that nothing points to any more can be deleted.
   DateTimeColumn get deletedAt => dateTime().nullable()();
 }
@@ -174,7 +185,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -192,6 +203,12 @@ class AppDatabase extends _$AppDatabase {
           m.addColumn(schema.wallets, schema.wallets.deletedAt),
       from5To6: (m, schema) =>
           m.addColumn(schema.categories, schema.categories.deletedAt),
+      from6To7: (m, schema) async {
+        await m.addColumn(schema.wallets, schema.wallets.creditLimit);
+        await m.addColumn(schema.wallets, schema.wallets.statementDay);
+        await m.addColumn(schema.wallets, schema.wallets.dueDay);
+        await m.addColumn(schema.wallets, schema.wallets.remindDays);
+      },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

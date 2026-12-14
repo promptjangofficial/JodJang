@@ -32,6 +32,8 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-14 | Hidden amounts are dots of one length everywhere. Bars, jars and percentages stay, and so does an amount the user opens to edit. |
 | 2026-12-15 | The widget only opens the form and never shows an amount, because anyone can see a home screen. A half-typed entry is kept when it is tapped. There are two sizes to pick from, because Xiaomi's home screen cannot resize widgets. |
 | 2026-12-15 | A month that is still running is compared with the same days of the month before, because a month that has just begun would always look cheap. More and less are said in the same colours. |
+| 2026-12-15 | The rules for debts are in [docs/thai-debt-rules.md](docs/thai-debt-rules.md), with what was read at the source and what was only reported. They change often: look again before each task of phase 4. |
+| 2026-12-15 | A card bill is what was owed at the end of its statement day, less what was moved onto the card since. A refund is not a payment. The least to pay is an estimate, and the app says so. |
 
 ## Phase 0: Foundation
 
@@ -102,6 +104,8 @@ Asked for by the owner: most things are still hard to edit or manage.
 
 ## Phase 3: Slip import
 
+On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4 comes before it.
+
 - [ ] P3-1 Collect real slips (K PLUS, TrueMoney, NEXT) and write down what each contains
 - [ ] P3-2 Receive images from the share sheet and the photo picker
 - [ ] P3-3 Read the slip QR: bank and reference number
@@ -111,7 +115,7 @@ Asked for by the owner: most things are still hard to edit or manage.
 
 ## Phase 4: Credit and debt
 
-- [ ] P4-1 Credit card: limit, statement date, due date
+- [x] P4-1 Credit card: limit, statement day and due day; the open bill on Home and on the card's page, paid with one transfer, with a reminder
 - [ ] P4-2 Installments: 0%, flat and reducing rate; extra principal payments
 - [ ] P4-3 Loans: personal, vehicle, student; remaining principal and payoff progress
 - [ ] P4-4 People: lent, borrowed, partial paybacks
