@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The few words that Android shows without the app. Those that the app has
+     too are the same as in lib/l10n, see test/android_test.dart. -->
+<resources>
+    <string name="add_entry">Add entry</string>
+    <string name="expense">Expense</string>
+    <string name="income">Income</string>
+    <string name="transfer">Transfer</string>
+    <string name="widget_body">Add an expense, income or transfer from the home screen</string>
+</resources>

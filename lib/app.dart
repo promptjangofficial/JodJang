@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
+import 'features/entry/quick_add.dart';
 import 'features/lock/device_lock.dart';
 import 'features/lock/lock.dart';
 import 'features/lock/lock_gate.dart';
@@ -24,6 +25,7 @@ Future<void> startApp(
   AppDatabase db, {
   Reminders reminders = const Reminders(),
   DeviceLock lock = const AndroidDeviceLock(),
+  QuickAdd quickAdd = const AndroidQuickAdd(),
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
@@ -36,6 +38,7 @@ Future<void> startApp(
         savedSettingsProvider.overrideWithValue(settings),
         remindersProvider.overrideWithValue(reminders),
         deviceLockProvider.overrideWithValue(lock),
+        quickAddProvider.overrideWithValue(quickAdd),
       ],
       child: const JodJangApp(),
     ),

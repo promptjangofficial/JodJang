@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The parrot of ic_parrot.xml without the empty edge of an app icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="78dp"
+    android:height="100dp"
+    android:viewportWidth="78"
+    android:viewportHeight="100">
+    <group android:translateX="-48" android:translateY="-28.5">
+        <group android:pivotX="76" android:pivotY="92" android:rotation="10">
+            <path android:fillColor="#FF6B4A" android:pathData="M52.0 92A24.0 31.0 0 1 1 100.0 92A24.0 31.0 0 1 1 52.0 92Z" />
+        </group>
+        <path android:fillColor="#E5553A" android:pathData="M62 70C78 66 90 80 84 98C80 112 66 124 54 128C52 112 50 84 62 70Z" />
+        <path android:fillColor="#FFC857" android:pathData="M57 93C69 88 81 92 84.5 99C80 112 66 124 54 128C53 116 54 103 57 93Z" />
+        <path android:fillColor="#5BB8E8" android:pathData="M55.5 107C65 102 75 106 80 110.5C74 118 64 125 54 128C53.5 120 54 113 55.5 107Z" />
+        <path android:fillColor="#FF6B4A" android:pathData="M65.0 50A21.0 21.0 0 1 1 107.0 50A21.0 21.0 0 1 1 65.0 50Z" />
+        <path android:fillColor="#F3EDE0" android:pathData="M80.0 50A12.0 13.0 0 1 1 104.0 50A12.0 13.0 0 1 1 80.0 50Z" />
+        <path android:fillColor="#475569" android:pathData="M98 56C104 54 110 56 111 61C110 67 104 70 98 67Z" />
+        <path android:fillColor="#FFC857" android:pathData="M99 37C114 34 126 45 123 58C122 65 117 70 111 71C114 63 110 56 99 56Z" />
+        <path android:fillColor="#1E293B" android:pathData="M89.4 47A3.6 3.6 0 1 1 96.6 47A3.6 3.6 0 1 1 89.4 47Z" />
+    </group>
+</vector>

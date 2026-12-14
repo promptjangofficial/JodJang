@@ -120,7 +120,7 @@ object Reminders {
             item.getString("tag"), 1,
             builder
                 .setSmallIcon(R.drawable.ic_notify)
-                .setColor(context.getColor(R.color.reminder))
+                .setColor(context.getColor(R.color.coral))
                 .setContentTitle(item.getString("title"))
                 .setContentText(item.getString("body"))
                 .setCategory(Notification.CATEGORY_REMINDER)

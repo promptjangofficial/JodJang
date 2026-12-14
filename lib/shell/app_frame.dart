@@ -12,6 +12,7 @@ import '../features/budgets/budgets.dart';
 import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
+import '../features/entry/quick_add.dart';
 import '../features/history/entry_list.dart';
 import '../features/history/history_tab.dart';
 import '../features/history/search_tab.dart';
@@ -89,24 +90,36 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   int _remark = 0;
 
   late final Reminders _reminders;
+  late final QuickAdd _quickAdd;
 
   @override
   void initState() {
     super.initState();
     _reminders = ref.read(remindersProvider)
       ..onOpened(() => _go(Place.home, 0));
-    if (ref.read(settingsProvider).started) return;
+    _quickAdd = ref.read(quickAddProvider)..onTapped(_takeTap);
+    ref.listenManual(
+      settingsProvider.select((s) => s.locale?.languageCode),
+      (_, code) => _quickAdd.setLanguage(code).ignore(),
+      fireImmediately: true,
+    );
+    if (ref.read(settingsProvider).started) {
+      _takeTap();
+      return;
+    }
     // The very first time, start with an entry: that is what the app is for.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      ref.read(settingsProvider.notifier).setStarted();
-      if (!_twoPane) showEntryPanel(context);
+      ref.read(settingsProvider.notifier).setStarted().ignore();
+      final kind = await _quickAdd.take() ?? EntryKind.expense;
+      if (mounted) _openEntry(kind: kind);
     });
   }
 
   @override
   void dispose() {
     _reminders.onOpened(null);
+    _quickAdd.onTapped(null);
     super.dispose();
   }
 
@@ -134,6 +147,22 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       if (!_formBeside) _place = Place.home;
       _form = (number: _form.number + 1, kind: kind, entry: entry);
     });
+  }
+
+  /// Opens what was tapped on the home screen of the device.
+  Future<void> _takeTap() async {
+    final kind = await _quickAdd.take();
+    if (kind == null || !mounted) return;
+    final inFront = ModalRoute.of(context)?.isCurrent ?? true;
+    if (EntryForm.turn(ref, kind)) {
+      // The form beside the page is also there while it cannot be seen.
+      if (inFront && !_formBeside) _go(Place.home);
+    } else if (inFront) {
+      _openEntry(kind: kind);
+    } else {
+      // Something else is open. It is still there afterwards.
+      showEntryPanel(context, kind: kind);
+    }
   }
 
   String _sayNext(Strings s) {

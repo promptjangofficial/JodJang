@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_entry">เพิ่มรายการ</string>
+    <string name="expense">รายจ่าย</string>
+    <string name="income">รายรับ</string>
+    <string name="transfer">โอน</string>
+    <string name="widget_body">จดรายจ่าย รายรับ หรือการโอนได้จากหน้าจอหลัก</string>
+</resources>

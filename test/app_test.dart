@@ -16,6 +16,9 @@ import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
+import 'package:jodjang/features/entry/entry_form.dart';
+import 'package:jodjang/features/entry/entry_parts.dart';
+import 'package:jodjang/features/entry/quick_add.dart';
 import 'package:jodjang/features/history/entry_list.dart';
 import 'package:jodjang/features/lock/device_lock.dart';
 import 'package:jodjang/features/lock/lock.dart';
@@ -42,6 +45,7 @@ Future<Ledger> open(
   bool started = true,
   Reminders reminders = const Reminders(),
   DeviceLock lock = const DeviceLock(),
+  QuickAdd quickAdd = const QuickAdd(),
   DateTime Function()? clock,
   Map<String, String> saved = const {},
 }) async {
@@ -70,6 +74,7 @@ Future<Ledger> open(
         savedSettingsProvider.overrideWithValue(settings),
         remindersProvider.overrideWithValue(reminders),
         deviceLockProvider.overrideWithValue(lock),
+        quickAddProvider.overrideWithValue(quickAdd),
         if (clock != null) clockProvider.overrideWithValue(clock),
       ],
       child: const JodJangApp(),
@@ -147,6 +152,44 @@ class FakeLock extends DeviceLock {
 
   @override
   Future<void> cover({required bool on}) async => covered = on;
+}
+
+/// A home screen with the widget on it.
+class FakeQuickAdd extends QuickAdd {
+  FakeQuickAdd([this.waiting]);
+
+  EntryKind? waiting;
+  VoidCallback? tapped;
+  String? language;
+  int placed = 0;
+  bool placing = true;
+
+  Future<void> tap(WidgetTester tester, EntryKind kind) async {
+    waiting = kind;
+    tapped?.call();
+    await tester.pumpAndSettle();
+  }
+
+  @override
+  Future<EntryKind?> take() async {
+    final kind = waiting;
+    waiting = null;
+    return kind;
+  }
+
+  @override
+  void onTapped(VoidCallback? then) => tapped = then;
+
+  @override
+  Future<void> setLanguage(String? code) async => language = code;
+
+  @override
+  Future<void> place() async {
+    if (placing) placed++;
+  }
+
+  @override
+  Future<int> count() async => placed;
 }
 
 void main() {
@@ -1521,6 +1564,99 @@ void main() {
         expect(find.text('Unlock').hitTestable(), findsOneWidget);
       });
     }
+  });
+
+  group('the widget', () {
+    EntryKind shown(WidgetTester tester) =>
+        tester.widget<KindSwitch>(find.byType(KindSwitch)).kind;
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('starts the app with its form on a $name', (tester) async {
+        await open(tester, size, quickAdd: FakeQuickAdd(EntryKind.income));
+        expect(shown(tester), EntryKind.income);
+      });
+
+      testWidgets('keeps what was typed on a $name', (tester) async {
+        final widget = FakeQuickAdd();
+        await open(tester, size, quickAdd: widget);
+        await widget.tap(tester, EntryKind.expense);
+        await tap(tester, find.text('7'));
+        await widget.tap(tester, EntryKind.transfer);
+        // One form, not a second one on top.
+        expect(shown(tester), EntryKind.transfer);
+        expect(find.textContaining('฿7', findRichText: true), findsOneWidget);
+      });
+    }
+
+    testWidgets('opens one form at the very first start', (tester) async {
+      await open(
+        tester,
+        phone,
+        started: false,
+        quickAdd: FakeQuickAdd(EntryKind.income),
+      );
+      expect(find.byType(EntryForm, skipOffstage: false), findsOneWidget);
+      expect(shown(tester), EntryKind.income);
+    });
+
+    testWidgets('leaves something else that is open as it was', (tester) async {
+      final widget = FakeQuickAdd();
+      await open(tester, phone, quickAdd: widget);
+      await tap(tester, find.text('Settings').last);
+      await tap(tester, find.text('Licenses'));
+      expect(find.byType(LicensesPage), findsOneWidget);
+      await widget.tap(tester, EntryKind.expense);
+      expect(find.byType(EntryForm), findsOneWidget);
+      await tap(tester, find.byIcon(Icons.close_rounded));
+      expect(find.byType(LicensesPage), findsOneWidget);
+    });
+
+    testWidgets('shows the form beside the page on a tablet', (tester) async {
+      final widget = FakeQuickAdd();
+      await open(tester, tablet, quickAdd: widget);
+      await tap(tester, find.text('Settings').last);
+      expect(find.byType(EntryForm), findsNothing);
+      await widget.tap(tester, EntryKind.income);
+      expect(shown(tester), EntryKind.income);
+    });
+
+    testWidgets('waits behind the lock', (tester) async {
+      final lock = FakeLock();
+      final widget = FakeQuickAdd(EntryKind.income);
+      await open(
+        tester,
+        phone,
+        quickAdd: widget,
+        lock: lock,
+        saved: {'lock': 'yes'},
+      );
+      expect(find.byType(EntryForm, skipOffstage: false), findsNothing);
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('Unlock'));
+      expect(shown(tester), EntryKind.income);
+    });
+
+    testWidgets('speaks the language of the app and can be placed from it', (
+      tester,
+    ) async {
+      final widget = FakeQuickAdd();
+      await open(tester, phone, quickAdd: widget);
+      expect(widget.language, isNull);
+      await tap(tester, find.text('Settings').last);
+      final byHand = find.textContaining('Hold an empty spot');
+      await tap(tester, find.text('Home screen widget'));
+      await tester.pump(const Duration(seconds: 2));
+      expect(widget.placed, 1);
+      expect(byHand, findsNothing);
+      expect(find.text('It is on the home screen now'), findsOneWidget);
+      widget.placing = false;
+      await tap(tester, find.text('Home screen widget'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(byHand, findsOneWidget);
+      await tap(tester, find.text('ไทย'));
+      expect(widget.language, 'th');
+    });
   });
 
   group('hidden amounts', () {

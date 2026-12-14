@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 'transfer' from lib/art/pictures.dart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#3A8FC4" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8 17H38M30.500 9.500L38.500 17L30.500 24.500" />
+    <path android:strokeColor="#FF6B4A" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40 32H10M17.500 24.500L9.500 32L17.500 39.500" />
+</vector>

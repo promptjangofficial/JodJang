@@ -7,6 +7,7 @@ import '../../ui/card.dart';
 import '../../ui/chip.dart';
 import '../../ui/page_list.dart';
 import '../../ui/toast.dart';
+import '../entry/quick_add.dart';
 import '../lock/device_lock.dart';
 import '../lock/lock.dart';
 import 'licenses_page.dart';
@@ -86,6 +87,17 @@ class GeneralTab extends ConsumerWidget {
           on: settings.fullEffects,
           onChanged: change.setFullEffects,
         ),
+        if (ref.watch(canPlaceProvider).value ?? false)
+          FlatCard(
+            onTap: () => _placeWidget(context, ref),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.homeWidget, style: context.type.titleMedium),
+                Text(s.homeWidgetBody, style: context.type.bodySmall),
+              ],
+            ),
+          ),
         FlatCard(
           onTap: () => Navigator.of(
             context,
@@ -100,6 +112,20 @@ class GeneralTab extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// Some devices ask and show what happens, others do neither. Then this
+  /// says that it worked, or how to do it by hand.
+  Future<void> _placeWidget(BuildContext context, WidgetRef ref) async {
+    final s = Strings.of(context);
+    final widget = ref.read(quickAddProvider);
+    final before = await widget.count();
+    await widget.place();
+    await Future<void>.delayed(const Duration(seconds: 1));
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    final there = await widget.count() > before;
+    showToast(there ? s.homeWidgetDone : s.homeWidgetByHand);
   }
 
   Future<void> _turnLock(BuildContext context, WidgetRef ref, bool on) async {

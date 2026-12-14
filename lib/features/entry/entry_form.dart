@@ -55,9 +55,23 @@ class EntryForm extends ConsumerStatefulWidget {
   /// After saving or deleting.
   final VoidCallback? onDone;
 
+  /// Turns the form for a new entry that is in front into one for [kind], and
+  /// keeps what was typed. False when there is none.
+  static bool turn(WidgetRef ref, EntryKind kind) {
+    final form = ref
+        .read(_newForms)
+        .where((f) => ModalRoute.of(f.context)?.isCurrent ?? false)
+        .lastOrNull;
+    form?._setKind(kind);
+    return form != null;
+  }
+
   @override
   ConsumerState<EntryForm> createState() => _EntryFormState();
 }
+
+/// The open forms for a new entry.
+final _newForms = Provider<List<_EntryFormState>>((_) => []);
 
 class _EntryFormState extends ConsumerState<EntryForm> {
   late EntryKind _kind;
@@ -80,9 +94,15 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
   static const _noteLength = 200;
 
+  late final List<_EntryFormState> _open;
+
   @override
   void initState() {
     super.initState();
+    _open = ref.read(_newForms);
+    if (widget.entry == null && widget.repeat == null && widget.items == null) {
+      _open.add(this);
+    }
     final e = widget.entry;
     _kind = e?.row.kind ?? widget.kind;
     _amount = e == null ? const AmountInput() : AmountInput.of(e.amount);
@@ -115,6 +135,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
   @override
   void dispose() {
+    _open.remove(this);
     _note.dispose();
     super.dispose();
   }

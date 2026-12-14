@@ -465,6 +465,10 @@
   "showAmounts": "Show amounts",
   "hideAmountsBody": "Shows dots instead of amounts. The eye on the home page does the same.",
   "amountHidden": "Amount hidden",
+  "homeWidget": "Home screen widget",
+  "homeWidgetBody": "Puts buttons for a new expense, income or transfer on the home screen. They never show an amount.",
+  "homeWidgetDone": "It is on the home screen now",
+  "homeWidgetByHand": "Hold an empty spot on the home screen, then choose Widgets and JodJang",
   "reminderBodyPlain": "Due {date}",
   "@reminderBodyPlain": {
     "placeholders": {

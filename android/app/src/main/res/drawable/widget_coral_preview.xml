@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the list of widgets shows for the small one. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path android:fillColor="@color/coral" android:pathData="M20 0h32a20 20 0 0 1 20 20v32a20 20 0 0 1 -20 20h-32a20 20 0 0 1 -20 -20v-32a20 20 0 0 1 20 -20Z" />
+    <path android:strokeColor="@color/on_coral" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M36 22V50M22 36H50" />
+</vector>

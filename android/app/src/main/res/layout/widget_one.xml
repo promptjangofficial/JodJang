@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One button, for when there is no room for more. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_coral"
+    android:clipToOutline="true"
+    android:gravity="center"
+    android:orientation="horizontal">
+    <ImageView
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_add" />
+    <TextView
+        android:id="@+id/add_label"
+        style="@style/WidgetLabel"
+        android:text="@string/add_entry"
+        android:textColor="@color/on_coral"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</LinearLayout>

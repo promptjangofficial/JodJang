@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three buttons, the one used most above the other two. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_page"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <LinearLayout
+        android:id="@+id/expense"
+        style="@style/WidgetButton"
+        android:background="@drawable/widget_yellow"
+        android:layout_width="match_parent"
+        android:layout_height="0dp">
+        <ImageView android:id="@+id/expense_art" style="@style/WidgetArt" android:src="@drawable/art_expense" />
+        <TextView
+            android:id="@+id/expense_label"
+            style="@style/WidgetLabel"
+            android:text="@string/expense" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:id="@+id/income"
+            style="@style/WidgetButton"
+            android:background="@drawable/widget_leaf">
+            <ImageView android:id="@+id/income_art" style="@style/WidgetArt" android:src="@drawable/art_income" />
+            <TextView
+                android:id="@+id/income_label"
+                style="@style/WidgetLabel"
+                android:text="@string/income" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/transfer"
+            style="@style/WidgetButton"
+            android:background="@drawable/widget_sky"
+            android:layout_marginStart="6dp">
+            <ImageView android:id="@+id/transfer_art" style="@style/WidgetArt" android:src="@drawable/art_transfer" />
+            <TextView
+                android:id="@+id/transfer_label"
+                style="@style/WidgetLabel"
+                android:text="@string/transfer" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -30,6 +30,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-14 | The same for a category: its entries move to another one or to none. Its budget is deleted with it, because two limits cannot be added up for the user. |
 | 2026-12-14 | The app lock is the device's own screen lock, so there is no extra PIN to forget. It closes at the start and after a minute away. On a device without a screen lock it opens, because nobody should be shut out of their own data. Reminders leave out amounts while the lock is on or amounts are hidden. |
 | 2026-12-14 | Hidden amounts are dots of one length everywhere. Bars, jars and percentages stay, and so does an amount the user opens to edit. |
+| 2026-12-15 | The widget only opens the form and never shows an amount, because anyone can see a home screen. A half-typed entry is kept when it is tapped. There are two sizes to pick from, because Xiaomi's home screen cannot resize widgets. |
 
 ## Phase 0: Foundation
 
@@ -85,8 +86,8 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] P2-3 Budgets: a monthly limit for a category or for all spending, as a tab and a card in Home
 - [x] P2-4 Recurring entries and bills, with reminders: a tab in Home, and a card with what is due
 - [x] P2-5 Quick notes and shopping list: a tab and a card in Home, what is ticked becomes one expense
-- [~] P2-6 App lock and hide amounts: built, opening it with a real fingerprint or PIN is still to be tried
-- [ ] P2-7 Home screen widget for adding an entry
+- [x] P2-6 App lock and hide amounts: tried by the owner with a fingerprint on the phone and a screen lock on the tablet
+- [x] P2-7 Home screen widget for adding an entry: three buttons, or one small one. Can be placed from Settings
 - [ ] P2-8 Monthly summary and charts
 
 ## Easier to control

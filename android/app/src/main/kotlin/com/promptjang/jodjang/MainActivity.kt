@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -14,14 +15,37 @@ import kotlin.concurrent.thread
 
 /**
  * Saves and opens files through Android's file picker, see files.dart, and
- * passes on reminders, see reminders.dart. The lock is in DeviceLock.kt.
+ * passes on reminders and the widget's buttons, see reminders.dart and
+ * quick_add.dart. The lock is in DeviceLock.kt.
  */
 class MainActivity : FlutterActivity() {
     private var waiting: MethodChannel.Result? = null
     private var toSave: ByteArray? = null
     private var reminders: MethodChannel? = null
     private var asking: MethodChannel.Result? = null
+    private var adding: MethodChannel? = null
+
+    /** The button of the widget that was tapped, until the app asks for it. */
+    private var toAdd: String? = null
     private val lock = DeviceLock(this)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Android brings the old intent back when the app is opened again from
+        // the list of recent apps. That is no new tap.
+        val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        toAdd = when {
+            savedInstanceState != null -> savedInstanceState.getString(AddWidget.KIND)
+            again -> null
+            else -> intent.getStringExtra(AddWidget.KIND)
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    /** Android may start the app again while it asks for the PIN, see DeviceLock.kt. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(AddWidget.KIND, toAdd)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -47,6 +71,27 @@ class MainActivity : FlutterActivity() {
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/lock").setMethodCallHandler(lock)
+        adding = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/add").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "take" -> {
+                        result.success(toAdd)
+                        toAdd = null
+                    }
+                    "canPlace" -> result.success(AddWidget.canPlace(applicationContext))
+                    "count" -> result.success(AddWidget.count(applicationContext))
+                    "place" -> {
+                        AddWidget.place(applicationContext)
+                        result.success(null)
+                    }
+                    "language" -> {
+                        AddWidget.setLanguage(applicationContext, call.argument("code"))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         reminders = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/reminders").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -94,10 +139,13 @@ class MainActivity : FlutterActivity() {
         startActivity(intent)
     }
 
-    /** A reminder was tapped while the app was open. */
+    /** A reminder or the widget was tapped while the app was open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(Reminders.OPENED, false)) reminders?.invokeMethod("opened", null)
+        // Without a kind, it also forgets a tap that the lock kept waiting.
+        toAdd = intent.getStringExtra(AddWidget.KIND)
+        if (toAdd != null) adding?.invokeMethod("tapped", null)
     }
 
     private fun pick(request: Int, result: MethodChannel.Result, intent: Intent) {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 'bag' from lib/art/pictures.dart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#97603A" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M17 20V14C17 5 31 5 31 14V20" />
+    <path android:fillColor="#FF6B4A" android:pathData="M11 16H37L39.500 41H8.500Z" />
+    <path android:fillColor="#E5553A" android:pathData="M9.3 33H38.7L39.500 41H8.500Z" />
+    <path android:fillColor="#F3EDE0" android:pathData="M15 21a2 2 0 1 1 4 0a2 2 0 1 1 -4 0Z" />
+    <path android:fillColor="#F3EDE0" android:pathData="M29 21a2 2 0 1 1 4 0a2 2 0 1 1 -4 0Z" />
+</vector>
