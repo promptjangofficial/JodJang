@@ -23,9 +23,12 @@ import '../entry/entry_parts.dart';
 import '../repeats/repeats.dart';
 import 'plans.dart';
 
-/// Without a [plan] it makes a new one.
-void showPlanEditor(BuildContext context, {Plan? plan}) =>
-    showPanel<void>(context, (_) => PlanEditor(plan: plan));
+/// Without a [plan] it makes a new one, with [loan] a loan.
+void showPlanEditor(BuildContext context, {Plan? plan, bool loan = false}) =>
+    showPanel<void>(
+      context,
+      (_) => PlanEditor(plan: plan, loan: plan?.isLoan ?? loan),
+    );
 
 /// Reads `0.69` as a rate in millionths a year. Null when it is not one.
 int? readRate(String text, {required bool monthly}) {
@@ -48,9 +51,10 @@ String writeRate(int rate, {required bool monthly}) {
 }
 
 class PlanEditor extends ConsumerStatefulWidget {
-  const PlanEditor({super.key, this.plan});
+  const PlanEditor({super.key, this.plan, this.loan = false});
 
   final Plan? plan;
+  final bool loan;
 
   @override
   ConsumerState<PlanEditor> createState() => _PlanEditorState();
@@ -63,11 +67,16 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
   late final _down = TextEditingController(
     text: _old == null || _old.down == 0 ? '' : _plain(_old.down),
   );
-  late Interest _interest = _old?.interest ?? Interest.none;
-  // Flat rates are said per month, reducing ones per year.
-  late bool _monthly = _interest != Interest.reducing;
+  late PlanKind _kind =
+      _old?.kind ?? (widget.loan ? PlanKind.personal : PlanKind.purchase);
+  late Interest _interest =
+      _old?.interest ?? (widget.loan ? Interest.reducing : Interest.none);
+  // Flat rates are said per month, the others per year.
+  late bool _monthly =
+      _interest != Interest.reducing && _interest != Interest.student;
+  // The fund's table may be at 0%, which has to stay written down.
   late final _rate = TextEditingController(
-    text: _old == null || _old.rate == 0
+    text: _old == null || (_old.rate == 0 && !_old.interest.yearly)
         ? ''
         : writeRate(_old.rate, monthly: _monthly),
   );
@@ -80,7 +89,14 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
   // The down payment is spending today unless it was paid before.
   String? _downFrom;
   bool _downBefore = false;
+  // Where a new loan's money went. It has to be said, or a balance would be
+  // wrong.
+  String? _receivedInto;
+  bool _receivedNone = false;
   late String? _category = _old?.categoryId;
+  // Until then a new loan's interest is a fee. The categories may not be
+  // read yet when the editor opens.
+  late bool _categoryChosen = _old != null || !widget.loan;
   late Day? _first = _old == null ? null : Day(_old.firstDay);
   late int? _remind = _old == null ? 0 : _old.remindDays;
   bool _saving = false;
@@ -101,6 +117,13 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
   Day _firstDay(Wallet? wallet) {
     if (_first case final day?) return day;
     final today = ref.read(todayProvider);
+    if (_interest.yearly) {
+      // The Student Loan Fund wants its pieces by 5 July.
+      final july = Day.of(DateTime(today.date.year, 7, 5));
+      return july.number > today.number
+          ? july
+          : Day.of(DateTime(today.date.year + 1, 7, 5));
+    }
     if (wallet?.row.statementDay case final statementDay?
         when wallet!.row.type == WalletType.credit) {
       final month = Month.of(today);
@@ -127,7 +150,11 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
     if (day != null && mounted) setState(() => _first = Day.of(day));
   }
 
-  Future<void> _save(PlanDraft draft, {String? downFrom}) async {
+  Future<void> _save(
+    PlanDraft draft, {
+    String? downFrom,
+    String? receivedInto,
+  }) async {
     if (_saving) return;
     _saving = true;
     final s = Strings.of(context);
@@ -136,7 +163,11 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
       if (_old case final old?) {
         await ledger.changePlan(old, draft);
       } else {
-        await ledger.addPlan(draft, downFrom: downFrom);
+        await ledger.addPlan(
+          draft,
+          downFrom: downFrom,
+          receivedInto: receivedInto,
+        );
       }
     } on Object {
       _saving = false;
@@ -148,12 +179,31 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _remove(String id) async {
+  Future<void> _remove(Plan plan) async {
     if (_saving) return;
     _saving = true;
-    final done = await removePlan(context, ref, id);
+    final done = await removePlan(context, ref, plan);
     _saving = false;
     if (done && mounted) Navigator.pop(context);
+  }
+
+  /// A student loan starts from the fund's table at 1%, which other loans
+  /// do not have.
+  void _chooseKind(PlanKind kind) {
+    if (kind == _kind) return;
+    _kind = kind;
+    if (kind == PlanKind.student) {
+      final old = readRate(_rate.text, monthly: _monthly);
+      _interest = Interest.student;
+      _monthly = false;
+      _rate.text = old == null || _rate.text.trim().isEmpty
+          ? '1'
+          : writeRate(old, monthly: false);
+    } else if (_interest == Interest.student) {
+      _interest = Interest.reducing;
+    }
+    // A day picked for yearly pieces is seldom right for monthly ones.
+    _first = _old == null ? null : _first;
   }
 
   @override
@@ -183,14 +233,22 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
       otherwise: null,
     ).from;
 
+    final loan = widget.loan;
+    final yearly = _interest.yearly;
+    final expenses = ref.watch(categoriesProvider(EntryKind.expense));
+    final category = _categoryChosen
+        ? _category
+        : expenses.where((c) => c.seedKey == 'fees').firstOrNull?.id;
     final price = Money.tryParse(_price.text) ?? Money.zero;
-    final down = Money.tryParse(_down.text) ?? Money.zero;
-    final months = int.tryParse(_months.text.trim()) ?? 0;
+    final down = loan ? Money.zero : Money.tryParse(_down.text) ?? Money.zero;
+    final months = yearly
+        ? studentShares.length
+        : int.tryParse(_months.text.trim()) ?? 0;
     final done = int.tryParse(_done.text.trim()) ?? 0;
     final rate = _interest == Interest.none
         ? 0
         : readRate(_rate.text, monthly: _monthly);
-    final payment = Money.tryParse(_payment.text);
+    final payment = yearly ? null : Money.tryParse(_payment.text);
     final terms = Terms(
       principal: price - down,
       months: months,
@@ -208,9 +266,17 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
             months > 0 &&
             months <= 600 &&
             rate != null &&
-            (_interest == Interest.none || rate > 0) &&
+            (_interest == Interest.none || yearly || rate > 0) &&
             pieces.isNotEmpty &&
             done < pieces.length);
+    final receivers = [
+      for (final w in wallets)
+        if (!w.row.hidden && w.row.type != WalletType.credit) w,
+    ];
+    final receivedInto = receivers
+        .where((w) => w.id == _receivedInto)
+        .firstOrNull
+        ?.id;
     final ready =
         _name.text.trim().isNotEmpty &&
         wallet != null &&
@@ -219,7 +285,8 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
             _old != null ||
             down.isZero ||
             _downBefore ||
-            downFrom != null);
+            downFrom != null) &&
+        (!loan || _old != null || _receivedNone || receivedInto != null);
 
     Widget label(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, Space.xs),
@@ -241,7 +308,12 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
     return Column(
       children: [
         PanelHeader(
-          title: _old == null ? s.addPlan : s.editPlan,
+          title: switch ((loan, _old == null)) {
+            (true, true) => s.addLoan,
+            (true, false) => s.editLoan,
+            (false, true) => s.addPlan,
+            (false, false) => s.editPlan,
+          },
           onClose: () => Navigator.pop(context),
         ),
         Expanded(
@@ -250,14 +322,34 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                label(s.planName),
+                if (loan) ...[
+                  label(s.loanKind),
+                  ChipLine(
+                    children: [
+                      for (final (kind, name) in [
+                        (PlanKind.personal, s.loanPersonal),
+                        (PlanKind.vehicle, s.loanVehicle),
+                        (PlanKind.student, s.loanStudent),
+                        (PlanKind.home, s.loanHome),
+                        (PlanKind.other, s.loanOther),
+                      ])
+                        ChoiceTile(
+                          picture: loanPicture(kind),
+                          label: name,
+                          selected: kind == _kind,
+                          onTap: () => setState(() => _chooseKind(kind)),
+                        ),
+                    ],
+                  ),
+                ],
+                label(loan ? s.loanName : s.planName),
                 inset(
                   TextField(
                     controller: _name,
                     maxLength: 200,
                     decoration: InputDecoration(
                       counterText: '',
-                      hintText: s.planNameHint,
+                      hintText: loan ? s.loanNameHint : s.planNameHint,
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -266,21 +358,47 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                   const SizedBox(height: Space.s),
                   inset(Text(s.planLocked, style: small)),
                 ] else ...[
-                  label(s.planPrice),
+                  label(loan ? s.loanAmount : s.planPrice),
                   inset(
                     AmountField(
                       controller: _price,
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
-                  label(s.planDown),
-                  inset(
-                    AmountField(
-                      controller: _down,
-                      hint: '0',
-                      onChanged: (_) => setState(() {}),
+                  if (loan && _old == null) ...[
+                    label(s.loanReceived),
+                    ChipLine(
+                      children: [
+                        for (final w in receivers)
+                          ChoiceTile(
+                            picture: walletPicture(w.row.type),
+                            label: s.wallet(w.row),
+                            selected: !_receivedNone && w.id == receivedInto,
+                            onTap: () => setState(() {
+                              _receivedInto = w.id;
+                              _receivedNone = false;
+                            }),
+                          ),
+                        ChoiceTile(
+                          label: s.loanNotReceived,
+                          selected: _receivedNone,
+                          onTap: () => setState(() => _receivedNone = true),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: Space.xs),
+                    inset(Text(s.loanReceivedNote, style: small)),
+                  ],
+                  if (!loan) ...[
+                    label(s.planDown),
+                    inset(
+                      AmountField(
+                        controller: _down,
+                        hint: '0',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
                   if (_old == null && !down.isZero) ...[
                     label(s.planDownFrom),
                     ChipLine(
@@ -308,6 +426,8 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                   ChipLine(
                     children: [
                       for (final (kind, name) in [
+                        if (_kind == PlanKind.student)
+                          (Interest.student, s.interestStudent),
                         (Interest.none, s.interestNone),
                         (Interest.flat, s.interestFlat),
                         (Interest.reducing, s.interestReducing),
@@ -332,60 +452,81 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                   if (_interest != Interest.none) ...[
                     label(s.planRate),
                     inset(
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _rate,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                hintText: '0.00',
-                              ),
-                              onChanged: (_) => setState(() {}),
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          final field = TextField(
+                            controller: _rate,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
                             ),
-                          ),
-                          const SizedBox(width: Space.s),
-                          for (final monthly in [true, false])
-                            Padding(
-                              padding: const EdgeInsets.only(left: Space.xs),
-                              child: ChoiceTile(
-                                label: monthly ? s.ratePerMonth : s.ratePerYear,
-                                selected: _monthly == monthly,
-                                onTap: () => setState(() {
-                                  if (_monthly == monthly) return;
-                                  final old = readRate(
-                                    _rate.text,
-                                    monthly: _monthly,
-                                  );
-                                  _monthly = monthly;
-                                  if (old != null && old > 0) {
-                                    _rate.text = writeRate(
-                                      old,
-                                      monthly: monthly,
+                            decoration: const InputDecoration(hintText: '0.00'),
+                            onChanged: (_) => setState(() {}),
+                          );
+                          final units = [
+                            for (final monthly in [if (!yearly) true, false])
+                              Padding(
+                                padding: const EdgeInsets.only(right: Space.xs),
+                                child: ChoiceTile(
+                                  label: monthly
+                                      ? s.ratePerMonth
+                                      : s.ratePerYear,
+                                  selected: _monthly == monthly,
+                                  onTap: () => setState(() {
+                                    if (_monthly == monthly) return;
+                                    final old = readRate(
+                                      _rate.text,
+                                      monthly: _monthly,
                                     );
-                                  }
-                                }),
+                                    _monthly = monthly;
+                                    if (old != null && old > 0) {
+                                      _rate.text = writeRate(
+                                        old,
+                                        monthly: monthly,
+                                      );
+                                    }
+                                  }),
+                                ),
                               ),
-                            ),
-                        ],
+                          ];
+                          // On a narrow phone the units go under the rate.
+                          if (box.maxWidth < 360) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                field,
+                                const SizedBox(height: Space.s),
+                                Wrap(runSpacing: Space.xs, children: units),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: field),
+                              const SizedBox(width: Space.s),
+                              ...units,
+                            ],
+                          );
+                        },
                       ),
                     ),
+                  ],
+                  if (yearly) ...[
+                    const SizedBox(height: Space.s),
+                    inset(Text(s.loanStudentNote, style: small)),
                   ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            label(s.planMonths),
-                            inset(number(_months, hint: '10')),
-                          ],
+                      if (!yearly)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              label(s.planMonths),
+                              inset(number(_months, hint: '10')),
+                            ],
+                          ),
                         ),
-                      ),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,14 +538,16 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                       ),
                     ],
                   ),
-                  label(s.planPayment),
-                  inset(
-                    AmountField(
-                      controller: _payment,
-                      hint: s.planPaymentHint,
-                      onChanged: (_) => setState(() {}),
+                  if (!yearly) ...[
+                    label(s.planPayment),
+                    inset(
+                      AmountField(
+                        controller: _payment,
+                        hint: s.planPaymentHint,
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
-                  ),
+                  ],
                   label(s.planFirstDay),
                   inset(
                     Align(
@@ -422,6 +565,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                       pieces: pieces,
                       interest: interest,
                       terms: terms,
+                      yearly: yearly,
                       possible:
                           pieces.isNotEmpty || months == 0 || price.isZero,
                     ),
@@ -436,7 +580,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                   onFrom: (id) => setState(() => _wallet = id),
                   onTo: (_) {},
                 ),
-                if (card) ...[
+                if (card && !loan) ...[
                   const SizedBox(height: Space.xs),
                   inset(Text(s.planCardNote, style: small)),
                 ],
@@ -445,15 +589,17 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                   days: _remind,
                   onChanged: (days) => setState(() => _remind = days),
                 ),
-                label(s.csvCategory),
+                label(loan ? s.loanInterestCategory : s.csvCategory),
                 CategoryGrid(
-                  categories: ref.watch(categoriesProvider(EntryKind.expense)),
+                  categories: expenses,
                   current: widget.plan?.category,
-                  chosen: _category,
-                  onChosen: (id) =>
-                      setState(() => _category = id == _category ? null : id),
+                  chosen: category,
+                  onChosen: (id) => setState(() {
+                    _categoryChosen = true;
+                    _category = id == category ? null : id;
+                  }),
                 ),
-                if (_old case final old?) ...[
+                if (widget.plan case final plan?) ...[
                   const SizedBox(height: Space.l),
                   inset(
                     Align(
@@ -461,7 +607,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                       child: ChoiceTile(
                         icon: Icons.delete_outline_rounded,
                         label: s.delete,
-                        onTap: () => _remove(old.id),
+                        onTap: () => _remove(plan),
                       ),
                     ),
                   ),
@@ -474,9 +620,10 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
           onSave: ready
               ? () => _save(
                   PlanDraft(
+                    kind: _kind,
                     name: _name.text,
                     walletId: wallet,
-                    categoryId: _category,
+                    categoryId: category,
                     price: locked ? widget.plan!.price : price,
                     down: locked ? widget.plan!.down : down,
                     terms: locked ? widget.plan!.terms : terms,
@@ -485,6 +632,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                     remindDays: _remind,
                   ),
                   downFrom: _downBefore ? null : downFrom,
+                  receivedInto: _receivedNone ? null : receivedInto,
                 )
               : null,
         ),
@@ -499,12 +647,14 @@ class _Outcome extends StatelessWidget {
     required this.pieces,
     required this.interest,
     required this.terms,
+    required this.yearly,
     required this.possible,
   });
 
   final List<Piece> pieces;
   final Money interest;
   final Terms terms;
+  final bool yearly;
   final bool possible;
 
   @override
@@ -523,7 +673,15 @@ class _Outcome extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          s.planSummary(baht(context, pieces.first.payment), pieces.length),
+          yearly
+              ? s.planSummaryYearly(
+                  baht(context, pieces.first.payment),
+                  pieces.length,
+                )
+              : s.planSummary(
+                  baht(context, pieces.first.payment),
+                  pieces.length,
+                ),
           style: context.type.titleMedium,
         ),
         if (!interest.isZero)

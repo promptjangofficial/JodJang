@@ -223,7 +223,10 @@ class DueCard extends ConsumerWidget {
                 title: s.planPiece(p.row.name, piece.number, p.count),
                 detail:
                     '${s.dayName(p.nextDay!, today)}, ${s.wallet(p.wallet)}',
-                amount: Amount(piece.payment, kind: EntryKind.expense),
+                amount: Amount(
+                  piece.payment,
+                  kind: p.isLoan ? EntryKind.debtOut : EntryKind.expense,
+                ),
               ),
               label: s.planPiece(p.row.name, piece.number, p.count),
               onConfirm: () => payPiece(context, ref, p),

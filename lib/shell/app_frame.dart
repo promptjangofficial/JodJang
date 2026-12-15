@@ -286,7 +286,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               kind: i == 0 ? EntryKind.expense : EntryKind.income,
             ),
           ),
-          PlaceTab(label: s.tabPlans, builder: (_) => const PlansTab()),
+          PlaceTab(
+            label: s.tabDebts,
+            subs: [s.tabPlans, s.tabLoans],
+            builder: (i) => PlansTab(loans: i == 1),
+          ),
         ];
       case Place.settings:
         return [

@@ -11,10 +11,12 @@ import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
+import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../plans/plans.dart';
 
 void showFixBalance(BuildContext context, String walletId) =>
     showPanel<void>(context, (_) => FixBalance(id: walletId), maxHeight: 400);
@@ -150,9 +152,13 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
 }
 
 /// A correction that was made before. It can only be looked at and deleted:
-/// to change it, the balance is simply fixed again.
-void showCorrection(BuildContext context, Entry entry) =>
-    showPanel<void>(context, (_) => _Correction(entry), maxHeight: 300);
+/// to change it, the balance is simply fixed again. The same for money of a
+/// loan, which its loan writes down.
+void showCorrection(BuildContext context, Entry entry) => showPanel<void>(
+  context,
+  (_) => _Correction(entry),
+  maxHeight: entry.row.kind.isDebt ? 380 : 300,
+);
 
 class _Correction extends ConsumerWidget {
   const _Correction(this.entry);
@@ -163,6 +169,14 @@ class _Correction extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final soft = context.type.bodySmall;
+    final debt = entry.row.kind.isDebt;
+    final plan = debt
+        ? ref
+              .watch(plansProvider)
+              .value
+              ?.where((p) => p.id == entry.row.planId)
+              .firstOrNull
+        : null;
     Future<void> delete() async {
       final ledger = ref.read(ledgerProvider);
       try {
@@ -181,7 +195,7 @@ class _Correction extends ConsumerWidget {
     return Column(
       children: [
         PanelHeader(
-          title: s.correction,
+          title: debt ? s.kind(entry.row.kind) : s.correction,
           onClose: () => Navigator.pop(context),
           actions: [
             RoundButton(
@@ -221,7 +235,21 @@ class _Correction extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Space.m),
-              Text(s.correctionBody, style: soft),
+              Text(debt ? s.loanMoneyBody : s.correctionBody, style: soft),
+              if (plan != null) ...[
+                const SizedBox(height: Space.m),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ChoiceTile(
+                    picture: planPicture(plan),
+                    label: s.openLoan,
+                    onTap: () {
+                      Navigator.pop(context);
+                      showPlan(context, plan.id);
+                    },
+                  ),
+                ),
+              ],
             ],
           ),
         ),

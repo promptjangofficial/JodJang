@@ -5,7 +5,6 @@ import '../../art/parrot_stage.dart';
 import '../../data/installment.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
-import '../../money/entry_kind.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
@@ -42,7 +41,7 @@ class _PayPlanState extends ConsumerState<PayPlan> {
         : '',
   );
   late String _wallet = widget.plan.row.walletId;
-  bool _keepMonths = false;
+  late bool _keepMonths = !widget.plan.endsSooner;
   bool _saving = false;
 
   @override
@@ -58,21 +57,26 @@ class _PayPlanState extends ConsumerState<PayPlan> {
     final plan = widget.plan;
     final ledger = ref.read(ledgerProvider);
     final stage = ParrotStage.maybeOf(context);
-    final draft = EntryDraft(
-      kind: EntryKind.expense,
-      amount: amount,
+    final note = widget.all
+        ? s.planPayOffNote(plan.row.name)
+        : s.planExtraNote(plan.row.name);
+    // What is paid beyond what is still borrowed is interest. Extra only
+    // ever pays off the principal.
+    final drafts = plan.payment(
+      amount,
       walletId: _wallet,
-      categoryId: plan.row.categoryId,
-      note: widget.all
-          ? s.planPayOffNote(plan.row.name)
-          : s.planExtraNote(plan.row.name),
-      happenedAt: DateTime.now(),
+      at: DateTime.now(),
+      note: note,
+      interest: widget.all && amount.satang > plan.left.satang
+          ? amount - plan.left
+          : Money.zero,
+      interestNote: s.interestOf(note),
     );
     final PlanUndo? done;
     try {
       done = widget.all
-          ? await ledger.payOff(plan, draft)
-          : await ledger.payExtra(plan, draft, keepMonths: _keepMonths);
+          ? await ledger.payOff(plan, drafts)
+          : await ledger.payExtra(plan, drafts, keepMonths: _keepMonths);
     } on Object {
       _saving = false;
       showToast(s.saveFailed);
@@ -101,11 +105,14 @@ class _PayPlanState extends ConsumerState<PayPlan> {
     ];
     Terms? after(bool keepMonths) =>
         amount.isZero ? null : plan.afterExtra(amount, keepMonths: keepMonths);
+    // Numbered as they will be, which the Student Loan Fund's table needs.
     final sooner = schedule(
       after(false) ?? const Terms(principal: Money.zero, months: 0),
+      first: plan.row.done + 1,
     );
     final smaller = schedule(
       after(true) ?? const Terms(principal: Money.zero, months: 0),
+      first: plan.row.done + 1,
     );
     final everything = !widget.all && amount.satang >= plan.left.satang;
     final ready =
@@ -158,7 +165,7 @@ class _PayPlanState extends ConsumerState<PayPlan> {
                   ChipLine(
                     children: [
                       for (final (keep, name, pieces) in [
-                        (false, s.extraSooner, sooner),
+                        if (plan.endsSooner) (false, s.extraSooner, sooner),
                         (true, s.extraSmaller, smaller),
                       ])
                         ChoiceTile(

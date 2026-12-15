@@ -24,22 +24,42 @@ import '../home/scene.dart';
 import 'pay_plan.dart';
 import 'plan_editor.dart';
 
-String planPicture(Plan p) => p.category?.icon ?? 'bag';
+String planPicture(Plan p) =>
+    p.isLoan ? loanPicture(p.row.kind) : p.category?.icon ?? 'bag';
 
-/// Everything bought in instalments, as a card of its own. Tapping opens it.
+/// Pictures from `lib/art/pictures.dart`.
+String loanPicture(PlanKind kind) => switch (kind) {
+  PlanKind.purchase => 'bag',
+  PlanKind.personal => 'cash',
+  PlanKind.vehicle => 'car',
+  PlanKind.student => 'school',
+  PlanKind.home => 'home',
+  PlanKind.other => 'loan',
+};
+
+/// Everything bought in instalments, or with [loans] every loan, each as a
+/// card of its own. Tapping one opens it.
 class PlansTab extends ConsumerWidget {
-  const PlansTab({super.key});
+  const PlansTab({super.key, this.loans = false});
+
+  final bool loans;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
-    final plans = ref.watch(plansProvider).value;
+    final plans = ref
+        .watch(plansProvider)
+        .value
+        ?.where((p) => p.isLoan == loans)
+        .toList();
     if (plans == null) return const SizedBox.shrink();
     return CardPage(
       wide: [
         if (plans.isEmpty)
           FlatCard(
-            child: Empty(title: s.plansEmptyTitle, body: s.plansEmptyBody),
+            child: loans
+                ? Empty(title: s.loansEmptyTitle, body: s.loansEmptyBody)
+                : Empty(title: s.plansEmptyTitle, body: s.plansEmptyBody),
           ),
       ],
       cards: [
@@ -52,7 +72,10 @@ class PlansTab extends ConsumerWidget {
               child: PlanSummary(p),
             ),
           ),
-        AddCard(label: s.addPlan, onTap: () => showPlanEditor(context)),
+        AddCard(
+          label: loans ? s.addLoan : s.addPlan,
+          onTap: () => showPlanEditor(context, loan: loans),
+        ),
       ],
     );
   }
@@ -84,13 +107,20 @@ class PlanSummary extends ConsumerWidget {
         ),
         const SizedBox(height: Space.s),
         ProgressLine(
-          count == 0 ? 1 : plan.row.done / count,
+          progressOf(plan),
           color: next == null ? Dye.leaf : Dye.sky,
         ),
       ],
     );
   }
 }
+
+/// How far a plan got: the pieces paid, or of a loan the principal.
+double progressOf(Plan plan) => plan.isLoan
+    ? plan.paidBack
+    : plan.count == 0
+    ? 1
+    : plan.row.done / plan.count;
 
 /// Opens a wheel with what can be done with a plan when [child] is held.
 class PlanHold extends ConsumerWidget {
@@ -112,7 +142,7 @@ class PlanHold extends ConsumerWidget {
           label: s.editItem,
           onChosen: () => showPlanEditor(context, plan: plan),
         ),
-        if (open && plan.row.interest != Interest.flat)
+        if (open && plan.takesExtra)
           WheelAction(
             picture: 'payExtra',
             label: s.planPayExtra,
@@ -127,7 +157,7 @@ class PlanHold extends ConsumerWidget {
         WheelAction(
           picture: 'bin',
           label: s.delete,
-          onChosen: () => removePlan(context, ref, plan.id),
+          onChosen: () => removePlan(context, ref, plan),
         ),
       ],
       child: child,
@@ -142,21 +172,23 @@ Future<bool> payPiece(BuildContext context, WidgetRef ref, Plan plan) async {
   if (piece == null) return true;
   final ledger = ref.read(ledgerProvider);
   final stage = ParrotStage.maybeOf(context);
-  final draft = plan.draft(
+  final note = s.planPiece(plan.row.name, piece.number, plan.count);
+  final drafts = plan.drafts(
     DateTime.now(),
-    note: s.planPiece(plan.row.name, piece.number, plan.count),
+    note: note,
+    interestNote: s.interestOf(note),
   );
-  final amount = baht(context, draft.amount);
+  final amount = baht(context, piece.payment);
   final PlanUndo? done;
   try {
-    done = await ledger.payPiece(plan, draft);
+    done = await ledger.payPiece(plan, drafts);
   } on Object {
     showToast(s.saveFailed);
     return false;
   }
   // A second tap: the first one did it already.
   if (done == null) return true;
-  stage?.carry(from: draft.walletId, to: null);
+  stage?.carry(from: plan.row.walletId, to: null);
   showToast(
     '${s.saved}  $amount',
     action: s.undo,
@@ -167,9 +199,10 @@ Future<bool> payPiece(BuildContext context, WidgetRef ref, Plan plan) async {
 
 /// Deletes a plan, with a way back. What was paid stays. False when that
 /// could not be saved.
-Future<bool> removePlan(BuildContext context, WidgetRef ref, String id) async {
+Future<bool> removePlan(BuildContext context, WidgetRef ref, Plan plan) async {
   final s = Strings.of(context);
   final ledger = ref.read(ledgerProvider);
+  final id = plan.id;
   try {
     await ledger.deletePlan(id);
   } on Object {
@@ -177,7 +210,7 @@ Future<bool> removePlan(BuildContext context, WidgetRef ref, String id) async {
     return false;
   }
   showToast(
-    s.planRemoved,
+    plan.isLoan ? s.loanRemoved : s.planRemoved,
     action: s.undo,
     onAction: () => ledger.restorePlan(id),
   );
@@ -230,7 +263,10 @@ class PlanPage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.planLeft, style: small),
+                        Text(
+                          plan.isLoan ? s.loanLeft : s.planLeft,
+                          style: small,
+                        ),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: CountedAmount(
@@ -252,13 +288,15 @@ class PlanPage extends ConsumerWidget {
             ],
             const SizedBox(height: Space.m),
             ProgressLine(
-              plan.count == 0 ? 1 : plan.row.done / plan.count,
+              progressOf(plan),
               color: next == null ? Dye.leaf : Dye.sky,
             ),
             const SizedBox(height: 6),
             Text(
               [
                 s.planProgress(plan.row.done, plan.count),
+                if (plan.isLoan && next != null)
+                  s.loanPaidBack((plan.paidBack * 100).floor()),
                 if (next != null)
                   s.reminderBody(
                     baht(context, next.payment),
@@ -269,11 +307,13 @@ class PlanPage extends ConsumerWidget {
             ),
             const SizedBox(height: Space.s),
             Text(
-              s.planBorrowed(
-                baht(context, plan.price),
-                baht(context, plan.down),
-                baht(context, plan.borrowed),
-              ),
+              plan.isLoan
+                  ? s.loanBorrowed(baht(context, plan.borrowed))
+                  : s.planBorrowed(
+                      baht(context, plan.price),
+                      baht(context, plan.down),
+                      baht(context, plan.borrowed),
+                    ),
               style: small,
             ),
             if (!interest.isZero && !plan.changed) ...[
@@ -291,7 +331,7 @@ class PlanPage extends ConsumerWidget {
         ChipLine(
           edge: 0,
           children: [
-            if (plan.row.interest != Interest.flat)
+            if (plan.takesExtra)
               ChoiceTile(
                 picture: 'payExtra',
                 label: s.planPayExtra,
@@ -317,7 +357,7 @@ class PlanPage extends ConsumerWidget {
           onClose: () => Navigator.pop(context),
           actions: [
             RoundButton(
-              label: s.editPlan,
+              label: plan.isLoan ? s.editLoan : s.editPlan,
               onTap: () => showPlanEditor(context, plan: plan),
               icon: Icons.edit_outlined,
             ),

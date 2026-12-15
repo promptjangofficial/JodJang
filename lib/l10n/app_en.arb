@@ -796,5 +796,67 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tabDebts": "Debts",
+  "tabLoans": "Loans",
+  "loansEmptyTitle": "No loans",
+  "loansEmptyBody": "Add a personal, car, student or home loan to see what is left and how far you are. Only the interest counts as spending: what was borrowed and paid back is neither income nor spending.",
+  "addLoan": "Add loan",
+  "editLoan": "Edit loan",
+  "loanKind": "Kind of loan",
+  "loanPersonal": "Personal",
+  "loanVehicle": "Car or motorbike",
+  "loanStudent": "Student loan fund",
+  "loanHome": "Home",
+  "loanOther": "Other",
+  "loanName": "Name",
+  "loanNameHint": "Personal loan, car, student loan",
+  "loanAmount": "Amount borrowed",
+  "loanReceived": "The money went into",
+  "loanNotReceived": "Not into a wallet",
+  "loanReceivedNote": "Borrowed money is not income. Pick ‘Not into a wallet’ when it went straight to a seller or school, or is already in a balance.",
+  "interestStudent": "Fund table, yearly",
+  "loanStudentNote": "15 yearly pieces from the fund's table: 1.5% of the principal in the first year, up to 13% in the last, no interest in the first year. The fund's own app has the real amounts.",
+  "loanInterestCategory": "Interest counts as",
+  "planSummaryYearly": "{payment} the first year, {count, plural, =1{1 year} other{{count} years}}",
+  "@planSummaryYearly": {
+    "placeholders": {
+      "payment": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loanLeft": "Principal left",
+  "loanBorrowed": "{amount} borrowed",
+  "@loanBorrowed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPaidBack": "{percent}% of the principal paid back",
+  "@loanPaidBack": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "loanRemoved": "Loan deleted. What was paid stays.",
+  "interestOf": "{name}: interest",
+  "@interestOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loanMoneyIn": "Loan money in",
+  "loanMoneyOut": "Loan money out",
+  "loanMoneyBody": "Money borrowed, and what pays it back, is neither spending nor income. Only the interest counts as spending.",
+  "openLoan": "Open the loan"
 }

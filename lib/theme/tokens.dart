@@ -111,7 +111,9 @@ class AppColors extends ThemeExtension<AppColors> {
     EntryKind.income => income,
     EntryKind.transfer ||
     EntryKind.correctionUp ||
-    EntryKind.correctionDown => transfer,
+    EntryKind.correctionDown ||
+    EntryKind.debtIn ||
+    EntryKind.debtOut => transfer,
   };
 
   @override

@@ -146,21 +146,29 @@ class Repeats extends Table with Record {
   ];
 }
 
-/// Something bought in instalments. Only what is paid is spending: the down
-/// payment on the day, then every piece once the user confirms it. What is
-/// still owed is worked out from the terms, which hold from piece [fromPiece]
-/// on. Paying extra or everything at once gives new terms from the next
-/// piece, so the pieces keep their numbers and days.
+/// Something bought in instalments, or a loan. For something bought only what
+/// is paid is spending: the down payment on the day, then every piece once
+/// the user confirms it. For a loan only the interest of a piece is spending:
+/// what was borrowed and what pays it back is neither income nor spending.
+/// What is still owed is worked out from the terms, which hold from piece
+/// [fromPiece] on. Paying extra or everything at once gives new terms from
+/// the next piece, so the pieces keep their numbers and days.
 @DataClassName('PlanRow')
 class Plans extends Table with Record {
-  /// What was bought.
+  TextColumn get kind =>
+      textEnum<PlanKind>().withDefault(const Constant('purchase'))();
+
+  /// What was bought, or what the loan is called.
   TextColumn get name => text()();
+
+  /// What the pieces are, or for a loan what its interest is.
   TextColumn get categoryId => text().nullable().references(Categories, #id)();
 
   /// Where the pieces are paid from. On a credit card the bank bills them.
   TextColumn get walletId => text().references(Wallets, #id)();
 
-  /// Satang: the cash price, and what was paid of it at once.
+  /// Satang: the cash price, and what was paid of it at once. For a loan the
+  /// price is what was borrowed, and there is no down payment.
   IntColumn get price => integer()();
   IntColumn get down => integer().withDefault(const Constant(0))();
   TextColumn get interest => textEnum<Interest>()();
@@ -168,7 +176,8 @@ class Plans extends Table with Record {
   /// Millionths a year, see [ratePerCent].
   IntColumn get rate => integer().withDefault(const Constant(0))();
 
-  /// The day the first piece is due, as yyyymmdd. The others follow monthly.
+  /// The day the first piece is due, as yyyymmdd. The others follow monthly,
+  /// or yearly for [Interest.yearly].
   IntColumn get firstDay => integer()();
 
   /// How many pieces are paid.
@@ -244,7 +253,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -272,6 +281,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.plans);
         await m.addColumn(schema.entries, schema.entries.planId);
       },
+      from8To9: (m, schema) => m.addColumn(schema.plans, schema.plans.kind),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

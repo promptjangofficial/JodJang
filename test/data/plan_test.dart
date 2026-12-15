@@ -9,6 +9,7 @@ import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 
 void main() {
@@ -25,6 +26,10 @@ void main() {
   Future<Plan> plan() async => (await ledger.watchPlans().first).single;
   Future<List<Entry>> entries() =>
       ledger.watchEntries(const EntryFilter(), limit: 99).first;
+  List<EntryDraft> piece(Plan p, [DateTime? at, String note = '']) =>
+      p.drafts(at ?? noon, note: note, interestNote: '$note: interest');
+  List<EntryDraft> pay(Plan p, Money amount) =>
+      p.payment(amount, walletId: 'seed-cash', at: noon, note: '');
   Future<Money> balance(String id) async =>
       (await ledger.watchWallets().first).firstWhere((w) => w.id == id).balance;
 
@@ -82,7 +87,7 @@ void main() {
   test('a piece is paid once, and can be taken back', () async {
     await phone(downFrom: null);
     final before = await plan();
-    final draft = before.draft(DateTime(2027, 1, 5, 9), note: 'Phone 1/10');
+    final draft = piece(before, DateTime(2027, 1, 5, 9), 'Phone 1/10');
     final done = await ledger.payPiece(before, draft);
     expect(done, isNotNull);
     // A second tap on the same piece does nothing.
@@ -102,21 +107,16 @@ void main() {
 
   test('a late piece keeps the day it was due', () async {
     await phone(downFrom: null);
-    final draft = (await plan()).draft(DateTime(2027, 2, 1, 8), note: '');
+    final draft = piece(await plan(), DateTime(2027, 2, 1, 8)).single;
     expect(Day.of(draft.happenedAt), const Day(20270105));
   });
 
   test('paying extra makes it end sooner, or the pieces smaller', () async {
     await phone(downFrom: null);
     var p = await plan();
-    await ledger.payPiece(p, p.draft(noon, note: ''));
+    await ledger.payPiece(p, piece(p));
     p = await plan();
-    final extra = EntryDraft(
-      kind: p.draft(noon, note: '').kind,
-      amount: const Money.baht(2500),
-      walletId: 'seed-cash',
-      happenedAt: noon,
-    );
+    final extra = pay(p, const Money.baht(2500));
     final sooner = await ledger.payExtra(p, extra, keepMonths: false);
     var now = await plan();
     expect(now.left, const Money.baht(6500));
@@ -142,16 +142,7 @@ void main() {
     await phone(interest: Interest.reducing, rate: 12 * ratePerCent);
     var p = await plan();
     final interestBefore = p.leftToPay - p.left;
-    await ledger.payExtra(
-      p,
-      EntryDraft(
-        kind: p.draft(noon, note: '').kind,
-        amount: const Money.baht(5000),
-        walletId: 'seed-cash',
-        happenedAt: noon,
-      ),
-      keepMonths: true,
-    );
+    await ledger.payExtra(p, pay(p, const Money.baht(5000)), keepMonths: true);
     p = await plan();
     expect(p.left, const Money.baht(5000));
     expect(p.count, 10);
@@ -166,29 +157,13 @@ void main() {
     var p = await plan();
     expect(p.next!.payment, const Money.baht(1075));
     expect(
-      () => ledger.payExtra(
-        p,
-        EntryDraft(
-          kind: p.draft(noon, note: '').kind,
-          amount: const Money.baht(100),
-          walletId: 'seed-cash',
-          happenedAt: noon,
-        ),
-        keepMonths: false,
-      ),
+      () =>
+          ledger.payExtra(p, pay(p, const Money.baht(100)), keepMonths: false),
       throwsStateError,
     );
     final cost = payoff(p.pieces, 0, Interest.flat);
     expect(cost.satang, lessThan(p.leftToPay.satang));
-    final done = await ledger.payOff(
-      p,
-      EntryDraft(
-        kind: p.draft(noon, note: '').kind,
-        amount: cost,
-        walletId: 'seed-cash',
-        happenedAt: noon,
-      ),
-    );
+    final done = await ledger.payOff(p, pay(p, cost));
     p = await plan();
     expect(p.finished, isTrue);
     expect(p.left, Money.zero);
@@ -238,7 +213,7 @@ void main() {
   test('a backup brings plans back as they were', () async {
     await phone(interest: Interest.reducing, rate: 15 * ratePerCent);
     final p = await plan();
-    await ledger.payPiece(p, p.draft(noon, note: 'Phone 1/10'));
+    await ledger.payPiece(p, piece(p, noon, 'Phone 1/10'));
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     await Backup.read(await Backup.write(db)).restoreTo(other);
@@ -269,12 +244,7 @@ void main() {
     expect(now.next!.number, 3);
     await ledger.payExtra(
       now,
-      EntryDraft(
-        kind: now.draft(noon, note: '').kind,
-        amount: const Money.baht(1000),
-        walletId: 'seed-cash',
-        happenedAt: noon,
-      ),
+      pay(now, const Money.baht(1000)),
       keepMonths: true,
     );
     now = await plan();
@@ -282,5 +252,204 @@ void main() {
     final after = await plan();
     expect(after.count, now.count);
     expect(after.left, now.left);
+  });
+
+  test('paid extra before the first piece, the terms stay', () async {
+    await phone(downFrom: null);
+    var p = await plan();
+    expect(p.changed, isFalse);
+    await ledger.payExtra(p, pay(p, const Money.baht(2000)), keepMonths: true);
+    p = await plan();
+    expect(p.row.fromPiece, 1);
+    expect(p.changed, isTrue);
+    await ledger.changePlan(
+      p.row,
+      PlanDraft(
+        name: 'Renamed',
+        walletId: 'seed-cash',
+        price: const Money.baht(20000),
+        down: const Money.baht(10000),
+        terms: const Terms(principal: Money.baht(10000), months: 10),
+        firstDay: const Day(20270105),
+      ),
+    );
+    final after = await plan();
+    expect(after.row.name, 'Renamed');
+    expect(after.left, const Money.baht(8000));
+  });
+
+  group('loans', () {
+    Future<Sum> sum() => ledger.watchSum(const EntryFilter()).first;
+
+    /// 120,000 baht at 12% a year on what is left, in 12 months.
+    Future<String> loan({String? into = 'seed-cash', int done = 0}) =>
+        ledger.addPlan(
+          PlanDraft(
+            kind: PlanKind.personal,
+            name: 'Loan',
+            walletId: 'seed-cash',
+            categoryId: 'seed-fees',
+            price: const Money.baht(120000),
+            terms: Terms(
+              principal: const Money.baht(120000),
+              months: 12,
+              interest: Interest.reducing,
+              rate: 12 * ratePerCent,
+            ),
+            firstDay: const Day(20270115),
+            done: done,
+          ),
+          receivedInto: into,
+        );
+
+    test('money that came in is neither income nor spending', () async {
+      await loan();
+      final p = await plan();
+      expect(p.isLoan, isTrue);
+      expect(p.paidBack, 0);
+      final came = (await entries()).single;
+      expect(came.row.kind, EntryKind.debtIn);
+      expect(came.amount, const Money.baht(120000));
+      expect(came.category, isNull);
+      expect(await balance('seed-cash'), const Money.baht(120000));
+      final s = await sum();
+      expect(s.income, Money.zero);
+      expect(s.expense, Money.zero);
+    });
+
+    test('a loan from before the app adds no money', () async {
+      await loan(into: null, done: 3);
+      expect(await entries(), isEmpty);
+      expect((await plan()).next!.number, 4);
+    });
+
+    test(
+      'a piece pays back principal, and only its interest is spending',
+      () async {
+        await loan();
+        final p = await plan();
+        final next = p.next!;
+        expect(next.interest, const Money.baht(1200));
+        final done = await ledger.payPiece(p, piece(p, noon, 'Loan 1/12'));
+        final paid = (await entries()).where((e) => e.row.planId == p.id);
+        final back = paid.singleWhere((e) => e.row.kind == EntryKind.debtOut);
+        final interest = paid.singleWhere(
+          (e) => e.row.kind == EntryKind.expense,
+        );
+        expect(back.amount, next.principal);
+        expect(back.category, isNull);
+        expect(back.row.note, 'Loan 1/12');
+        expect(interest.amount, const Money.baht(1200));
+        expect(interest.category?.seedKey, 'fees');
+        expect(interest.row.note, 'Loan 1/12: interest');
+        expect((await sum()).expense, const Money.baht(1200));
+        expect(
+          await balance('seed-cash'),
+          const Money.baht(120000) - next.payment,
+        );
+        final after = await plan();
+        expect(after.left, next.left);
+        expect(after.paidBack, closeTo(next.principal.satang / 12000000, 1e-9));
+
+        await ledger.undoPlan(done!);
+        expect((await entries()).length, 1);
+        expect((await plan()).next!.number, 1);
+      },
+    );
+
+    test('extra only pays back principal', () async {
+      await loan();
+      final p = await plan();
+      await ledger.payExtra(
+        p,
+        pay(p, const Money.baht(20000)),
+        keepMonths: false,
+      );
+      final extra = (await entries()).first;
+      expect(extra.row.kind, EntryKind.debtOut);
+      expect(extra.amount, const Money.baht(20000));
+      expect((await sum()).expense, Money.zero);
+      expect((await plan()).left, const Money.baht(100000));
+    });
+
+    test('paying off: what is beyond the principal is interest', () async {
+      await loan();
+      final p = await plan();
+      await ledger.payOff(
+        p,
+        p.payment(
+          const Money.baht(120500),
+          walletId: 'seed-cash',
+          at: noon,
+          note: 'Loan: paid off',
+          interest: const Money.baht(500),
+          interestNote: 'Loan: interest',
+        ),
+      );
+      final paid = (await entries()).take(2).toList();
+      expect(
+        {for (final e in paid) e.row.kind: e.amount},
+        {
+          EntryKind.debtOut: const Money.baht(120000),
+          EntryKind.expense: const Money.baht(500),
+        },
+      );
+      expect((await plan()).finished, isTrue);
+      expect(await balance('seed-cash'), const Money.baht(-500));
+    });
+
+    test('a student loan comes once a year and only gets smaller', () async {
+      await ledger.addPlan(
+        const PlanDraft(
+          kind: PlanKind.student,
+          name: 'Student loan',
+          walletId: 'seed-cash',
+          price: Money.baht(100000),
+          terms: Terms(
+            principal: Money.baht(100000),
+            months: 15,
+            interest: Interest.student,
+            rate: ratePerCent,
+          ),
+          firstDay: Day(20270705),
+        ),
+      );
+      final p = await plan();
+      expect(p.dayOf(2), const Day(20280705));
+      expect(p.dayOf(15), const Day(20410705));
+      expect(p.endsSooner, isFalse);
+      expect(p.afterExtra(const Money.baht(1000), keepMonths: false), isNull);
+      // Without interest the first year, the first piece is all principal.
+      expect(piece(p).single.kind, EntryKind.debtOut);
+      await ledger.payExtra(
+        p,
+        pay(p, const Money.baht(10000)),
+        keepMonths: true,
+      );
+      final now = await plan();
+      expect(now.count, 15);
+      expect(now.left, const Money.baht(90000));
+      expect(now.next!.principal.satang, lessThan(150000));
+    });
+
+    test(
+      'a loan keeps its kind in a backup, and holds no card limit',
+      () async {
+        await loan();
+        final other = AppDatabase(NativeDatabase.memory());
+        addTearDown(other.close);
+        await Backup.read(await Backup.write(db)).restoreTo(other);
+        final back = (await Ledger(other).watchPlans().first).single;
+        expect(back.row.kind, PlanKind.personal);
+        final came = (await Ledger(
+          other,
+        ).watchEntries(const EntryFilter(), limit: 9).first).single;
+        expect(came.row.kind, EntryKind.debtIn);
+        expect(
+          (await Ledger(other).watchWallets().first).first.balance,
+          const Money.baht(120000),
+        );
+      },
+    );
   });
 }

@@ -46,16 +46,24 @@ The Bank of Thailand supervises companies since 2 December 2025. Read in [notice
 | Highest rate, personal loan | 25% a year | Read: [notice สนส. 12/2563](https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2563/ThaiPDF/25630184.pdf) |
 | Highest rate, with a vehicle's title as security | 24% a year | Read: same notice |
 | Highest rate, nano finance | 33% a year | Read: [notice สนส. 13/2563](https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2563/ThaiPDF/25630185.pdf) |
+| Interest | on what is left, by the day: principal × rate × days ÷ 365 | Reported: Gemini, pointing at the [Bank of Thailand](https://www.bot.or.th/th/satang-story/rights-responsibility/int-fees-under.html). The app works it out by the month, as an estimate |
 | Fee for paying off early | none for personal loans; home loans only in the first 3 years, on the principal left | Reported |
+| Fee for paying off early, car title loans | none | Reported: Gemini |
 
 ## Student loans (กยศ.)
 
-The fund's site refuses automatic visits, so none of this was read there.
+Looked again on 15 December 2026 for P4-3. The fund's site and the Royal Gazette refuse automatic visits, so the Act itself was not read. The [Legal Execution Department's briefing](https://www.led.go.th/th/views/2567/01/23-2.pdf) on the amendment of 2566, in force since 20 March 2023, was read.
 
-- Reported: interest 1% a year, none in the first year of paying back. Late payments 0.5% a year.
-- Reported: a payment covers the principal that is due, then interest, then the late payment charge. This is the other way round than at a bank.
-- Reported: 15 years, due on 5 July, after 2 years without payments. Principal each year in per cent: 1.5, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13. They add up to 100.
-- Reported: 3% off the principal for paying everything at once. It is not known how long that lasts.
+| Rule | Value | Status |
+|---|---|---|
+| Interest | at most 1% a year | Read: the briefing |
+| Late payments | at most 0.5% a year, was 7.5% | Read: the briefing |
+| What a payment covers | the principal that is due, then interest, then the late payment charge. The other way round than at a bank | Read: the briefing |
+| How often | monthly, every three months or yearly; paying ahead costs nothing | Read: the briefing |
+| The yearly table | 15 years, due on 5 July, after 2 years without payments. Principal each year in per cent: 1.5, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13. They add up to 100. No interest in the first year | Reported: Gemini, from summaries of the fund's pages. It is said to be the plan a borrower gets without choosing one |
+| Paying everything at once | 3% off the principal, sometimes more for a while | Reported: Gemini |
+
+The app offers the yearly table for a student loan and works out the interest on what is left at the start of each year. Monthly plans are a reducing rate.
 
 ## Between people
 

@@ -7,6 +7,7 @@ import 'package:jodjang/data/card_bill.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
+import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
@@ -124,6 +125,24 @@ void main() {
       expect(card.row.name, 'KTC');
       expect(card.terms, noTerms);
     }
+  });
+
+  test('plans in a backup from before loans are things bought', () async {
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    expect([
+      for (final p in file['plans']! as List<Object?>) (p! as Map)['kind'],
+    ], containsAll(['purchase', 'vehicle', 'student']));
+    file['version'] = 7;
+    for (final p in file['plans']! as List<Object?>) {
+      (p! as Map).remove('kind');
+    }
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(other);
+    final plans = await Ledger(other).watchPlans().first;
+    expect(plans, isNotEmpty);
+    expect(plans.every((p) => p.row.kind == PlanKind.purchase), isTrue);
   });
 
   test('a card with impossible days or limit is refused', () async {

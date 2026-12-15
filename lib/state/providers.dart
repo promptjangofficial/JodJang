@@ -129,7 +129,8 @@ final dueProvider = Provider<List<Repeat>>((ref) {
   ];
 });
 
-/// Everything bought in instalments, what is still being paid first.
+/// Everything bought in instalments and every loan, what is still being
+/// paid first.
 final plansProvider = StreamProvider<List<Plan>>(
   (ref) => ref.watch(ledgerProvider).watchPlans(),
 );
@@ -147,7 +148,8 @@ final duePlansProvider = Provider<List<Plan>>((ref) {
 final heldProvider = Provider<Map<String, Money>>((ref) {
   final held = <String, Money>{};
   for (final p in ref.watch(plansProvider).value ?? const <Plan>[]) {
-    if (p.left.isZero) continue;
+    // A loan is not bought on the card, so the bank holds nothing for it.
+    if (p.left.isZero || p.isLoan) continue;
     held[p.row.walletId] = (held[p.row.walletId] ?? Money.zero) + p.left;
   }
   return held;

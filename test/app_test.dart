@@ -209,7 +209,7 @@ void main() {
       await open(tester, size, samples: true);
       for (final (place, tabs) in [
         ('History', ['Spending', 'Income', 'Transfers']),
-        ('Wallets', ['Categories', 'Instalments']),
+        ('Wallets', ['Categories', 'Debts']),
         ('Settings', ['Backup']),
         (
           'Home',
@@ -238,6 +238,17 @@ void main() {
           expect(tester.takeException(), isNull, reason: 'pay off');
           await tap(tester, find.byTooltip('Close').last);
           await tap(tester, find.byTooltip('Close').last);
+          await tap(tester, find.text('Loans'));
+          expect(tester.takeException(), isNull, reason: 'loans');
+          await tap(tester, find.text('Add loan'));
+          await tap(tester, find.text('Student loan fund'));
+          expect(tester.takeException(), isNull, reason: 'loan editor');
+          await tap(tester, find.byTooltip('Close'));
+          for (final loan in ['Yaris', 'กยศ.']) {
+            await tap(tester, find.text(loan));
+            expect(tester.takeException(), isNull, reason: loan);
+            await tap(tester, find.byTooltip('Close').last);
+          }
         }
         if (place == 'History') {
           await tap(tester, searchTab);
@@ -260,7 +271,7 @@ void main() {
       final ledger = await open(tester, size);
       await tester.tap(find.text('Wallets').last);
       await tester.pumpAndSettle();
-      await tap(tester, find.text('Instalments'));
+      await tap(tester, find.text('Debts'));
       expect(find.text('Nothing in instalments'), findsOneWidget);
       await tap(tester, find.text('Add instalment plan'));
       final fields = find.byType(TextField);
@@ -293,6 +304,51 @@ void main() {
       await tap(tester, undo);
       expect(await entries(tester, ledger), hasLength(1));
       expect(find.text('Undo').hitTestable(), findsNothing);
+    });
+  }
+
+  for (final size in [phone, tablet]) {
+    testWidgets('a loan brings money that is not income, and only its '
+        'interest is spending, ${size.width.round()} wide', (tester) async {
+      final ledger = await open(tester, size);
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Debts'));
+      await tap(tester, find.text('Loans'));
+      expect(find.text('No loans'), findsOneWidget);
+      await tap(tester, find.text('Add loan'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Bank loan');
+      await tester.enterText(fields.at(1), '120000');
+      await tester.pumpAndSettle();
+      // Saving waits until it is said where the money went.
+      await tester.enterText(find.byType(TextField).at(2), '12');
+      await tester.enterText(find.byType(TextField).at(3), '12');
+      await tester.pumpAndSettle();
+      expect(find.text('฿10,661.86 a month for 12 months'), findsOneWidget);
+      await tap(tester, find.text('Save'));
+      expect(find.text('Add loan'), findsWidgets);
+      expect(await entries(tester, ledger), isEmpty);
+      await tap(tester, find.text('Cash').first);
+      await tap(tester, find.text('Save'));
+      expect(find.textContaining('0 of 12 paid'), findsOneWidget);
+
+      var paid = await entries(tester, ledger);
+      expect(paid.single.kind, EntryKind.debtIn);
+      expect(paid.single.amount, 12000000);
+
+      await tap(tester, find.text('Bank loan'));
+      expect(find.text('Principal left'), findsOneWidget);
+      await tap(tester, find.text('Pay'));
+      paid = await entries(tester, ledger);
+      expect(
+        {for (final e in paid.take(2)) e.kind: e.amount},
+        {EntryKind.debtOut: 946186, EntryKind.expense: 120000},
+      );
+      expect(paid.first.categoryId, 'seed-fees');
+      expect(find.textContaining('7% of the principal paid back'), findsOne);
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await entries(tester, ledger), hasLength(1));
     });
   }
 

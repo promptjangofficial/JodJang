@@ -32,7 +32,7 @@ void openEntry(
   EntryKind kind = EntryKind.expense,
   Entry? entry,
 }) {
-  if (entry != null && entry.row.kind.isCorrection) {
+  if (entry != null && (entry.row.kind.isCorrection || entry.row.kind.isDebt)) {
     return showCorrection(context, entry);
   }
   final place = context.getInheritedWidgetOfExactType<EntryPlace>();

@@ -266,6 +266,51 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     ),
   );
 
+  // A car loan from before the app, and a student loan paid once a year.
+  await ledger.addPlan(
+    PlanDraft(
+      kind: PlanKind.vehicle,
+      name: 'Yaris',
+      walletId: kbank,
+      categoryId: 'seed-fees',
+      price: const Money.baht(450000),
+      terms: Terms(
+        principal: const Money.baht(450000),
+        months: 60,
+        interest: Interest.flat,
+        rate: 279 * ratePerCent ~/ 100,
+      ),
+      firstDay: dayOfMonth(Month.of(Day.of(today)).plus(-17), 25),
+      done: 17,
+      remindDays: 3,
+    ),
+  );
+  await ledger.addPlan(
+    PlanDraft(
+      kind: PlanKind.student,
+      name: 'กยศ.',
+      walletId: kbank,
+      categoryId: 'seed-fees',
+      price: const Money.baht(168000),
+      terms: const Terms(
+        principal: Money.baht(168000),
+        months: 15,
+        interest: Interest.student,
+        rate: ratePerCent,
+      ),
+      // Two years paid, the third due next 5 July.
+      firstDay: Day.of(
+        DateTime(
+          today.year - (DateTime(today.year, 7, 5).isAfter(today) ? 2 : 1),
+          7,
+          5,
+        ),
+      ),
+      done: 2,
+      remindDays: 7,
+    ),
+  );
+
   for (final (name, price, ticked) in [
     ('โทรหาธนาคารเรื่องบัตร', null, false),
     ('ผงซักฟอก', 129, false),

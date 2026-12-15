@@ -64,18 +64,21 @@ extension Names on Strings {
     EntryKind.transfer => transfer,
     EntryKind.correctionUp => correctionUp,
     EntryKind.correctionDown => correctionDown,
+    EntryKind.debtIn => loanMoneyIn,
+    EntryKind.debtOut => loanMoneyOut,
   };
 
   /// The line an entry is recognised by.
   String entryTitle(Entry e) {
     if (e.row.note.isNotEmpty) return e.row.note;
     if (e.row.kind.isCorrection) return correction;
+    if (e.row.kind.isDebt) return kind(e.row.kind);
     return e.toWallet == null ? category(e.category) : transfer;
   }
 
   String entryDetail(Entry e) {
     if (e.toWallet case final to?) return '${wallet(e.wallet)} → ${wallet(to)}';
-    return e.row.note.isEmpty
+    return e.row.note.isEmpty || e.row.kind.isDebt
         ? wallet(e.wallet)
         : '${category(e.category)}, ${wallet(e.wallet)}';
   }
@@ -184,5 +187,6 @@ String repeatPicture(Repeat r) =>
 String entryPicture(Entry e) => switch (e.row.kind) {
   EntryKind.transfer => 'transfer',
   EntryKind.correctionUp || EntryKind.correctionDown => 'correction',
+  EntryKind.debtIn || EntryKind.debtOut => 'loan',
   EntryKind.expense || EntryKind.income => e.category?.icon ?? 'other',
 };

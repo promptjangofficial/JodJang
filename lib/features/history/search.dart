@@ -70,6 +70,8 @@ class Search {
                   EntryKind.correctionUp,
                   EntryKind.correctionDown,
                 ],
+                if (fits(s.loanMoneyIn)) EntryKind.debtIn,
+                if (fits(s.loanMoneyOut)) EntryKind.debtOut,
               },
             );
           }(),

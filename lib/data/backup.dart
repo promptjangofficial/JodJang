@@ -49,8 +49,9 @@ class Backup {
 
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
-  /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans.
-  static const _version = 7;
+  /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
+  /// 8 loans and entries for debts.
+  static const _version = 8;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -170,6 +171,7 @@ class Backup {
         for (final p in plans)
           {
             'id': p.id,
+            'kind': p.kind.name,
             'name': p.name,
             'categoryId': p.categoryId,
             'walletId': p.walletId,
@@ -309,6 +311,9 @@ class Backup {
                 'plans',
                 (m) => PlanRow(
                   id: m['id']! as String,
+                  kind: version < 8
+                      ? PlanKind.purchase
+                      : PlanKind.values.byName(m['kind']! as String),
                   name: m['name']! as String,
                   categoryId: m['categoryId'] as String?,
                   walletId: m['walletId']! as String,

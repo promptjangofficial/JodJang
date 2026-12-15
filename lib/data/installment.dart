@@ -2,6 +2,22 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../money/money.dart';
 
+/// What a plan is for. Stored by name: never rename one.
+enum PlanKind {
+  /// Something bought in instalments: every piece is spending.
+  purchase,
+
+  /// Borrowed money. What is borrowed and paid back is neither income nor
+  /// spending: only the interest is spending.
+  personal,
+  vehicle,
+  student,
+  home,
+  other;
+
+  bool get isLoan => this != purchase;
+}
+
 /// How a plan charges for the time. Stored by name: never rename one.
 enum Interest {
   /// 0%: the price in equal pieces.
@@ -13,7 +29,21 @@ enum Interest {
 
   /// A rate of what is still owed, so every piece pays less interest.
   reducing,
+
+  /// The Student Loan Fund's yearly pieces: a set share of the principal each
+  /// year, as in [studentShares], and a yearly rate of what is still owed,
+  /// none in the first year. See docs/thai-debt-rules.md.
+  student;
+
+  /// Whether the pieces come once a year instead of every month.
+  bool get yearly => this == student;
 }
+
+/// The share of the principal the Student Loan Fund asks for in each of the
+/// 15 years, in tenths of a per cent. They add up to 1000.
+const studentShares = [
+  15, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, //
+];
 
 /// Rates are whole millionths a year, so no money is ever worked out with
 /// floating point: 8% is 80000, 0.69% a month is 82800.
@@ -84,8 +114,46 @@ List<Piece> schedule(Terms terms, {int first = 1}) {
     Interest.none => _equal(p, p, n, terms.payment?.satang, first),
     Interest.flat => _flat(terms, first),
     Interest.reducing => _reducing(terms, first),
+    Interest.student => _student(terms, first),
   };
 }
+
+/// What is left in shares of [studentShares], from piece [first] on, with a
+/// yearly rate on what is left. The rest of the table is spread over what is
+/// still owed, so paying extra makes every piece after it smaller.
+List<Piece> _student(Terms t, int first) {
+  int share(int number) => studentShares[(number - 1).clamp(0, 14)];
+  final last = first + t.months - 1;
+  var shares = 0;
+  for (var n = first; n <= last; n++) {
+    shares += share(n);
+  }
+  final pieces = <Piece>[];
+  final principal = t.principal.satang;
+  var paid = 0;
+  var counted = 0;
+  for (var n = first; n <= last; n++) {
+    counted += share(n);
+    // Rounded from the start, so the pieces always add up to the principal.
+    final upTo = n == last
+        ? principal
+        : (principal * counted + shares ~/ 2) ~/ shares;
+    final left = principal - paid;
+    final interest = n == 1 ? 0 : (left * t.rate + _year ~/ 2) ~/ _year;
+    pieces.add(
+      Piece(
+        number: n,
+        payment: Money(upTo - paid + interest),
+        interest: Money(interest),
+        left: Money(principal - upTo),
+      ),
+    );
+    paid = upTo;
+  }
+  return pieces;
+}
+
+const _year = 100 * ratePerCent;
 
 /// [total] in [n] equal pieces, the last one taking what is left over. With
 /// [interest] the pieces are split as by [effectiveRate], which is how the
@@ -229,8 +297,10 @@ int _rateOf(int principal, List<int> payments) {
 }
 
 /// The true yearly rate of [terms], interest on what is left, as contracts
-/// call the effective rate. The same as the rate for [Interest.reducing].
+/// call the effective rate. The same as the rate for [Interest.reducing] and
+/// [Interest.student].
 int effectiveRate(Terms terms) {
+  if (terms.interest == Interest.student) return terms.rate;
   final pieces = schedule(terms);
   if (pieces.isEmpty) return 0;
   return _rateOf(terms.principal.satang, [

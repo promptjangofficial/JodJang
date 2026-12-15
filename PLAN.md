@@ -37,6 +37,8 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-15 | Instalments are spending when they are paid: the down payment on the day, then each piece once the user confirms it on Home. What is still owed stays in the plan, outside the wallets, so card bills and balances need no change and P4-6 can add it up. Whole price on day one was turned down: a 0% card plan would land on one bill, and one month's spending would hold a year of pieces. |
 | 2026-12-15 | Pieces keep their numbers and days. Paying extra or everything gives new terms from the next piece. Only 0% and reducing-rate plans take part payments: a flat rate does not get cheaper for them. Paying everything off early is an estimate with the hire purchase rebate, which the user corrects with what the lender asks. |
 | 2026-12-15 | Rates are whole millionths a year, so no money is worked out with floating point. A flat rate's pieces are split into interest and price by the effective rate, as the Bank of Thailand asks. |
+| 2026-12-15 | Loans live beside instalments, in a Debts tab of Wallets. Only their interest is spending. Borrowed money comes in, and the principal goes back out, as loan money: neither income nor spending, like a correction. A confirmed piece is two entries, principal and interest. A new loan says which wallet the money went into, or that it went into none, such as straight to a seller or before the app. |
+| 2026-12-15 | A student loan follows the fund's yearly table at 1%, due on 5 July, with no interest in the first year. Paying extra makes the rest of the table smaller, never shorter. Monthly plans of the fund are entered as a reducing rate. |
 
 ## Phase 0: Foundation
 
@@ -120,7 +122,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 
 - [x] P4-1 Credit card: limit, statement day and due day; the open bill on Home and on the card's page, paid with one transfer, with a reminder
 - [~] P4-2 Installments: 0%, flat and reducing rate; extra principal payments; a down payment. A tab in Wallets, pieces wait on Home. Checked on the phone in portrait and landscape; tablet check left
-- [ ] P4-3 Loans: personal, vehicle, student; remaining principal and payoff progress
+- [~] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home. Phone and tablet check left
 - [ ] P4-4 People: lent, borrowed, partial paybacks
 - [ ] P4-5 Split bills
 - [ ] P4-6 True net worth

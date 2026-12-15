@@ -141,4 +141,48 @@ void main() {
     final zero = schedule(const Terms(principal: Money.baht(9000), months: 3));
     expect(payoff(zero, 1, Interest.none), const Money.baht(6000));
   });
+
+  test(
+    "the Student Loan Fund's table: a share a year, no interest at first",
+    () {
+      expect(studentShares.fold(0, (s, n) => s + n), 1000);
+      const terms = Terms(
+        principal: Money.baht(100000),
+        months: 15,
+        interest: Interest.student,
+        rate: ratePerCent,
+      );
+      final pieces = schedule(terms);
+      expect(pieces.length, 15);
+      expect(pieces[0].principal, const Money.baht(1500));
+      expect(pieces[0].interest, Money.zero);
+      // 1% a year of what is left at the start of the year.
+      expect(pieces[1].principal, const Money.baht(2500));
+      expect(pieces[1].interest, const Money.baht(985));
+      expect(pieces.last.principal, const Money.baht(13000));
+      expect(pieces.last.interest, const Money.baht(130));
+      expect(pieces.last.left, Money.zero);
+      expect(sum(pieces, (p) => p.principal), 10000000);
+      expect(effectiveRate(terms), ratePerCent);
+    },
+  );
+
+  test('after paying extra, the rest of the table gets smaller', () {
+    // Five years paid, 10,000 baht extra: what is left keeps its shares.
+    final rest = schedule(
+      const Terms(
+        principal: Money.baht(75000),
+        months: 10,
+        interest: Interest.student,
+        rate: ratePerCent,
+      ),
+      first: 6,
+    );
+    expect(rest.first.number, 6);
+    expect(rest.length, 10);
+    expect(sum(rest, (p) => p.principal), 7500000);
+    // 45 of the 855 tenths that are left, of 75,000 baht.
+    expect(rest.first.principal.satang, (7500000 * 45 / 855).round());
+    expect(rest.first.interest, const Money.baht(750));
+  });
 }
