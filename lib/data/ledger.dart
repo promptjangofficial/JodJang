@@ -67,6 +67,7 @@ class EntryDraft {
     this.categoryId,
     this.note = '',
     this.planId,
+    this.personId,
   });
 
   final EntryKind kind;
@@ -78,6 +79,10 @@ class EntryDraft {
 
   /// The plan a new entry pays for. An entry that is changed keeps its own.
   final String? planId;
+
+  /// The person a new entry is lent to, borrowed from or paid back by. An
+  /// entry that is changed keeps its own.
+  final String? personId;
 
   /// Local time.
   final DateTime happenedAt;
@@ -574,6 +579,91 @@ typedef CategoryTotal = ({CategoryRow? category, Money total});
 
 /// Reads and writes the user's money. Everything that is watched updates by
 /// itself after a write.
+/// What money between the user and a person did.
+enum PersonMove {
+  lend,
+  borrow,
+
+  /// They paid back what they owed.
+  gotBack,
+
+  /// The user paid back what they owed.
+  payBack;
+
+  EntryKind get kind =>
+      this == lend || this == payBack ? EntryKind.debtOut : EntryKind.debtIn;
+
+  bool get back => this == gotBack || this == payBack;
+}
+
+/// Someone money was lent to or borrowed from, and how it stands.
+@immutable
+class Person {
+  const Person(this.row, this.owed, this.lastDay, [this.lastWalletId]);
+
+  final PersonRow row;
+
+  /// Above zero when they owe the user, below zero when the user owes them.
+  final Money owed;
+
+  /// The day money last went between them. Null when it never did.
+  final Day? lastDay;
+
+  /// The wallet that money went through then.
+  final String? lastWalletId;
+
+  String get id => row.id;
+  bool get settled => owed.isZero;
+
+  /// What [move] still has to pay back. Zero when it pays nothing back.
+  Money owedBack(PersonMove move) => switch (move) {
+    PersonMove.gotBack when owed.satang > 0 => owed,
+    PersonMove.payBack when owed.isNegative => -owed,
+    _ => Money.zero,
+  };
+
+  /// The entries for [amount] of [move]. What is paid back beyond what was
+  /// owed is interest: income when it comes in, spending when it goes out.
+  List<EntryDraft> drafts(
+    PersonMove move,
+    Money amount, {
+    required String walletId,
+    required DateTime at,
+    required String note,
+    required String interestNote,
+    String? interestCategoryId,
+  }) {
+    final owed = owedBack(move);
+    final debt = move.back && owed.satang > 0 && amount.satang > owed.satang
+        ? owed
+        : amount;
+    final interest = amount - debt;
+    return [
+      if (debt.satang > 0)
+        EntryDraft(
+          kind: move.kind,
+          amount: debt,
+          walletId: walletId,
+          note: note,
+          personId: id,
+          happenedAt: at,
+        ),
+      if (interest.satang > 0)
+        EntryDraft(
+          kind: move == PersonMove.gotBack
+              ? EntryKind.income
+              : EntryKind.expense,
+          amount: interest,
+          walletId: walletId,
+          categoryId: interestCategoryId,
+          note: interestNote,
+          personId: id,
+          happenedAt: at,
+        ),
+    ];
+  }
+}
+
 class Ledger {
   Ledger(this.db, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
 
@@ -1081,6 +1171,7 @@ class Ledger {
           _columns(draft).copyWith(
             id: Value(id),
             planId: Value(draft.planId),
+            personId: Value(draft.personId),
             createdAt: Value(_now()),
           ),
         );
@@ -1108,6 +1199,10 @@ class Ledger {
     );
     return (id: id, change: change);
   });
+
+  /// Saves them all or none. Returns their ids, in the same order.
+  Future<List<String>> addEntries(List<EntryDraft> drafts) =>
+      db.transaction(() async => [for (final d in drafts) await addEntry(d)]);
 
   Future<void> changeEntry(String id, EntryDraft draft) => (db.update(
     db.entries,
@@ -1196,6 +1291,7 @@ class Ledger {
     if (f.walletId case final id?)
       e.walletId.equals(id) | e.toWalletId.equals(id),
     if (f.categoryId case final id?) e.categoryId.equals(id),
+    if (f.personId case final id?) e.personId.equals(id),
     for (final word in f.words) _fits(e, word),
   ]);
 
@@ -1785,6 +1881,84 @@ class Ledger {
       ),
     );
   });
+
+  // ----------------------------------------------------------------- people
+
+  /// Everyone, those who owe or are owed first, then the newest.
+  Stream<List<Person>> watchPeople() => db
+      .customSelect(
+        '''
+        SELECT p.*,
+          p.opening + COALESCE(SUM(CASE e.kind
+            WHEN 'debtOut' THEN e.amount
+            WHEN 'debtIn' THEN -e.amount
+            ELSE 0 END), 0) AS owed,
+          MAX(e.day) AS last_day,
+          (SELECT l.wallet_id FROM entries l
+            WHERE l.person_id = p.id AND l.deleted_at IS NULL
+            ORDER BY l.day DESC, l.happened_at DESC, l.id DESC
+            LIMIT 1) AS last_wallet
+        FROM people p
+        LEFT JOIN entries e ON e.person_id = p.id AND e.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL
+        GROUP BY p.id
+        ORDER BY p.created_at DESC, p.id DESC
+        ''',
+        readsFrom: {db.people, db.entries},
+      )
+      .watch()
+      .map((rows) {
+        final people = [
+          for (final r in rows)
+            Person(db.people.map(r.data), Money(r.read<int>('owed')), switch (r
+                .readNullable<int>('last_day')) {
+              final day? => Day(day),
+              null => null,
+            }, r.readNullable<String>('last_wallet')),
+        ];
+        // Stable, so the newest stay first within both.
+        return [
+          ...people.where((p) => !p.settled),
+          ...people.where((p) => p.settled),
+        ];
+      });
+
+  /// [opening] is what was owed before: above zero when they owe the user.
+  Future<String> addPerson(String name, {Money opening = Money.zero}) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db
+        .into(db.people)
+        .insert(
+          PeopleCompanion.insert(
+            id: id,
+            name: name.trim(),
+            opening: Value(opening.satang),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  Future<void> changePerson(String id, String name, {required Money opening}) =>
+      (db.update(db.people)..where((p) => p.id.equals(id))).write(
+        PeopleCompanion(
+          name: Value(name.trim()),
+          opening: Value(opening.satang),
+          updatedAt: Value(_now()),
+        ),
+      );
+
+  /// What went between them stays: it is money that moved.
+  Future<void> deletePerson(String id) => _setPersonDeleted(id, _now());
+
+  Future<void> restorePerson(String id) => _setPersonDeleted(id, null);
+
+  Future<void> _setPersonDeleted(String id, DateTime? at) =>
+      (db.update(db.people)..where((p) => p.id.equals(id))).write(
+        PeopleCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
 
   // ------------------------------------------------------------------- list
 

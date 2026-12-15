@@ -68,6 +68,7 @@ class Categories extends Table with Record {
 @TableIndex(name: 'entries_by_day', columns: {#day, #happenedAt, #id})
 @TableIndex(name: 'entries_by_wallet', columns: {#walletId})
 @TableIndex(name: 'entries_by_to_wallet', columns: {#toWalletId})
+@TableIndex(name: 'entries_by_person', columns: {#personId})
 class Entries extends Table with Record {
   TextColumn get kind => textEnum<EntryKind>()();
 
@@ -86,6 +87,9 @@ class Entries extends Table with Record {
 
   /// The plan this paid for: its down payment, a piece or more.
   TextColumn get planId => text().nullable().references(Plans, #id)();
+
+  /// The person this was lent to or borrowed from, or who paid it back.
+  TextColumn get personId => text().nullable().references(People, #id)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -213,6 +217,22 @@ class Plans extends Table with Record {
   ];
 }
 
+/// Someone money was lent to or borrowed from. What they owe is [opening]
+/// and the money that went between them since: what was lent or paid back
+/// to them is a debtOut entry, what came from them a debtIn.
+@DataClassName('PersonRow')
+class People extends Table with Record {
+  TextColumn get name => text()();
+
+  /// Satang owed before the first entry: above zero when they owe the user,
+  /// below when the user owes them.
+  IntColumn get opening => integer().withDefault(const Constant(0))();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => ["CHECK (name <> '')"];
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -251,13 +271,14 @@ class Preferences extends Table {
     ListItems,
     Preferences,
     Plans,
+    People,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -287,6 +308,11 @@ class AppDatabase extends _$AppDatabase {
       },
       from8To9: (m, schema) => m.addColumn(schema.plans, schema.plans.kind),
       from9To10: (m, schema) => m.addColumn(schema.plans, schema.plans.earlier),
+      from10To11: (m, schema) async {
+        await m.createTable(schema.people);
+        await m.addColumn(schema.entries, schema.entries.personId);
+        await m.createIndex(schema.entriesByPerson);
+      },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

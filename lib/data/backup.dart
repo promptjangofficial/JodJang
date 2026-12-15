@@ -32,6 +32,7 @@ class Backup {
     this._repeats,
     this._items,
     this._plans,
+    this._people,
   );
 
   final List<WalletRow> _wallets;
@@ -41,6 +42,7 @@ class Backup {
   final List<RepeatRow> _repeats;
   final List<ItemRow> _items;
   final List<PlanRow> _plans;
+  final List<PersonRow> _people;
 
   static const _app = 'jodjang';
 
@@ -50,8 +52,8 @@ class Backup {
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
-  /// 8 loans and entries for debts, 9 the terms plans had before.
-  static const _version = 9;
+  /// 8 loans and entries for debts, 9 the terms plans had before, 10 people.
+  static const _version = 10;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -79,8 +81,13 @@ class Backup {
     final plans = await (db.select(
       db.plans,
     )..where((p) => p.deletedAt.isNull())).get();
-    // What was paid for a deleted plan is still money that went out.
+    final people = await (db.select(
+      db.people,
+    )..where((p) => p.deletedAt.isNull())).get();
+    // What was paid for a deleted plan is still money that went out, and the
+    // same for a person.
     final planIds = {for (final p in plans) p.id};
+    final personIds = {for (final p in people) p.id};
     final text = const JsonEncoder.withIndent(' ').convert({
       'app': _app,
       'version': _version,
@@ -128,6 +135,7 @@ class Backup {
             'happenedAt': e.happenedAt.millisecondsSinceEpoch,
             'day': e.day,
             'planId': planIds.contains(e.planId) ? e.planId : null,
+            'personId': personIds.contains(e.personId) ? e.personId : null,
             ..._times(e.createdAt, e.updatedAt),
           },
       ],
@@ -187,6 +195,15 @@ class Backup {
             'payment': p.payment,
             'earlier': [for (final e in Era.tryDecode(p.earlier)) e.toJson()],
             'remindDays': p.remindDays,
+            ..._times(p.createdAt, p.updatedAt),
+          },
+      ],
+      'people': [
+        for (final p in people)
+          {
+            'id': p.id,
+            'name': p.name,
+            'opening': p.opening,
             ..._times(p.createdAt, p.updatedAt),
           },
       ],
@@ -257,6 +274,7 @@ class Backup {
             happenedAt: _time(m['happenedAt']),
             day: m['day']! as int,
             planId: m['planId'] as String?,
+            personId: version < 10 ? null : m['personId'] as String?,
             createdAt: _time(m['createdAt']),
             updatedAt: _time(m['updatedAt']),
           ),
@@ -336,6 +354,21 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 10
+            ? const []
+            : list(
+                'people',
+                (m) => PersonRow(
+                  id: m['id']! as String,
+                  name: switch (m['name']! as String) {
+                    final name when name.trim().isNotEmpty => name,
+                    _ => throw const NotABackup(),
+                  },
+                  opening: m['opening']! as int,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -373,6 +406,7 @@ class Backup {
       await db.transaction(() async {
         await db.delete(db.entries).go();
         await db.delete(db.plans).go();
+        await db.delete(db.people).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
         await db.delete(db.listItems).go();
@@ -382,6 +416,7 @@ class Backup {
           b.insertAll(db.wallets, _wallets);
           b.insertAll(db.categories, _categories);
           b.insertAll(db.plans, _plans);
+          b.insertAll(db.people, _people);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);

@@ -16,6 +16,7 @@ import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../people/people.dart';
 import '../plans/plans.dart';
 
 void showFixBalance(BuildContext context, String walletId) =>
@@ -157,7 +158,11 @@ class _FixBalanceState extends ConsumerState<FixBalance> {
 void showCorrection(BuildContext context, Entry entry) => showPanel<void>(
   context,
   (_) => _Correction(entry),
-  maxHeight: entry.row.kind.isDebt ? 380 : 300,
+  maxHeight: entry.row.personId != null
+      ? 440
+      : entry.row.kind.isDebt
+      ? 420
+      : 300,
 );
 
 class _Correction extends ConsumerWidget {
@@ -177,6 +182,14 @@ class _Correction extends ConsumerWidget {
               ?.where((p) => p.id == entry.row.planId)
               .firstOrNull
         : null;
+    final person = debt
+        ? ref
+              .watch(peopleProvider)
+              .value
+              ?.where((p) => p.id == entry.row.personId)
+              .firstOrNull
+        : null;
+    final withPerson = entry.row.personId != null;
     Future<void> delete() async {
       final ledger = ref.read(ledgerProvider);
       try {
@@ -195,7 +208,11 @@ class _Correction extends ConsumerWidget {
     return Column(
       children: [
         PanelHeader(
-          title: debt ? s.kind(entry.row.kind) : s.correction,
+          title: withPerson
+              ? s.personMoney
+              : debt
+              ? s.kind(entry.row.kind)
+              : s.correction,
           onClose: () => Navigator.pop(context),
           actions: [
             RoundButton(
@@ -235,7 +252,18 @@ class _Correction extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Space.m),
-              Text(debt ? s.loanMoneyBody : s.correctionBody, style: soft),
+              if (debt && entry.row.note.isNotEmpty) ...[
+                Text(entry.row.note, style: context.type.titleMedium),
+                const SizedBox(height: Space.xs),
+              ],
+              Text(
+                withPerson
+                    ? s.personMoneyBody
+                    : debt
+                    ? s.loanMoneyBody
+                    : s.correctionBody,
+                style: soft,
+              ),
               if (plan != null) ...[
                 const SizedBox(height: Space.m),
                 Align(
@@ -246,6 +274,20 @@ class _Correction extends ConsumerWidget {
                     onTap: () {
                       Navigator.pop(context);
                       showPlan(context, plan.id);
+                    },
+                  ),
+                ),
+              ],
+              if (person != null) ...[
+                const SizedBox(height: Space.m),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ChoiceTile(
+                    picture: 'person',
+                    label: s.openPerson(person.row.name),
+                    onTap: () {
+                      Navigator.pop(context);
+                      showPerson(context, person.id);
                     },
                   ),
                 ),

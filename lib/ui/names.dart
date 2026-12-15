@@ -187,6 +187,7 @@ String repeatPicture(Repeat r) =>
 String entryPicture(Entry e) => switch (e.row.kind) {
   EntryKind.transfer => 'transfer',
   EntryKind.correctionUp || EntryKind.correctionDown => 'correction',
+  EntryKind.debtIn || EntryKind.debtOut when e.row.personId != null => 'person',
   EntryKind.debtIn || EntryKind.debtOut => 'loan',
   EntryKind.expense || EntryKind.income => e.category?.icon ?? 'other',
 };

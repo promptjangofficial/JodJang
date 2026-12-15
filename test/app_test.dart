@@ -249,6 +249,18 @@ void main() {
             expect(tester.takeException(), isNull, reason: loan);
             await tap(tester, find.byTooltip('Close').last);
           }
+          await tap(tester, find.text('People'));
+          expect(tester.takeException(), isNull, reason: 'people');
+          await tap(tester, find.text('Add person'));
+          await tap(tester, find.text('They owe me'));
+          expect(tester.takeException(), isNull, reason: 'person editor');
+          await tap(tester, find.byTooltip('Close'));
+          await tap(tester, find.text('แอน'));
+          expect(tester.takeException(), isNull, reason: 'person');
+          await tap(tester, find.text('Got back'));
+          expect(tester.takeException(), isNull, reason: 'got back');
+          await tap(tester, find.byTooltip('Close').last);
+          await tap(tester, find.byTooltip('Close').last);
         }
         if (place == 'History') {
           await tap(tester, searchTab);
@@ -304,6 +316,65 @@ void main() {
       await tap(tester, undo);
       expect(await entries(tester, ledger), hasLength(1));
       expect(find.text('Undo').hitTestable(), findsNothing);
+    });
+  }
+
+  for (final size in [phone, tablet]) {
+    testWidgets('money lent to someone comes back in parts, '
+        '${size.width.round()} wide', (tester) async {
+      final ledger = await open(tester, size);
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Debts'));
+      await tap(tester, find.text('People'));
+      expect(find.text('No one yet'), findsOneWidget);
+      await tap(tester, find.text('Add person'));
+      await tester.enterText(find.byType(TextField).first, 'Ann');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      // Her page opens right away, with nothing between them yet.
+      expect(find.text('Nothing written down yet'), findsOneWidget);
+
+      await tap(tester, find.text('Lend'));
+      await tester.enterText(find.byType(TextField).first, '3000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      var made = await entries(tester, ledger);
+      expect(made.single.kind, EntryKind.debtOut);
+      expect(made.single.amount, 300000);
+      expect(made.single.note, 'Lent to Ann');
+      expect(find.text('Owes you'), findsWidgets);
+
+      // What she owes is there already; a part of it is typed over it.
+      await tap(tester, find.text('Got back'));
+      expect(find.text('3000'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '1000');
+      await tester.enterText(find.byType(TextField).at(1), 'cash');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      made = await entries(tester, ledger);
+      expect(made.first.kind, EntryKind.debtIn);
+      expect(made.first.note, 'Ann paid back: cash');
+      expect(find.textContaining('฿2,000'), findsWidgets);
+
+      // Paying back more than is owed makes the rest interest.
+      await tap(tester, find.text('Got back'));
+      await tester.enterText(find.byType(TextField).first, '2100');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('฿100 more than owed is saved as interest.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Save'));
+      made = await entries(tester, ledger);
+      expect(made.take(2).map((e) => e.kind).toSet(), {
+        EntryKind.income,
+        EntryKind.debtIn,
+      });
+      expect(find.text('Nothing owed'), findsWidgets);
+      final undo = find.text('Undo').hitTestable();
+      await tap(tester, undo);
+      expect(await entries(tester, ledger), hasLength(2));
     });
   }
 

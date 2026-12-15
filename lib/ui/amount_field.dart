@@ -12,6 +12,7 @@ class AmountField extends StatelessWidget {
     this.onDone,
     this.hint = '0',
     this.autofocus = false,
+    this.focusNode,
   });
 
   final TextEditingController controller;
@@ -21,10 +22,12 @@ class AmountField extends StatelessWidget {
   final VoidCallback? onDone;
   final String hint;
   final bool autofocus;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    focusNode: focusNode,
     autofocus: autofocus,
     onChanged: onChanged,
     onEditingComplete: onDone,

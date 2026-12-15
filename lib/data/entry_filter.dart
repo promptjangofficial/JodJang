@@ -11,6 +11,7 @@ class EntryFilter {
     this.kind,
     this.walletId,
     this.categoryId,
+    this.personId,
     this.range = allDays,
     this.words = const [],
   });
@@ -20,6 +21,7 @@ class EntryFilter {
   /// Either side of a transfer counts.
   final String? walletId;
   final String? categoryId;
+  final String? personId;
   final DayRange range;
 
   /// An entry has to fit every one of them.
@@ -31,12 +33,19 @@ class EntryFilter {
       other.kind == kind &&
       other.walletId == walletId &&
       other.categoryId == categoryId &&
+      other.personId == personId &&
       other.range == range &&
       listEquals(other.words, words);
 
   @override
-  int get hashCode =>
-      Object.hash(kind, walletId, categoryId, range, Object.hashAll(words));
+  int get hashCode => Object.hash(
+    kind,
+    walletId,
+    categoryId,
+    personId,
+    range,
+    Object.hashAll(words),
+  );
 }
 
 /// One word the user searches for. It fits an entry when it is in the note or

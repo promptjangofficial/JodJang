@@ -191,6 +191,7 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     String? category,
     String? to,
     String note = '',
+    String? person,
   }) => ledger.addEntry(
     EntryDraft(
       kind: kind,
@@ -199,6 +200,7 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
       toWalletId: to,
       categoryId: category == null ? null : 'seed-$category',
       note: note,
+      personId: person,
       happenedAt: DateTime(today.year, today.month, today.day - daysAgo, hour),
     ),
   );
@@ -310,6 +312,18 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
       remindDays: 7,
     ),
   );
+
+  // A friend paying back part of a loan, money owed to a brother, and a
+  // cousin who owed from before the app and has paid it all.
+  const lent = EntryKind.debtOut;
+  const back = EntryKind.debtIn;
+  final ann = await ledger.addPerson('แอน');
+  await add(12, 19, lent, 300000, kbank, person: ann, note: 'ให้ แอน ยืม');
+  await add(3, 12, back, 100000, kbank, person: ann, note: 'แอน คืนเงิน');
+  final brother = await ledger.addPerson('พี่โอ๊ต');
+  await add(5, 18, back, 50000, cash, person: brother, note: 'ยืม พี่โอ๊ต');
+  final cousin = await ledger.addPerson('มุก', opening: const Money.baht(1500));
+  await add(20, 10, back, 150000, kbank, person: cousin, note: 'มุก คืนเงิน');
 
   for (final (name, price, ticked) in [
     ('โทรหาธนาคารเรื่องบัตร', null, false),

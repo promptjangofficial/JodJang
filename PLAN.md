@@ -39,6 +39,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-15 | Rates are whole millionths a year, so no money is worked out with floating point. A flat rate's pieces are split into interest and price by the effective rate, as the Bank of Thailand asks. |
 | 2026-12-15 | Loans live beside instalments, in a Debts tab of Wallets. Only their interest is spending. Borrowed money comes in, and the principal goes back out, as loan money: neither income nor spending, like a correction. A confirmed piece is two entries, principal and interest. A new loan says which wallet the money went into, or that it went into none, such as straight to a seller or before the app. |
 | 2026-12-15 | A student loan follows the fund's yearly table at 1%, due on 5 July, with no interest in the first year. Paying extra makes the rest of the table smaller, never shorter. Monthly plans of the fund are entered as a reducing rate. |
+| 2026-12-15 | Money with people lives in a People sub-tab of Debts. Lending, borrowing and paying back are loan money between a wallet and a person, neither income nor spending, so parts paid back simply add up. What they owe is what was owed before the app plus what moved since. There is no interest rate and no due date: what is paid back beyond what was owed is saved as interest, income or spending. Thai law allows at most 15% a year between people, so a rate was left out rather than checked. |
 
 ## Phase 0: Foundation
 
@@ -123,7 +124,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 - [x] P4-1 Credit card: limit, statement day and due day; the open bill on Home and on the card's page, paid with one transfer, with a reminder
 - [x] P4-2 Installments: 0%, flat and reducing rate; extra principal payments; a down payment. A tab in Wallets, pieces wait on Home. Pieces paid before an extra payment or a pay-off stay in the list
 - [x] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home
-- [ ] P4-4 People: lent, borrowed, partial paybacks
+- [x] P4-4 People: lent, borrowed, partial paybacks. A People sub-tab of Debts, with what was owed before the app
 - [ ] P4-5 Split bills
 - [ ] P4-6 True net worth
 

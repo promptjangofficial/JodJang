@@ -2,6 +2,7 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
+import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/money/money.dart';
 
@@ -71,5 +72,28 @@ void main() {
     expect(plan.eras, isEmpty);
     expect(plan.knownFrom, 2);
     expect(plan.next!.number, 2);
+  });
+
+  test('entries from version 10 are with nobody', () async {
+    final old = await verifier.schemaAt(10);
+    old.rawDatabase
+      ..execute(
+        'INSERT INTO wallets (id, type, opening, position, created_at, updated_at) '
+        "VALUES ('w', 'cash', 0, 0, 1, 1)",
+      )
+      ..execute(
+        'INSERT INTO entries (id, kind, amount, wallet_id, note, happened_at, '
+        'day, created_at, updated_at) '
+        "VALUES ('e', 'debtOut', 500, 'w', '', 1, 20261215, 1, 1)",
+      );
+    final db = AppDatabase(old.newConnection());
+    addTearDown(db.close);
+    final ledger = Ledger(db);
+    final entry =
+        (await ledger.watchEntries(const EntryFilter(), limit: 9).first).single;
+    expect(entry.row.personId, isNull);
+    expect(await ledger.watchPeople().first, isEmpty);
+    await ledger.addPerson('Ann');
+    expect(await ledger.watchPeople().first, hasLength(1));
   });
 }

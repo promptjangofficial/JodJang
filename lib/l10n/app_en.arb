@@ -879,5 +879,106 @@
   "loanMoneyIn": "Loan money in",
   "loanMoneyOut": "Loan money out",
   "loanMoneyBody": "Money borrowed, and what pays it back, is neither spending nor income. Only the interest counts as spending.",
-  "openLoan": "Open the loan"
+  "openLoan": "Open the loan",
+  "tabPeople": "People",
+  "peopleEmptyTitle": "No one yet",
+  "peopleEmptyBody": "Write down money you lent to friends and family or borrowed from them, and every part that comes back. None of it is income or spending.",
+  "addPerson": "Add person",
+  "editPerson": "Edit person",
+  "personName": "Name",
+  "personRemoved": "Person deleted. The money that moved stays.",
+  "personOwesYou": "Owes you",
+  "personYouOwe": "You owe",
+  "personSettled": "Nothing owed",
+  "personBefore": "Owed before JodJang",
+  "personBeforeNone": "Nothing",
+  "personBeforeTheyOwe": "They owe me",
+  "personBeforeIOwe": "I owe them",
+  "personBeforeNote": "This money already moved, so no wallet changes.",
+  "personBeforeTheyOwed": "Before JodJang they owed you {amount}",
+  "@personBeforeTheyOwed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "personBeforeYouOwed": "Before JodJang you owed {amount}",
+  "@personBeforeYouOwed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "personLend": "Lend",
+  "personBorrow": "Borrow",
+  "personGotBack": "Got back",
+  "personPayBack": "Pay back",
+  "personLendMore": "Lend more",
+  "personBorrowMore": "Borrow more",
+  "personLentNote": "Lent to {name}",
+  "@personLentNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personBorrowedNote": "Borrowed from {name}",
+  "@personBorrowedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personGotBackNote": "{name} paid back",
+  "@personGotBackNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personPaidBackNote": "Paid back {name}",
+  "@personPaidBackNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personNoteWith": "{what}: {note}",
+  "@personNoteWith": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "personInto": "Into",
+  "personExtra": "{amount} more than owed is saved as interest.",
+  "@personExtra": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "personMoney": "Lent and borrowed",
+  "personMoneyBody": "Money lent, borrowed or paid back is neither spending nor income. Only interest is.",
+  "openPerson": "Open {name}",
+  "@openPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personNothingTitle": "Nothing written down yet",
+  "personNothingBody": "Each time money is lent, borrowed or paid back, it shows here."
 }

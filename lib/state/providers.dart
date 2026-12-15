@@ -131,6 +131,12 @@ final dueProvider = Provider<List<Repeat>>((ref) {
 
 /// Everything bought in instalments and every loan, what is still being
 /// paid first.
+/// Everyone money was lent to or borrowed from, those with something owed
+/// first.
+final peopleProvider = StreamProvider<List<Person>>(
+  (ref) => ref.watch(ledgerProvider).watchPeople(),
+);
+
 final plansProvider = StreamProvider<List<Plan>>(
   (ref) => ref.watch(ledgerProvider).watchPlans(),
 );
