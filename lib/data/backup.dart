@@ -50,8 +50,8 @@ class Backup {
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
-  /// 8 loans and entries for debts.
-  static const _version = 8;
+  /// 8 loans and entries for debts, 9 the terms plans had before.
+  static const _version = 9;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -185,6 +185,7 @@ class Backup {
             'principal': p.principal,
             'months': p.months,
             'payment': p.payment,
+            'earlier': [for (final e in Era.tryDecode(p.earlier)) e.toJson()],
             'remindDays': p.remindDays,
             ..._times(p.createdAt, p.updatedAt),
           },
@@ -327,6 +328,9 @@ class Backup {
                   principal: m['principal']! as int,
                   months: m['months']! as int,
                   payment: m['payment'] as int?,
+                  earlier: version < 9
+                      ? '[]'
+                      : _earlier(m['earlier'], m['fromPiece']! as int),
                   remindDays: _within(m['remindDays'], 0, 31),
                   createdAt: _time(m['createdAt']),
                   updatedAt: _time(m['updatedAt']),
@@ -339,6 +343,15 @@ class Backup {
       // Wrong types, missing fields and unknown names all end up here.
       throw const NotABackup();
     }
+  }
+
+  /// The terms a plan had before, which end where its terms now begin.
+  static String _earlier(Object? json, int fromPiece) {
+    final eras = Era.decode(json);
+    if (eras.isNotEmpty && eras.last.until != fromPiece) {
+      throw const FormatException('terms that do not end where these begin');
+    }
+    return jsonEncode([for (final e in eras) e.toJson()]);
   }
 
   static int? _within(Object? number, int least, [int? most]) {

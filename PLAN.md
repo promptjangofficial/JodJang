@@ -121,8 +121,8 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 ## Phase 4: Credit and debt
 
 - [x] P4-1 Credit card: limit, statement day and due day; the open bill on Home and on the card's page, paid with one transfer, with a reminder
-- [~] P4-2 Installments: 0%, flat and reducing rate; extra principal payments; a down payment. A tab in Wallets, pieces wait on Home. Checked on the phone in portrait and landscape; tablet check left
-- [~] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home. Phone and tablet check left
+- [x] P4-2 Installments: 0%, flat and reducing rate; extra principal payments; a down payment. A tab in Wallets, pieces wait on Home. Pieces paid before an extra payment or a pay-off stay in the list
+- [x] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home
 - [ ] P4-4 People: lent, borrowed, partial paybacks
 - [ ] P4-5 Split bills
 - [ ] P4-6 True net worth

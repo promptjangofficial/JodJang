@@ -49,4 +49,27 @@ void main() {
     final budget = (await ledger.watchBudgets(allDays).first).single;
     expect(budget.left, const Money(8750));
   });
+
+  test('plans from version 9 have no earlier terms', () async {
+    final old = await verifier.schemaAt(9);
+    old.rawDatabase
+      ..execute(
+        'INSERT INTO wallets (id, type, opening, position, created_at, updated_at) '
+        "VALUES ('w', 'cash', 0, 0, 1, 1)",
+      )
+      ..execute(
+        'INSERT INTO plans (id, kind, name, wallet_id, price, down, interest, '
+        'rate, first_day, done, from_piece, principal, months, created_at, '
+        'updated_at) '
+        "VALUES ('p', 'purchase', 'TV', 'w', 900000, 0, 'none', 0, 20270105, "
+        '1, 2, 800000, 8, 1, 1)',
+      );
+    final db = AppDatabase(old.newConnection());
+    addTearDown(db.close);
+    final plan = (await Ledger(db).watchPlans().first).single;
+    expect(plan.row.earlier, '[]');
+    expect(plan.eras, isEmpty);
+    expect(plan.knownFrom, 2);
+    expect(plan.next!.number, 2);
+  });
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/backup.dart';
@@ -276,6 +277,155 @@ void main() {
     final after = await plan();
     expect(after.row.name, 'Renamed');
     expect(after.left, const Money.baht(8000));
+  });
+
+  test('pieces paid before new terms still show, with what was paid', () async {
+    await phone(downFrom: null);
+    var p = await plan();
+    await ledger.payPiece(p, piece(p));
+    p = await plan();
+    final extra = await ledger.payExtra(
+      p,
+      pay(p, const Money.baht(2500)),
+      keepMonths: false,
+    );
+    p = await plan();
+    final era = p.eras.single;
+    expect((era.from, era.until), (1, 2));
+    expect(era.paid, const Money.baht(2500));
+    expect(era.day, const Day(20261215));
+    expect(p.knownFrom, 1);
+    expect(
+      [for (final piece in p.paidOn(era)) (piece.number, piece.payment)],
+      [(1, const Money.baht(1000))],
+    );
+    expect(p.pieces.first.number, 2);
+    expect(p.countBefore, isNull);
+
+    await ledger.undoPlan(extra!);
+    expect((await plan()).eras, isEmpty);
+  });
+
+  test('paid off, it says how many pieces there were', () async {
+    await phone(downFrom: null);
+    var p = await plan();
+    for (var i = 0; i < 2; i++) {
+      await ledger.payPiece(p, piece(p));
+      p = await plan();
+    }
+    await ledger.payExtra(p, pay(p, const Money.baht(2000)), keepMonths: false);
+    p = await plan();
+    expect(p.count, 8);
+    await ledger.payOff(p, pay(p, const Money.baht(6000)));
+    p = await plan();
+    expect(p.paidOff, isTrue);
+    expect(p.count, 2);
+    expect(p.countBefore, 8);
+    expect(
+      [for (final e in p.eras) e.paid],
+      [const Money.baht(2000), const Money.baht(6000)],
+    );
+    expect(p.paidOn(p.eras.first).map((piece) => piece.number), [1, 2]);
+    expect(p.paidOn(p.eras.last), isEmpty);
+  });
+
+  test('paid off before the first piece', () async {
+    await phone(downFrom: null);
+    final p = await plan();
+    await ledger.payOff(p, pay(p, const Money.baht(10000)));
+    final after = await plan();
+    expect(after.paidOff, isTrue);
+    expect(after.countBefore, 10);
+    expect(after.row.done, 0);
+  });
+
+  test('terms changed before they were kept show as earlier pieces', () async {
+    await phone(downFrom: null, done: 3);
+    var p = await plan();
+    await ledger.payExtra(p, pay(p, const Money.baht(1000)), keepMonths: true);
+    // As a plan changed by an older version: the terms before are gone.
+    await (db.update(db.plans))
+        .write(const PlansCompanion(earlier: Value('[]')));
+    p = await plan();
+    expect(p.eras, isEmpty);
+    expect(p.knownFrom, 4);
+    expect(p.countBefore, isNull);
+  });
+
+  test('a backup keeps the terms a plan had before', () async {
+    await phone(downFrom: null);
+    final p = await plan();
+    await ledger.payExtra(p, pay(p, const Money.baht(3000)), keepMonths: true);
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(other);
+    expect(
+      (await Ledger(other).watchPlans().first).single.row,
+      (await plan()).row,
+    );
+
+    // A backup from before they were kept has none.
+    file['version'] = 8;
+    for (final plan in file['plans']! as List<Object?>) {
+      (plan! as Map).remove('earlier');
+    }
+    final older = AppDatabase(NativeDatabase.memory());
+    addTearDown(older.close);
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(older);
+    expect((await Ledger(older).watchPlans().first).single.eras, isEmpty);
+
+    // Terms that are not terms, or that leave pieces out, are refused.
+    file['version'] = 9;
+    final row = (file['plans']! as List<Object?>).single! as Map;
+    Map<String, Object?> era(int from, int until, {int day = 20261215}) => {
+      'from': from,
+      'until': until,
+      'principal': 1000000,
+      'months': 10,
+      'payment': null,
+      'paid': 300000,
+      'day': day,
+    };
+    expect(row['fromPiece'], 1);
+    for (final earlier in [
+      [
+        {'from': 0},
+      ],
+      [era(1, 1, day: 9999999999)],
+      [era(1, 1, day: 20270230)],
+      // A gap, and terms that end after these begin.
+      [era(1, 1), era(2, 3)],
+      [era(1, 2)],
+    ]) {
+      row['earlier'] = earlier;
+      expect(
+        () => Backup.read(utf8.encode(jsonEncode(file))),
+        throwsA(isA<NotABackup>()),
+        reason: '$earlier',
+      );
+    }
+    row['earlier'] = [era(1, 1), era(1, 1)];
+    expect(Backup.read(utf8.encode(jsonEncode(file))), isA<Backup>());
+  });
+
+  test('earlier terms that cannot be read are left out', () {
+    expect(Era.tryDecode('not json'), isEmpty);
+    expect(Era.tryDecode('[{"from": 1}]'), isEmpty);
+    expect(Era.tryDecode('[]'), isEmpty);
+  });
+
+  test('only a plan with pieces left can be paid off', () async {
+    await phone(downFrom: null);
+    var p = await plan();
+    await ledger.payOff(p, pay(p, const Money.baht(10000)));
+    p = await plan();
+    expect(p.finished, isTrue);
+    expect(
+      () => ledger.payOff(p, pay(p, const Money.baht(1))),
+      throwsStateError,
+    );
   });
 
   group('loans', () {

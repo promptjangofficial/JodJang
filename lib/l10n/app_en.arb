@@ -644,6 +644,27 @@
       }
     }
   },
+  "planPaidOffEarly": "{done} of {count} paid, then the rest at once",
+  "@planPaidOffEarly": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planExtraPaid": "Paid extra",
+  "planRestPaid": "Paid off the rest",
+  "planEarlierPaid": "{last, plural, =1{Piece 1 paid} other{Pieces 1 to {last} paid}}",
+  "@planEarlierPaid": {
+    "placeholders": {
+      "last": {
+        "type": "int"
+      }
+    }
+  },
   "planPaidOff": "Paid off",
   "planPiece": "{name} {number}/{count}",
   "@planPiece": {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:uuid/uuid.dart';
@@ -257,6 +259,41 @@ class Plan {
   /// The pieces of the terms that hold now, paid ones included.
   late final List<Piece> pieces = schedule(terms, first: row.fromPiece);
 
+  /// The terms it had before it was paid extra or off, oldest first. Plans
+  /// changed before these were kept have none, see [knownFrom].
+  late final List<Era> eras = Era.tryDecode(row.earlier);
+
+  /// The first piece whose terms are known. Pieces before it were paid on
+  /// terms that were not kept.
+  int get knownFrom => eras.isEmpty ? row.fromPiece : eras.first.from;
+
+  /// The terms of [era], with the rate the plan always had.
+  Terms termsOf(Era era) => Terms(
+    principal: era.principal,
+    months: era.months,
+    interest: row.interest,
+    rate: row.rate,
+    payment: era.payment,
+  );
+
+  /// The pieces paid on the terms of [era].
+  List<Piece> paidOn(Era era) => [
+    for (final p in schedule(termsOf(era), first: era.from))
+      if (p.number < era.until) p,
+  ];
+
+  /// Whether all that was left was paid at once.
+  bool get paidOff => row.months == 0;
+
+  /// How many pieces there were before it was paid off. Null when that is
+  /// not known, or it was not paid off.
+  int? get countBefore {
+    final e = eras.lastOrNull;
+    if (e == null || !paidOff) return null;
+    final pieces = schedule(termsOf(e), first: e.from).length;
+    return pieces == 0 ? null : e.from - 1 + pieces;
+  }
+
   /// How many pieces there are in all.
   int get count => row.fromPiece - 1 + pieces.length;
 
@@ -398,6 +435,94 @@ class Plan {
       if (spent.satang > 0)
         part(EntryKind.expense, spent, interestNote ?? note),
     ];
+  }
+}
+
+/// Terms a plan had until it was paid extra or off: pieces [from] up to
+/// [until] were paid on them, then [paid] on [day] gave it new terms.
+@immutable
+class Era {
+  const Era({
+    required this.from,
+    required this.until,
+    required this.principal,
+    required this.months,
+    required this.paid,
+    required this.day,
+    this.payment,
+  });
+
+  final int from;
+  final int until;
+  final Money principal;
+  final int months;
+  final Money? payment;
+  final Money paid;
+  final Day day;
+
+  Map<String, Object?> toJson() => {
+    'from': from,
+    'until': until,
+    'principal': principal.satang,
+    'months': months,
+    'payment': payment?.satang,
+    'paid': paid.satang,
+    'day': day.number,
+  };
+
+  /// The eras in [json], as [toJson] wrote them: each one starts where the
+  /// one before ended. Throws a [FormatException] when it is anything else.
+  static List<Era> decode(Object? json) {
+    if (json is! List<Object?>) throw const FormatException('not a list');
+    final eras = [
+      for (final e in json)
+        switch (e) {
+          {
+            'from': final int from,
+            'until': final int until,
+            'principal': final int principal,
+            'months': final int months,
+            'payment': final int? payment,
+            'paid': final int paid,
+            'day': final int day,
+          }
+              when from >= 1 &&
+                  until >= from &&
+                  principal > 0 &&
+                  months > 0 &&
+                  months <= 600 &&
+                  (payment == null || payment > 0) &&
+                  paid > 0 &&
+                  day >= 19000101 &&
+                  day <= 29991231 &&
+                  Day.of(Day(day).date) == Day(day) =>
+            Era(
+              from: from,
+              until: until,
+              principal: Money(principal),
+              months: months,
+              payment: payment == null ? null : Money(payment),
+              paid: Money(paid),
+              day: Day(day),
+            ),
+          _ => throw const FormatException('not an era'),
+        },
+    ];
+    for (var i = 1; i < eras.length; i++) {
+      if (eras[i].from != eras[i - 1].until) {
+        throw const FormatException('eras that do not follow each other');
+      }
+    }
+    return eras;
+  }
+
+  /// The eras in [text], or none when it cannot be read.
+  static List<Era> tryDecode(String text) {
+    try {
+      return decode(jsonDecode(text));
+    } on FormatException {
+      return const [];
+    }
   }
 }
 
@@ -1562,23 +1687,49 @@ class Ledger {
     if (terms == null) {
       throw StateError('only part of a 0% or reducing plan can be paid extra');
     }
-    return _changePlan(plan, _rebase(plan, terms), drafts);
+    return _changePlan(plan, _rebase(plan, terms, drafts), drafts);
   }
 
   /// Pays everything that is left with [drafts], which can be less than the
   /// pieces still to come when the lender takes interest off.
-  Future<PlanUndo?> payOff(Plan plan, List<EntryDraft> drafts) => _changePlan(
-    plan,
-    _rebase(plan, const Terms(principal: Money.zero, months: 0)),
-    drafts,
-  );
+  Future<PlanUndo?> payOff(Plan plan, List<EntryDraft> drafts) {
+    if (plan.finished || drafts.every((d) => d.amount.isZero)) {
+      throw StateError('only a plan with pieces left can be paid off');
+    }
+    return _changePlan(
+      plan,
+      _rebase(plan, const Terms(principal: Money.zero, months: 0), drafts),
+      drafts,
+    );
+  }
 
-  PlansCompanion _rebase(Plan plan, Terms terms) => PlansCompanion(
-    fromPiece: Value(plan.row.done + 1),
-    principal: Value(terms.principal.satang),
-    months: Value(terms.months),
-    payment: Value(terms.payment?.satang),
-  );
+  /// New [terms] from the next piece on. The old ones are kept with what
+  /// [drafts] paid, so the pieces paid on them still show.
+  PlansCompanion _rebase(Plan plan, Terms terms, List<EntryDraft> drafts) {
+    final row = plan.row;
+    final paid = Era(
+      from: row.fromPiece,
+      until: row.done + 1,
+      principal: Money(row.principal),
+      months: row.months,
+      payment: plan.terms.payment,
+      paid: drafts.fold(Money.zero, (sum, d) => sum + d.amount),
+      day:
+          drafts.firstOrNull?.day ??
+          Day.of(drafts.firstOrNull?.happenedAt ?? _now()),
+    );
+    return PlansCompanion(
+      fromPiece: Value(row.done + 1),
+      principal: Value(terms.principal.satang),
+      months: Value(terms.months),
+      payment: Value(terms.payment?.satang),
+      earlier: Value(
+        jsonEncode([
+          for (final e in [...plan.eras, paid]) e.toJson(),
+        ]),
+      ),
+    );
+  }
 
   /// Changes the plan only if it is still as it was, and adds the entries.
   Future<PlanUndo?> _changePlan(
@@ -1629,6 +1780,7 @@ class Ledger {
         principal: Value(b.principal),
         months: Value(b.months),
         payment: Value(b.payment),
+        earlier: Value(b.earlier),
         updatedAt: Value(_now()),
       ),
     );

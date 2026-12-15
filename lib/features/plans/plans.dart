@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/parrot_stage.dart';
 import '../../art/pictures.dart';
+import '../../data/day.dart';
 import '../../data/installment.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -229,7 +230,6 @@ class PlanPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
-    final c = context.colors;
     // Once it is deleted, so is its page.
     ref.listen(plansProvider, (_, now) {
       final route = ModalRoute.of(context);
@@ -249,6 +249,45 @@ class PlanPage extends ConsumerWidget {
     final small = context.type.bodySmall;
     final next = plan.next;
     final interest = plan.pieces.fold(Money.zero, (sum, p) => sum + p.interest);
+    final before = plan.countBefore;
+    final progress = [
+      if (!plan.paidOff)
+        s.planProgress(plan.row.done, plan.count)
+      else if (before != null)
+        s.planPaidOffEarly(plan.row.done, before),
+      if (plan.isLoan && next != null)
+        s.loanPaidBack((plan.paidBack * 100).floor()),
+      if (next != null)
+        s.reminderBody(
+          baht(context, next.payment),
+          s.dateName(plan.dayOf(next.number), today),
+        ),
+    ];
+    // Every piece in order, with what was paid extra or off where it was.
+    final rows = <Widget>[
+      if (plan.knownFrom > 1)
+        _EarlierRow(label: s.planEarlierPaid(plan.knownFrom - 1)),
+      for (final (i, era) in plan.eras.indexed) ...[
+        for (final piece in plan.paidOn(era))
+          _PieceRow(plan: plan, piece: piece, paid: true),
+        _PaidRow(
+          picture: i == plan.eras.length - 1 && plan.paidOff
+              ? 'payOff'
+              : 'payExtra',
+          label: i == plan.eras.length - 1 && plan.paidOff
+              ? s.planRestPaid
+              : s.planExtraPaid,
+          day: era.day,
+          amount: era.paid,
+        ),
+      ],
+      for (final piece in plan.pieces)
+        _PieceRow(
+          plan: plan,
+          piece: piece,
+          paid: piece.number <= plan.row.done,
+        ),
+    ];
     final head = <Widget>[
       FlatCard(
         child: Column(
@@ -291,20 +330,10 @@ class PlanPage extends ConsumerWidget {
               progressOf(plan),
               color: next == null ? Dye.leaf : Dye.sky,
             ),
-            const SizedBox(height: 6),
-            Text(
-              [
-                s.planProgress(plan.row.done, plan.count),
-                if (plan.isLoan && next != null)
-                  s.loanPaidBack((plan.paidBack * 100).floor()),
-                if (next != null)
-                  s.reminderBody(
-                    baht(context, next.payment),
-                    s.dateName(plan.dayOf(next.number), today),
-                  ),
-              ].join(', '),
-              style: small,
-            ),
+            if (progress.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(progress.join(', '), style: small),
+            ],
             const SizedBox(height: Space.s),
             Text(
               plan.isLoan
@@ -344,7 +373,7 @@ class PlanPage extends ConsumerWidget {
             ),
           ],
         ),
-      if (plan.pieces.isNotEmpty)
+      if (rows.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: Space.s),
           child: Text(s.planPieces, style: context.type.titleMedium),
@@ -371,59 +400,133 @@ class PlanPage extends ConsumerWidget {
               Space.m,
               Space.l,
             ),
-            itemCount: head.length + plan.pieces.length,
-            itemBuilder: (context, i) {
-              if (i < head.length) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s),
-                  child: head[i],
-                );
-              }
-              final piece = plan.pieces[i - head.length];
-              final paid = piece.number <= plan.row.done;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 40,
-                      child: paid
-                          ? Icon(Icons.check_rounded, color: c.textSoft)
-                          : Text(
-                              '${piece.number}',
-                              style: context.type.titleSmall,
-                            ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.dateName(plan.dayOf(piece.number), today),
-                            style: context.type.bodyMedium,
-                          ),
-                          if (!piece.interest.isZero)
-                            Text(
-                              s.pieceInterest(baht(context, piece.interest)),
-                              style: small,
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Space.m),
-                    Amount(
-                      piece.payment,
-                      style: paid
-                          ? context.type.titleSmall!.copyWith(color: c.textSoft)
-                          : context.type.titleSmall,
-                    ),
-                  ],
-                ),
-              );
-            },
+            itemCount: head.length + rows.length,
+            itemBuilder: (context, i) => i < head.length
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s),
+                    child: head[i],
+                  )
+                : rows[i - head.length],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One piece of a plan, ticked once it is paid.
+class _PieceRow extends ConsumerWidget {
+  const _PieceRow({
+    required this.plan,
+    required this.piece,
+    required this.paid,
+  });
+
+  final Plan plan;
+  final Piece piece;
+  final bool paid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    return _Row(
+      mark: paid
+          ? Icon(Icons.check_rounded, color: c.textSoft)
+          : Text('${piece.number}', style: context.type.titleSmall),
+      title: s.dateName(plan.dayOf(piece.number), ref.watch(todayProvider)),
+      detail: piece.interest.isZero
+          ? null
+          : s.pieceInterest(baht(context, piece.interest)),
+      amount: piece.payment,
+      paid: paid,
+    );
+  }
+}
+
+/// What was paid extra or off between the pieces.
+class _PaidRow extends ConsumerWidget {
+  const _PaidRow({
+    required this.picture,
+    required this.label,
+    required this.day,
+    required this.amount,
+  });
+
+  final String picture;
+  final String label;
+  final Day day;
+  final Money amount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _Row(
+    mark: Art(picture, size: 24),
+    title: label,
+    detail: Strings.of(context).dateName(day, ref.watch(todayProvider)),
+    amount: amount,
+    paid: true,
+  );
+}
+
+/// Pieces paid on terms that were not kept.
+class _EarlierRow extends StatelessWidget {
+  const _EarlierRow({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => _Row(
+    mark: Icon(Icons.check_rounded, color: context.colors.textSoft),
+    title: label,
+    paid: true,
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.mark,
+    required this.title,
+    required this.paid,
+    this.detail,
+    this.amount,
+  });
+
+  final Widget mark;
+  final String title;
+  final String? detail;
+  final Money? amount;
+  final bool paid;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final amount = this.amount;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: Row(
+        children: [
+          SizedBox(width: 40, child: mark),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: context.type.bodyMedium),
+                if (detail case final detail?)
+                  Text(detail, style: context.type.bodySmall),
+              ],
+            ),
+          ),
+          if (amount != null) ...[
+            const SizedBox(width: Space.m),
+            Amount(
+              amount,
+              style: paid
+                  ? context.type.titleSmall!.copyWith(color: c.textSoft)
+                  : context.type.titleSmall,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

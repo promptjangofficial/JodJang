@@ -191,6 +191,10 @@ class Plans extends Table with Record {
   /// Satang, what every piece is in the contract. Null to work it out.
   IntColumn get payment => integer().nullable()();
 
+  /// The terms that held before [fromPiece], oldest first, as JSON: see
+  /// `Era` in ledger.dart. Kept so that the pieces paid on them still show.
+  TextColumn get earlier => text().withDefault(const Constant('[]'))();
+
   /// How many days ahead to remind. Null for never.
   IntColumn get remindDays => integer().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -253,7 +257,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -282,6 +286,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schema.entries, schema.entries.planId);
       },
       from8To9: (m, schema) => m.addColumn(schema.plans, schema.plans.kind),
+      from9To10: (m, schema) => m.addColumn(schema.plans, schema.plans.earlier),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
