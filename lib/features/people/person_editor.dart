@@ -16,14 +16,20 @@ import 'people.dart';
 /// The longest name a person can have.
 const personNameLength = 100;
 
-/// Adds someone, or changes [person].
-void showPersonEditor(BuildContext context, {Person? person}) =>
-    showPanel<void>(context, (_) => PersonEditor(person: person));
+/// Adds someone, or changes [person]. Someone new is given back, and their
+/// page opens unless [open] is false.
+Future<String?> showPersonEditor(
+  BuildContext context, {
+  Person? person,
+  bool open = true,
+}) =>
+    showPanel<String>(context, (_) => PersonEditor(person: person, open: open));
 
 class PersonEditor extends ConsumerStatefulWidget {
-  const PersonEditor({super.key, this.person});
+  const PersonEditor({super.key, this.person, this.open = true});
 
   final Person? person;
+  final bool open;
 
   @override
   ConsumerState<PersonEditor> createState() => _PersonEditorState();
@@ -77,8 +83,8 @@ class _PersonEditorState extends ConsumerState<PersonEditor> {
       if (old == null) {
         final id = await ledger.addPerson(_name.text, opening: _openingNow);
         if (!mounted) return;
-        Navigator.pop(context);
-        showPerson(context, id);
+        Navigator.pop(context, id);
+        if (widget.open) showPerson(context, id);
       } else {
         await ledger.changePerson(old.id, _name.text, opening: _openingNow);
         if (mounted) Navigator.pop(context);

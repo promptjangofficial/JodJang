@@ -23,6 +23,7 @@ import 'package:jodjang/features/entry/quick_add.dart';
 import 'package:jodjang/features/history/entry_list.dart';
 import 'package:jodjang/features/lock/device_lock.dart';
 import 'package:jodjang/features/lock/lock.dart';
+import 'package:jodjang/features/people/split_form.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
@@ -96,6 +97,10 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 final addButton = find.bySemanticsLabel('Add entry');
 final saveKey = find.bySemanticsLabel('Save');
 final searchTab = find.bySemanticsLabel('Search');
+
+/// [text] in the form for a split bill, not on the page behind it.
+Finder inSplit(String text) =>
+    find.descendant(of: find.byType(SplitForm), matching: find.text(text));
 
 /// Waits for the database. Time stands still in a widget test, so it has to
 /// be moved along meanwhile.
@@ -377,6 +382,108 @@ void main() {
       expect(await entries(tester, ledger), hasLength(2));
     });
   }
+
+  for (final size in [phone, tablet]) {
+    testWidgets('a split bill is spending only for the share of the user, '
+        '${size.width.round()} wide', (tester) async {
+      final ledger = await open(tester, size);
+      final ann = await read(tester, ledger.addPerson('Ann'));
+      final bee = await read(tester, ledger.addPerson('Bee'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Debts'));
+      await tap(tester, find.text('People'));
+      await tap(tester, find.text('Split a bill'));
+      await tester.enterText(find.byType(TextField).at(0), '900');
+      await tester.enterText(find.byType(TextField).at(1), 'Dinner');
+      await tester.pumpAndSettle();
+      expect(find.text('Choose who shares it with you.'), findsOneWidget);
+      expect(find.text('Save').hitTestable(), findsOneWidget);
+      // Paid by, then shared by.
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, inSplit('Bee').at(1));
+      expect(
+        find.text(
+          'Your share of ฿300 is spending. The other ฿600 is lent, and '
+          'shows in People until it comes back.',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Save').hitTestable());
+      var made = await entries(tester, ledger);
+      expect(made, hasLength(3));
+      expect(
+        {for (final e in made) (e.kind, e.amount, e.personId, e.note)},
+        {
+          (EntryKind.expense, 30000, null, 'Dinner'),
+          (EntryKind.debtOut, 30000, ann, "Ann's share: Dinner"),
+          (EntryKind.debtOut, 30000, bee, "Bee's share: Dinner"),
+        },
+      );
+      expect(find.textContaining('Owes you'), findsNWidgets(2));
+
+      // Ann paid the next one, and the user's share is typed.
+      await tap(tester, find.text('Split a bill'));
+      await tester.enterText(find.byType(TextField).at(0), '1000');
+      await tester.pumpAndSettle();
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, find.text('By amount'));
+      expect(find.text('The rest'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(2), '300');
+      await tester.pumpAndSettle();
+      expect(inSplit('฿700'), findsOneWidget);
+      // What the user paid as the rest stays theirs once Ann paid.
+      await tap(tester, inSplit('Ann').first);
+      expect(find.text('700'), findsOneWidget);
+      expect(inSplit('฿300'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(2), '400');
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Your share of ฿400 is spending, and you owe it to Ann. What the '
+          'others owe Ann is between them.',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Save').hitTestable());
+      made = await entries(tester, ledger);
+      expect(made, hasLength(5));
+      expect(
+        {for (final e in made.take(2)) (e.kind, e.amount, e.personId, e.note)},
+        {
+          (EntryKind.expense, 40000, null, ''),
+          (EntryKind.debtIn, 40000, ann, 'Ann paid a bill'),
+        },
+      );
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await entries(tester, ledger), hasLength(3));
+    });
+  }
+
+  testWidgets('an expense being typed can be split instead', (tester) async {
+    final ledger = await open(tester, phone);
+    final ann = await read(tester, ledger.addPerson('Ann'));
+    await tester.pumpAndSettle();
+    await tap(tester, addButton);
+    await tap(tester, find.text('5'));
+    await tap(tester, find.text('00'));
+    await tap(tester, find.text('Food'));
+    await tap(tester, find.text('Split'));
+    expect(find.text('500'), findsOneWidget);
+    await tap(tester, inSplit('Ann').at(1));
+    await tap(tester, find.text('Save').hitTestable());
+    final made = await entries(tester, ledger);
+    expect(
+      {for (final e in made) (e.kind, e.amount, e.personId, e.categoryId)},
+      {
+        (EntryKind.expense, 25000, null, 'seed-food'),
+        (EntryKind.debtOut, 25000, ann, null),
+      },
+    );
+    // The entry form is done with it.
+    expect(saveKey, findsNothing);
+  });
 
   for (final size in [phone, tablet]) {
     testWidgets('a loan brings money that is not income, and only its '

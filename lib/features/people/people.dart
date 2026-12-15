@@ -22,6 +22,7 @@ import '../history/entry_list.dart';
 import '../home/scene.dart';
 import 'person_editor.dart';
 import 'person_move.dart';
+import 'split_form.dart';
 
 /// Everyone money was lent to or borrowed from, each as a card of its own.
 class PeopleTab extends ConsumerWidget {
@@ -49,6 +50,7 @@ class PeopleTab extends ConsumerWidget {
               child: PersonSummary(p),
             ),
           ),
+        AddCard(label: s.splitBill, onTap: () => showSplit(context)),
         AddCard(label: s.addPerson, onTap: () => showPersonEditor(context)),
       ],
     );
@@ -279,6 +281,11 @@ class _PersonHead extends StatelessWidget {
                 label: moveName(s, person, move),
                 onTap: () => showPersonMove(context, person, move),
               ),
+            ChoiceTile(
+              picture: 'split',
+              label: s.splitBill,
+              onTap: () => showSplit(context, personId: person.id),
+            ),
           ],
         ),
       ],

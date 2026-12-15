@@ -313,8 +313,8 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     ),
   );
 
-  // A friend paying back part of a loan, money owed to a brother, and a
-  // cousin who owed from before the app and has paid it all.
+  // A friend paying back part of a loan and sharing a bill, money owed to a
+  // brother, and a cousin who owed from before the app and has paid it all.
   const lent = EntryKind.debtOut;
   const back = EntryKind.debtIn;
   final ann = await ledger.addPerson('แอน');
@@ -322,6 +322,17 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
   await add(3, 12, back, 100000, kbank, person: ann, note: 'แอน คืนเงิน');
   final brother = await ledger.addPerson('พี่โอ๊ต');
   await add(5, 18, back, 50000, cash, person: brother, note: 'ยืม พี่โอ๊ต');
+  // Concert tickets for two, split with Ann.
+  await add(2, 21, out, 150000, kbank, category: 'fun', note: 'ตั๋วคอนเสิร์ต');
+  await add(
+    2,
+    21,
+    lent,
+    150000,
+    kbank,
+    person: ann,
+    note: 'ส่วนของ แอน: ตั๋วคอนเสิร์ต',
+  );
   final cousin = await ledger.addPerson('มุก', opening: const Money.baht(1500));
   await add(20, 10, back, 150000, kbank, person: cousin, note: 'มุก คืนเงิน');
 

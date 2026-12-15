@@ -980,5 +980,92 @@
     }
   },
   "personNothingTitle": "Nothing written down yet",
-  "personNothingBody": "Each time money is lent, borrowed or paid back, it shows here."
+  "personNothingBody": "Each time money is lent, borrowed or paid back, it shows here.",
+  "splitBill": "Split a bill",
+  "splitShort": "Split",
+  "splitTotal": "Whole bill",
+  "splitPaidBy": "Paid by",
+  "splitSharedBy": "Shared by",
+  "splitMe": "You",
+  "splitEqually": "Equally",
+  "splitByAmount": "By amount",
+  "splitRest": "The rest",
+  "splitLeft": "{amount} is not shared yet.",
+  "@splitLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitOver": "The shares add up to more than the bill.",
+  "splitNoOne": "Choose who shares it with you.",
+  "splitNotYou": "{name} paid and you have no share, so there is nothing to write down.",
+  "@splitNotYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "splitYouPaid": "Your share of {mine} is spending. The other {others} is lent, and shows in People until it comes back.",
+  "@splitYouPaid": {
+    "placeholders": {
+      "mine": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "splitTheyPaid": "Your share of {mine} is spending, and you owe it to {name}. What the others owe {name} is between them.",
+  "@splitTheyPaid": {
+    "placeholders": {
+      "mine": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "splitShareNote": "{name}'s share: {what}",
+  "@splitShareNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "splitShareOfBill": "{name}'s share of a bill",
+  "@splitShareOfBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPaid": "{name} paid: {what}",
+  "@splitPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPaidBill": "{name} paid a bill",
+  "@splitPaidBill": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

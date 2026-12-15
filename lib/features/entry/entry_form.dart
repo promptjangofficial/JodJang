@@ -21,6 +21,7 @@ import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/toast.dart';
 import '../list/list.dart';
+import '../people/split_form.dart';
 import '../repeats/confirm.dart';
 import '../settings/settings.dart';
 import 'amount_input.dart';
@@ -308,6 +309,35 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       MediaQuery.sizeOf(context).width >= Breakpoints.twoPane &&
       widget.onDone == null;
 
+  /// Only a new expense of its own can be shared.
+  bool get _splits =>
+      _kind == EntryKind.expense &&
+      widget.entry == null &&
+      widget.repeat == null &&
+      widget.items == null &&
+      widget.bill == null;
+
+  /// Takes what was typed to a bill shared with people. Once that is saved,
+  /// this form is done too.
+  void _split(String? wallet) => showSplit(
+    context,
+    total: _amount.value,
+    note: _note.text.trim(),
+    categoryId: _category,
+    walletId: wallet,
+    at: _when,
+    onSaved: () {
+      if (!mounted) return;
+      setState(() {
+        _amount = const AmountInput();
+        _note.clear();
+        _category = null;
+        _when = null;
+      });
+      widget.onDone?.call();
+    },
+  ).ignore();
+
   void _setKind(EntryKind kind) => setState(() {
     if (kind == _kind) return;
     _kind = kind;
@@ -355,6 +385,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             label: s.skipOnce,
             onTap: () => _skip(r),
             icon: Icons.skip_next_rounded,
+          ),
+        if (_splits)
+          ChoiceTile(
+            picture: 'split',
+            label: s.splitShort,
+            onTap: () => _split(from),
           ),
         if (widget.entry case final e?)
           RoundButton(
