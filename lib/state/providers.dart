@@ -129,6 +129,30 @@ final dueProvider = Provider<List<Repeat>>((ref) {
   ];
 });
 
+/// Everything bought in instalments, what is still being paid first.
+final plansProvider = StreamProvider<List<Plan>>(
+  (ref) => ref.watch(ledgerProvider).watchPlans(),
+);
+
+/// Plans whose next piece waits to be confirmed, what is due first on top.
+final duePlansProvider = Provider<List<Plan>>((ref) {
+  final today = ref.watch(todayProvider);
+  return [
+    for (final p in ref.watch(plansProvider).value ?? const <Plan>[])
+      if (p.shownFrom case final from? when from.number <= today.number) p,
+  ]..sort((a, b) => a.nextDay!.number.compareTo(b.nextDay!.number));
+});
+
+/// What instalment plans hold of each card's limit: the price still owed.
+final heldProvider = Provider<Map<String, Money>>((ref) {
+  final held = <String, Money>{};
+  for (final p in ref.watch(plansProvider).value ?? const <Plan>[]) {
+    if (p.left.isZero) continue;
+    held[p.row.walletId] = (held[p.row.walletId] ?? Money.zero) + p.left;
+  }
+  return held;
+});
+
 /// Everything on the list, ticked or not, the newest first.
 final itemsProvider = StreamProvider<List<ItemRow>>(
   (ref) => ref.watch(ledgerProvider).watchItems(),

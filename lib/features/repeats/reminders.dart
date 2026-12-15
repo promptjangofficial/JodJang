@@ -172,6 +172,30 @@ List<Reminder> remindersForCards(
   ];
 }
 
+/// The reminders for the pieces of plans that are still to come.
+List<Reminder> remindersForPlans(
+  List<Plan> plans,
+  Day today,
+  Strings s, {
+  bool amounts = true,
+}) => [
+  for (final p in plans)
+    if (p.row.remindDays case final before?)
+      for (final piece
+          in p.pieces.where((x) => x.number > p.row.done).take(_ahead))
+        Reminder(
+          tag: 'plan-${p.id}/${piece.number}',
+          day: p.dayOf(piece.number).plusDays(-before),
+          title: s.planPiece(p.row.name, piece.number, p.count),
+          body: amounts
+              ? s.reminderBody(
+                  '฿${piece.payment.digits}',
+                  s.dateName(p.dayOf(piece.number), today),
+                )
+              : s.reminderBodyPlain(s.dateName(p.dayOf(piece.number), today)),
+        ),
+];
+
 Iterable<Day> _daysOf(Repeat r, Day today) sync* {
   var ahead = 0;
   for (final day in r.row.rhythm.daysFrom(Day(r.row.firstDay), r.next)) {
@@ -200,14 +224,16 @@ class _ReminderKeeperState extends ConsumerState<ReminderKeeper> {
           ref.watch(repeatsProvider).value,
           ref.watch(allWalletsProvider).value,
           ref.watch(cardBillsProvider).value,
+          ref.watch(plansProvider).value,
         )
-        case (final repeats?, final wallets?, final bills?)) {
+        case (final repeats?, final wallets?, final bills?, final plans?)) {
       final settings = ref.watch(settingsProvider);
       final today = ref.watch(todayProvider);
       final amounts = !settings.lock && !settings.hideAmounts;
       final all = [
         ...remindersFor(repeats, today, s, amounts: amounts),
         ...remindersForCards(wallets, bills, today, s, amounts: amounts),
+        ...remindersForPlans(plans, today, s, amounts: amounts),
       ];
       final now = jsonEncode(all);
       if (now != _set) {

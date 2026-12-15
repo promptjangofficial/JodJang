@@ -47,6 +47,10 @@ void main() {
     for (final r in await l.watchRepeats().first)
       '${r.row.rhythm} ${r.row.firstDay} ${r.row.nextDay} ${r.row.remindDays} '
           '${r.amount.satang} ${r.wallet.name} ${r.category?.seedKey} ${r.row.note}',
+    for (final p in await l.watchPlans().first)
+      '${p.row.name} ${p.wallet.name} ${p.category?.seedKey} ${p.row.price} '
+          '${p.row.down} ${p.row.interest} ${p.row.rate} ${p.row.firstDay} '
+          '${p.row.done} ${p.left.satang} ${p.leftToPay.satang}',
   ];
 
   test('a backup brings everything back on another device', () async {

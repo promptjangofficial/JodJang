@@ -627,5 +627,174 @@
       }
     }
   },
-  "payBill": "Pay"
+  "payBill": "Pay",
+  "tabPlans": "Instalments",
+  "plansEmptyTitle": "Nothing in instalments",
+  "plansEmptyBody": "Add what you pay off monthly, with or without a down payment. Each piece waits on Home until you confirm it.",
+  "addPlan": "Add instalment plan",
+  "editPlan": "Edit instalment plan",
+  "planProgress": "{done} of {count} paid",
+  "@planProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planPaidOff": "Paid off",
+  "planPiece": "{name} {number}/{count}",
+  "@planPiece": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planExtraNote": "{name}: extra",
+  "@planExtraNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planPayOffNote": "{name}: paid off",
+  "@planPayOffNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planName": "What was bought",
+  "planNameHint": "Phone, TV, motorbike",
+  "planPrice": "Cash price",
+  "planDown": "Down payment",
+  "planDownFrom": "Down payment paid from",
+  "planDownBefore": "Paid before",
+  "planInterest": "Interest",
+  "interestNone": "0%",
+  "interestFlat": "Flat rate",
+  "interestReducing": "Reducing rate",
+  "planRate": "Rate",
+  "ratePerMonth": "% a month",
+  "ratePerYear": "% a year",
+  "planMonths": "Months",
+  "planFirstDay": "First piece due",
+  "planDone": "Pieces paid already",
+  "planPayment": "Each piece, as in the contract",
+  "planPaymentHint": "Leave empty to work it out",
+  "planPaidFrom": "Pieces paid from",
+  "planCardNote": "The bank bills each piece on the card. Confirm it on the statement day, so it is on the right bill.",
+  "planSummary": "{payment} a month for {count, plural, =1{1 month} other{{count} months}}",
+  "@planSummary": {
+    "placeholders": {
+      "payment": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planInterestTotal": "Interest {amount} in all",
+  "@planInterestTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planEffective": "effective rate {rate}% a year",
+  "@planEffective": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "planImpossible": "These pieces never pay it off.",
+  "planLocked": "It was paid extra or off, so the price and terms stay as they are.",
+  "planRemoved": "Instalment plan deleted. What was paid stays.",
+  "planLeft": "Still owed",
+  "planLeftToPay": "{amount} left to pay, interest included",
+  "@planLeftToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planBorrowed": "{price} cash price, {down} down, {borrowed} borrowed",
+  "@planBorrowed": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "down": {
+        "type": "String"
+      },
+      "borrowed": {
+        "type": "String"
+      }
+    }
+  },
+  "planPayExtra": "Pay extra",
+  "planPayOff": "Pay off",
+  "planPieces": "Pieces",
+  "pieceInterest": "{amount} interest",
+  "@pieceInterest": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payOffTitle": "Pay off everything",
+  "extraSooner": "End sooner",
+  "extraSmaller": "Smaller pieces",
+  "extraSoonerDetail": "{count, plural, =1{1 piece left} other{{count} pieces left}}",
+  "@extraSoonerDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "extraSmallerDetail": "{amount} a piece",
+  "@extraSmallerDetail": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payOffEstimate": "About what the lender asks, with interest that is not due yet taken off. Ask for the real amount and change it here.",
+  "payFrom": "Paid from",
+  "extraAll": "That is all that is left: use Pay off.",
+  "creditHeld": "{amount} of it is held for instalments",
+  "@creditHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planOwed": "{amount} still owed",
+  "@planOwed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

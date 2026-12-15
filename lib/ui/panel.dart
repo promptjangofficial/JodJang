@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'press.dart';
+import 'toast.dart';
 
 /// Opens something to fill in: the whole screen on a phone, a card in the
 /// middle on anything wider. It rises from where the thumb is.
@@ -31,14 +32,19 @@ Future<T?> showPanel<T>(
                 const EdgeInsets.all(Space.m),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 460, maxHeight: maxHeight),
-              // The padding above already made room for both.
+              // The padding above already made room for all of these.
               child: MediaQuery(
                 data: MediaQuery.of(context)
                     .removeViewInsets(removeBottom: true)
-                    .removePadding(removeTop: true, removeBottom: true),
+                    .removePadding(
+                      removeLeft: true,
+                      removeTop: true,
+                      removeRight: true,
+                      removeBottom: true,
+                    ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(Corner.l),
-                  child: ScaffoldMessenger(
+                  child: PanelToasts(
                     child: Scaffold(body: Builder(builder: builder)),
                   ),
                 ),

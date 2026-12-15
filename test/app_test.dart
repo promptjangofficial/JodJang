@@ -209,7 +209,7 @@ void main() {
       await open(tester, size, samples: true);
       for (final (place, tabs) in [
         ('History', ['Spending', 'Income', 'Transfers']),
-        ('Wallets', ['Categories']),
+        ('Wallets', ['Categories', 'Instalments']),
         ('Settings', ['Backup']),
         (
           'Home',
@@ -228,6 +228,17 @@ void main() {
           expect(tester.takeException(), isNull, reason: 'editor');
           await tap(tester, find.byTooltip('Close'));
         }
+        if (place == 'Wallets') {
+          await tap(tester, find.text('Add instalment plan'));
+          expect(tester.takeException(), isNull, reason: 'plan editor');
+          await tap(tester, find.byTooltip('Close'));
+          await tap(tester, find.text('iPhone'));
+          expect(tester.takeException(), isNull, reason: 'plan page');
+          await tap(tester, find.text('Pay off'));
+          expect(tester.takeException(), isNull, reason: 'pay off');
+          await tap(tester, find.byTooltip('Close').last);
+          await tap(tester, find.byTooltip('Close').last);
+        }
         if (place == 'History') {
           await tap(tester, searchTab);
           for (final filter in ['Date', 'Wallet', 'Category']) {
@@ -240,6 +251,48 @@ void main() {
       await tester.tap(addButton.first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'entry form');
+    });
+  }
+
+  for (final size in [phone, tablet]) {
+    testWidgets('an instalment plan spends its down payment, then each piece, '
+        '${size.width.round()} wide', (tester) async {
+      final ledger = await open(tester, size);
+      await tester.tap(find.text('Wallets').last);
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Instalments'));
+      expect(find.text('Nothing in instalments'), findsOneWidget);
+      await tap(tester, find.text('Add instalment plan'));
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'Phone');
+      await tester.enterText(fields.at(1), '20000');
+      await tester.enterText(fields.at(2), '10000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Flat rate'));
+      await tester.enterText(find.byType(TextField).at(3), '0.89');
+      await tester.enterText(find.byType(TextField).at(4), '10');
+      await tester.pumpAndSettle();
+      expect(find.text('฿1,089 a month for 10 months'), findsOneWidget);
+      await tap(tester, find.text('Save'));
+      expect(find.textContaining('0 of 10 paid'), findsOneWidget);
+
+      var paid = await entries(tester, ledger);
+      expect(paid.single.amount, 1000000);
+      expect(paid.single.walletId, 'seed-cash');
+      expect(paid.single.note, 'Phone');
+
+      await tap(tester, find.text('Phone'));
+      await tap(tester, find.text('Pay'));
+      paid = await entries(tester, ledger);
+      expect(paid.first.amount, 108900);
+      expect(paid.first.note, 'Phone 1/10');
+      expect(find.textContaining('1 of 10 paid'), findsWidgets);
+      // The panel stays open, so its Undo must be in front of it.
+      final undo = find.text('Undo').hitTestable();
+      expect(undo, findsOneWidget);
+      await tap(tester, undo);
+      expect(await entries(tester, ledger), hasLength(1));
+      expect(find.text('Undo').hitTestable(), findsNothing);
     });
   }
 

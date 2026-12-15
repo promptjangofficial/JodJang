@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
+import 'installment.dart';
 import 'rhythm.dart';
 import 'schema_versions.dart';
 import 'seed.dart';
@@ -82,6 +83,9 @@ class Entries extends Table with Record {
 
   /// The local day of [happenedAt], as yyyymmdd.
   IntColumn get day => integer()();
+
+  /// The plan this paid for: its down payment, a piece or more.
+  TextColumn get planId => text().nullable().references(Plans, #id)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -142,6 +146,60 @@ class Repeats extends Table with Record {
   ];
 }
 
+/// Something bought in instalments. Only what is paid is spending: the down
+/// payment on the day, then every piece once the user confirms it. What is
+/// still owed is worked out from the terms, which hold from piece [fromPiece]
+/// on. Paying extra or everything at once gives new terms from the next
+/// piece, so the pieces keep their numbers and days.
+@DataClassName('PlanRow')
+class Plans extends Table with Record {
+  /// What was bought.
+  TextColumn get name => text()();
+  TextColumn get categoryId => text().nullable().references(Categories, #id)();
+
+  /// Where the pieces are paid from. On a credit card the bank bills them.
+  TextColumn get walletId => text().references(Wallets, #id)();
+
+  /// Satang: the cash price, and what was paid of it at once.
+  IntColumn get price => integer()();
+  IntColumn get down => integer().withDefault(const Constant(0))();
+  TextColumn get interest => textEnum<Interest>()();
+
+  /// Millionths a year, see [ratePerCent].
+  IntColumn get rate => integer().withDefault(const Constant(0))();
+
+  /// The day the first piece is due, as yyyymmdd. The others follow monthly.
+  IntColumn get firstDay => integer()();
+
+  /// How many pieces are paid.
+  IntColumn get done => integer().withDefault(const Constant(0))();
+
+  /// The terms from this piece on. No more pieces once [months] is 0.
+  IntColumn get fromPiece => integer().withDefault(const Constant(1))();
+  IntColumn get principal => integer()();
+  IntColumn get months => integer()();
+
+  /// Satang, what every piece is in the contract. Null to work it out.
+  IntColumn get payment => integer().nullable()();
+
+  /// How many days ahead to remind. Null for never.
+  IntColumn get remindDays => integer().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (name <> '')",
+    'CHECK (price > 0)',
+    'CHECK (down >= 0 AND down < price)',
+    'CHECK (rate >= 0)',
+    'CHECK (done >= 0)',
+    'CHECK (from_piece >= 1)',
+    'CHECK (principal >= 0)',
+    'CHECK (months >= 0)',
+    'CHECK (payment IS NULL OR payment > 0)',
+  ];
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -179,13 +237,14 @@ class Preferences extends Table {
     Repeats,
     ListItems,
     Preferences,
+    Plans,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -208,6 +267,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schema.wallets, schema.wallets.statementDay);
         await m.addColumn(schema.wallets, schema.wallets.dueDay);
         await m.addColumn(schema.wallets, schema.wallets.remindDays);
+      },
+      from7To8: (m, schema) async {
+        await m.createTable(schema.plans);
+        await m.addColumn(schema.entries, schema.entries.planId);
       },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

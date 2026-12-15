@@ -19,6 +19,7 @@ import '../features/history/search_tab.dart';
 import '../features/home/home_tabs.dart';
 import '../features/home/scene.dart';
 import '../features/list/list.dart';
+import '../features/plans/plans.dart';
 import '../features/repeats/reminders.dart';
 import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
@@ -285,6 +286,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               kind: i == 0 ? EntryKind.expense : EntryKind.income,
             ),
           ),
+          PlaceTab(label: s.tabPlans, builder: (_) => const PlansTab()),
         ];
       case Place.settings:
         return [

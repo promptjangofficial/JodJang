@@ -5,6 +5,7 @@ import '../../art/pictures.dart';
 import '../../data/card_bill.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
@@ -59,7 +60,10 @@ class BillCard extends ConsumerWidget {
         .where((b) => b.walletId == wallet.id)
         .firstOrNull;
     final limit = wallet.terms.limit;
-    final free = limit == null ? null : limit + wallet.balance;
+    // The bank holds what instalments still owe against the limit.
+    final held = ref.watch(heldProvider)[wallet.id] ?? Money.zero;
+    final used = held - wallet.balance;
+    final free = limit == null ? null : limit - used;
     final today = ref.watch(todayProvider);
     if (bill == null && limit == null) return const SizedBox.shrink();
     return FlatCard(
@@ -121,9 +125,7 @@ class BillCard extends ConsumerWidget {
           if (limit != null && free != null) ...[
             if (bill != null) const SizedBox(height: Space.m),
             ProgressLine(
-              wallet.balance.isNegative
-                  ? -wallet.balance.satang / limit.satang
-                  : 0,
+              used.isNegative ? 0 : used.satang / limit.satang,
               color: free.isNegative ? context.colors.expense : Dye.sky,
             ),
             const SizedBox(height: 6),
@@ -133,6 +135,8 @@ class BillCard extends ConsumerWidget {
                   : s.creditLeft(baht(context, free), baht(context, limit)),
               style: small,
             ),
+            if (!held.isZero)
+              Text(s.creditHeld(baht(context, held)), style: small),
           ],
         ],
       ),

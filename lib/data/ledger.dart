@@ -8,6 +8,7 @@ import 'card_bill.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
+import 'installment.dart';
 import 'rhythm.dart';
 import 'wallet_type.dart';
 
@@ -63,6 +64,7 @@ class EntryDraft {
     this.toWalletId,
     this.categoryId,
     this.note = '',
+    this.planId,
   });
 
   final EntryKind kind;
@@ -71,6 +73,9 @@ class EntryDraft {
   final String? toWalletId;
   final String? categoryId;
   final String note;
+
+  /// The plan a new entry pays for. An entry that is changed keeps its own.
+  final String? planId;
 
   /// Local time.
   final DateTime happenedAt;
@@ -95,6 +100,7 @@ class WalletMerge {
     required this.repeatsOut,
     required this.repeatsIn,
     required this.repeatsBetween,
+    required this.plans,
   });
 
   final String from;
@@ -106,6 +112,7 @@ class WalletMerge {
   final List<String> repeatsOut;
   final List<String> repeatsIn;
   final List<String> repeatsBetween;
+  final List<String> plans;
 }
 
 /// What [Ledger.mergeCategory] did, so that it can be taken back.
@@ -117,6 +124,7 @@ class CategoryMerge {
     required this.kind,
     required this.entries,
     required this.repeats,
+    required this.plans,
     required this.budget,
   });
 
@@ -125,6 +133,7 @@ class CategoryMerge {
   final EntryKind kind;
   final List<String> entries;
   final List<String> repeats;
+  final List<String> plans;
 
   /// Whether it had a budget, which is deleted with it.
   final bool budget;
@@ -215,6 +224,166 @@ class RepeatDraft {
   /// Null for no reminder.
   final int? remindDays;
 }
+
+/// Something bought in instalments, with the wallet it is paid from.
+@immutable
+class Plan {
+  Plan({required this.row, required this.wallet, this.category});
+
+  final PlanRow row;
+  final WalletRow wallet;
+  final CategoryRow? category;
+
+  String get id => row.id;
+  Money get price => Money(row.price);
+  Money get down => Money(row.down);
+
+  /// What was borrowed at the start.
+  Money get borrowed => Money(row.price - row.down);
+
+  Terms get terms => Terms(
+    principal: Money(row.principal),
+    months: row.months,
+    interest: row.interest,
+    rate: row.rate,
+    payment: switch (row.payment) {
+      final p? => Money(p),
+      null => null,
+    },
+  );
+
+  /// The pieces of the terms that hold now, paid ones included.
+  late final List<Piece> pieces = schedule(terms, first: row.fromPiece);
+
+  /// How many pieces there are in all.
+  int get count => row.fromPiece - 1 + pieces.length;
+
+  /// Whether it changed since the contract, by paying extra or everything.
+  bool get changed => row.fromPiece > 1;
+
+  /// The piece that is due next. Null once everything is paid.
+  Piece? get next => pieces.where((p) => p.number == row.done + 1).firstOrNull;
+
+  bool get finished => next == null;
+
+  /// The day piece [number] is due.
+  Day dayOf(int number) => Rhythm.month.nth(Day(row.firstDay), number - 1);
+
+  /// What is still borrowed, without the interest still to come.
+  Money get left => switch (next) {
+    final p? => p.left + p.principal,
+    null => Money.zero,
+  };
+
+  /// What the pieces still to come add up to.
+  Money get leftToPay => Money(
+    pieces
+        .where((p) => p.number > row.done)
+        .fold(0, (sum, p) => sum + p.payment.satang),
+  );
+
+  /// When the next piece is due. Null once everything is paid.
+  Day? get nextDay => switch (next) {
+    final p? => dayOf(p.number),
+    null => null,
+  };
+
+  /// From this day on the next piece waits to be confirmed.
+  Day? get shownFrom => switch (next) {
+    final p? => dayOf(p.number).plusDays(-(row.remindDays ?? 0)),
+    null => null,
+  };
+
+  /// The terms after paying [extra] off what is still borrowed: the pieces
+  /// stay as big and end sooner, or with [keepMonths] they become smaller.
+  /// Null when that is not possible: on a flat rate, or for all that is left.
+  Terms? afterExtra(Money extra, {required bool keepMonths}) {
+    final rest = left - extra;
+    if (next == null ||
+        extra.satang <= 0 ||
+        rest.satang <= 0 ||
+        row.interest == Interest.flat) {
+      return null;
+    }
+    if (keepMonths) {
+      return Terms(
+        principal: rest,
+        months: count - row.done,
+        interest: row.interest,
+        rate: row.rate,
+      );
+    }
+    final payment = pieces.first.payment;
+    final shorter = schedule(
+      Terms(
+        principal: rest,
+        // As many as it takes: never more than before.
+        months: (rest.satang + payment.satang - 1) ~/ payment.satang,
+        interest: row.interest,
+        rate: row.rate,
+        payment: payment,
+      ),
+    );
+    return Terms(
+      principal: rest,
+      months: shorter.length,
+      interest: row.interest,
+      rate: row.rate,
+      payment: payment,
+    );
+  }
+
+  /// The entry the next piece becomes. What was due earlier gets the day it
+  /// was due, what is paid ahead gets [now].
+  EntryDraft draft(DateTime now, {required String note}) {
+    final piece = next!;
+    final due = dayOf(piece.number).date;
+    return EntryDraft(
+      kind: EntryKind.expense,
+      amount: piece.payment,
+      walletId: row.walletId,
+      categoryId: row.categoryId,
+      note: note,
+      planId: row.id,
+      happenedAt: Day.of(due).number < Day.of(now).number
+          ? DateTime(due.year, due.month, due.day, now.hour, now.minute)
+          : now,
+    );
+  }
+}
+
+/// Everything the user fills in for a plan.
+@immutable
+class PlanDraft {
+  const PlanDraft({
+    required this.name,
+    required this.walletId,
+    required this.price,
+    required this.terms,
+    required this.firstDay,
+    this.categoryId,
+    this.down = Money.zero,
+    this.done = 0,
+    this.remindDays,
+  });
+
+  final String name;
+  final String walletId;
+  final String? categoryId;
+  final Money price;
+  final Money down;
+
+  /// What is borrowed is the price less the down payment.
+  final Terms terms;
+  final Day firstDay;
+
+  /// How many pieces were paid before it was written down.
+  final int done;
+  final int? remindDays;
+}
+
+/// What a change to a plan did, so that it can be taken back.
+typedef PlanUndo = ({PlanRow before, String? entryId});
 
 /// How many entries there are, and what they add up to.
 typedef Sum = ({int count, Money income, Money expense});
@@ -377,7 +546,7 @@ class Ledger {
     ),
   );
 
-  /// How many entries and recurring entries a wallet is in.
+  /// How many entries, recurring entries and plans a wallet is in.
   Future<int> walletUses(String id) async {
     final row = await db
         .customSelect(
@@ -385,7 +554,9 @@ class Ledger {
           SELECT (SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL
                   AND (wallet_id = ?1 OR to_wallet_id = ?1))
                + (SELECT COUNT(*) FROM repeats WHERE deleted_at IS NULL
-                  AND (wallet_id = ?1 OR to_wallet_id = ?1)) AS uses
+                  AND (wallet_id = ?1 OR to_wallet_id = ?1))
+               + (SELECT COUNT(*) FROM plans WHERE deleted_at IS NULL
+                  AND wallet_id = ?1) AS uses
           ''',
           variables: [Variable(id)],
         )
@@ -477,6 +648,7 @@ class Ledger {
           repeatsOut: await ids('repeats', out),
           repeatsIn: await ids('repeats', incoming),
           repeatsBetween: await ids('repeats', both),
+          plans: await ids('plans', 'wallet_id = ?1 AND ?2 IS NOT NULL'),
         );
         final now = _now();
         await _moveWallet(done, from, into, deletedAt: now);
@@ -530,6 +702,9 @@ class Ledger {
         .write(RepeatsCompanion(toWalletId: wallet, updatedAt: at));
     await (db.update(db.repeats)..where((r) => r.id.isIn(m.repeatsBetween)))
         .write(RepeatsCompanion(deletedAt: gone, updatedAt: at));
+    await (db.update(db.plans)
+          ..where((p) => p.id.isIn(m.plans) & p.walletId.equals(old)))
+        .write(PlansCompanion(walletId: wallet, updatedAt: at));
   }
 
   Future<void> _addToOpening(String id, int satang) => db.customUpdate(
@@ -595,8 +770,8 @@ class Ledger {
     ),
   );
 
-  /// How many entries and recurring entries a category has, and whether there
-  /// is a budget for it.
+  /// How many entries, recurring entries and plans a category has, and
+  /// whether there is a budget for it.
   Future<({int entries, bool budget})> categoryUses(String id) async {
     final row = await db
         .customSelect(
@@ -604,6 +779,8 @@ class Ledger {
           SELECT (SELECT COUNT(*) FROM entries
                   WHERE deleted_at IS NULL AND category_id = ?1)
                + (SELECT COUNT(*) FROM repeats
+                  WHERE deleted_at IS NULL AND category_id = ?1)
+               + (SELECT COUNT(*) FROM plans
                   WHERE deleted_at IS NULL AND category_id = ?1) AS entries,
             EXISTS (SELECT 1 FROM budgets
                     WHERE deleted_at IS NULL AND category_id = ?1) AS budget
@@ -646,6 +823,10 @@ class Ledger {
           kind: category.kind,
           entries: await ids('entries'),
           repeats: await ids('repeats'),
+          // Plans are always spending.
+          plans: category.kind == EntryKind.expense
+              ? await ids('plans')
+              : const [],
           budget: (await ids('budgets')).isNotEmpty,
         );
         await _moveCategory(done, from, into, deletedAt: _now());
@@ -690,6 +871,14 @@ class Ledger {
               ))
               .write(RepeatsCompanion(categoryId: category, updatedAt: at)),
     );
+    await _inParts(
+      m.plans,
+      (part) =>
+          (db.update(db.plans)..where(
+                (p) => p.id.isIn(part) & p.categoryId.equalsNullable(old),
+              ))
+              .write(PlansCompanion(categoryId: category, updatedAt: at)),
+    );
     if (m.budget) {
       await (db.update(db.budgets)..where((b) => b.id.equals(m.from))).write(
         BudgetsCompanion(deletedAt: gone, updatedAt: at),
@@ -707,7 +896,11 @@ class Ledger {
     await db
         .into(db.entries)
         .insert(
-          _columns(draft).copyWith(id: Value(id), createdAt: Value(_now())),
+          _columns(draft).copyWith(
+            id: Value(id),
+            planId: Value(draft.planId),
+            createdAt: Value(_now()),
+          ),
         );
     return id;
   }
@@ -1169,6 +1362,195 @@ class Ledger {
       );
     },
   );
+
+  // ------------------------------------------------------------------ plans
+
+  /// All plans, those with something left to pay first, then the newest.
+  Stream<List<Plan>> watchPlans() {
+    final p = db.plans;
+    final query =
+        db.select(p).join([
+            innerJoin(db.wallets, db.wallets.id.equalsExp(p.walletId)),
+            leftOuterJoin(
+              db.categories,
+              db.categories.id.equalsExp(p.categoryId),
+            ),
+          ])
+          ..where(p.deletedAt.isNull())
+          ..orderBy([OrderingTerm.desc(p.createdAt), OrderingTerm.asc(p.id)]);
+    return query.watch().map((rows) {
+      final plans = [
+        for (final row in rows)
+          Plan(
+            row: row.readTable(p),
+            wallet: row.readTable(db.wallets),
+            category: row.readTableOrNull(db.categories),
+          ),
+      ];
+      // Stable, so the newest stay first within both.
+      return [
+        ...plans.where((p) => !p.finished),
+        ...plans.where((p) => p.finished),
+      ];
+    });
+  }
+
+  /// Saves a new plan. A down payment from [downFrom] is spending today.
+  Future<String> addPlan(PlanDraft draft, {String? downFrom}) =>
+      db.transaction(() async {
+        final id = _uuid.v7();
+        final now = _now();
+        await db
+            .into(db.plans)
+            .insert(
+              _planColumns(draft).copyWith(
+                id: Value(id),
+                done: Value(draft.done),
+                createdAt: Value(now),
+              ),
+            );
+        if (downFrom != null && !draft.down.isZero) {
+          await addEntry(
+            EntryDraft(
+              kind: EntryKind.expense,
+              amount: draft.down,
+              walletId: downFrom,
+              categoryId: draft.categoryId,
+              note: draft.name.trim(),
+              planId: id,
+              happenedAt: now,
+            ),
+          );
+        }
+        return id;
+      });
+
+  /// Writes the terms again from the first piece. Once a plan was paid extra
+  /// or off, only its name, category, wallet and reminder change.
+  Future<void> changePlan(PlanRow old, PlanDraft draft) {
+    final columns = _planColumns(draft);
+    return (db.update(db.plans)..where((p) => p.id.equals(old.id))).write(
+      old.fromPiece > 1
+          ? PlansCompanion(
+              name: columns.name,
+              walletId: columns.walletId,
+              categoryId: columns.categoryId,
+              remindDays: columns.remindDays,
+              updatedAt: columns.updatedAt,
+            )
+          : columns.copyWith(done: Value(draft.done)),
+    );
+  }
+
+  PlansCompanion _planColumns(PlanDraft d) => PlansCompanion(
+    name: Value(d.name.trim()),
+    walletId: Value(d.walletId),
+    categoryId: Value(d.categoryId),
+    price: Value(d.price.satang),
+    down: Value(d.down.satang),
+    interest: Value(d.terms.interest),
+    rate: Value(d.terms.rate),
+    firstDay: Value(d.firstDay.number),
+    fromPiece: const Value(1),
+    principal: Value(d.terms.principal.satang),
+    months: Value(d.terms.months),
+    payment: Value(d.terms.payment?.satang),
+    remindDays: Value(d.remindDays),
+    updatedAt: Value(_now()),
+  );
+
+  Future<void> deletePlan(String id) => _setPlanDeleted(id, _now());
+
+  Future<void> restorePlan(String id) => _setPlanDeleted(id, null);
+
+  Future<void> _setPlanDeleted(String id, DateTime? at) =>
+      (db.update(db.plans)..where((p) => p.id.equals(id))).write(
+        PlansCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// Writes down the next piece as [draft]. Null when it was already, such as
+  /// by a second tap.
+  Future<PlanUndo?> payPiece(Plan plan, EntryDraft draft) =>
+      _changePlan(plan, PlansCompanion(done: Value(plan.row.done + 1)), draft);
+
+  /// Pays [extra] off what is still borrowed. The pieces stay as big and end
+  /// sooner, or with [keepMonths] they become smaller. Paying all that is
+  /// left is [payOff].
+  Future<PlanUndo?> payExtra(
+    Plan plan,
+    EntryDraft draft, {
+    required bool keepMonths,
+  }) {
+    final terms = plan.afterExtra(draft.amount, keepMonths: keepMonths);
+    if (terms == null) {
+      throw StateError('only part of a 0% or reducing plan can be paid extra');
+    }
+    return _changePlan(plan, _rebase(plan, terms), draft);
+  }
+
+  /// Pays everything that is left with [draft], which can be less than the
+  /// pieces still to come when the lender takes interest off.
+  Future<PlanUndo?> payOff(Plan plan, EntryDraft draft) => _changePlan(
+    plan,
+    _rebase(plan, const Terms(principal: Money.zero, months: 0)),
+    draft,
+  );
+
+  PlansCompanion _rebase(Plan plan, Terms terms) => PlansCompanion(
+    fromPiece: Value(plan.row.done + 1),
+    principal: Value(terms.principal.satang),
+    months: Value(terms.months),
+    payment: Value(terms.payment?.satang),
+  );
+
+  /// Changes the plan only if it is still as it was, and adds the entry.
+  Future<PlanUndo?> _changePlan(
+    Plan plan,
+    PlansCompanion change,
+    EntryDraft draft,
+  ) => db.transaction(() async {
+    final before = plan.row;
+    final changed =
+        await (db.update(db.plans)..where(
+              (p) =>
+                  p.id.equals(before.id) &
+                  p.done.equals(before.done) &
+                  p.fromPiece.equals(before.fromPiece) &
+                  p.principal.equals(before.principal) &
+                  p.deletedAt.isNull(),
+            ))
+            .write(change.copyWith(updatedAt: Value(_now())));
+    if (changed == 0) return null;
+    final entryId = await addEntry(
+      EntryDraft(
+        kind: draft.kind,
+        amount: draft.amount,
+        walletId: draft.walletId,
+        categoryId: draft.categoryId,
+        note: draft.note,
+        planId: before.id,
+        happenedAt: draft.happenedAt,
+        day: draft.day,
+      ),
+    );
+    return (before: before, entryId: entryId);
+  });
+
+  /// Takes back [payPiece], [payExtra] or [payOff].
+  Future<void> undoPlan(PlanUndo done) => db.transaction(() async {
+    if (done.entryId case final id?) await deleteEntry(id);
+    final b = done.before;
+    await (db.update(db.plans)..where((p) => p.id.equals(b.id))).write(
+      PlansCompanion(
+        done: Value(b.done),
+        fromPiece: Value(b.fromPiece),
+        principal: Value(b.principal),
+        months: Value(b.months),
+        payment: Value(b.payment),
+        updatedAt: Value(_now()),
+      ),
+    );
+  });
 
   // ------------------------------------------------------------------- list
 

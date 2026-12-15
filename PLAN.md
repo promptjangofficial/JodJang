@@ -34,6 +34,9 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-15 | A month that is still running is compared with the same days of the month before, because a month that has just begun would always look cheap. More and less are said in the same colours. |
 | 2026-12-15 | The rules for debts are in [docs/thai-debt-rules.md](docs/thai-debt-rules.md), with what was read at the source and what was only reported. They change often: look again before each task of phase 4. |
 | 2026-12-15 | A card bill is what was owed at the end of its statement day, less what was moved onto the card since. A refund is not a payment. The least to pay is an estimate, and the app says so. |
+| 2026-12-15 | Instalments are spending when they are paid: the down payment on the day, then each piece once the user confirms it on Home. What is still owed stays in the plan, outside the wallets, so card bills and balances need no change and P4-6 can add it up. Whole price on day one was turned down: a 0% card plan would land on one bill, and one month's spending would hold a year of pieces. |
+| 2026-12-15 | Pieces keep their numbers and days. Paying extra or everything gives new terms from the next piece. Only 0% and reducing-rate plans take part payments: a flat rate does not get cheaper for them. Paying everything off early is an estimate with the hire purchase rebate, which the user corrects with what the lender asks. |
+| 2026-12-15 | Rates are whole millionths a year, so no money is worked out with floating point. A flat rate's pieces are split into interest and price by the effective rate, as the Bank of Thailand asks. |
 
 ## Phase 0: Foundation
 
@@ -116,7 +119,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 ## Phase 4: Credit and debt
 
 - [x] P4-1 Credit card: limit, statement day and due day; the open bill on Home and on the card's page, paid with one transfer, with a reminder
-- [ ] P4-2 Installments: 0%, flat and reducing rate; extra principal payments
+- [~] P4-2 Installments: 0%, flat and reducing rate; extra principal payments; a down payment. A tab in Wallets, pieces wait on Home. Checked on the phone in portrait and landscape; tablet check left
 - [ ] P4-3 Loans: personal, vehicle, student; remaining principal and payoff progress
 - [ ] P4-4 People: lent, borrowed, partial paybacks
 - [ ] P4-5 Split bills

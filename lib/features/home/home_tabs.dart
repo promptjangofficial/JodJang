@@ -46,7 +46,10 @@ class OverviewTab extends ConsumerWidget {
           ?switch (card) {
             HomeCard.scene => null,
             HomeCard.due =>
-              ref.watch(dueProvider).isEmpty ? null : const DueCard(),
+              ref.watch(dueProvider).isEmpty &&
+                      ref.watch(duePlansProvider).isEmpty
+                  ? null
+                  : const DueCard(),
             HomeCard.bills =>
               ref.watch(openBillsProvider).isEmpty ? null : const BillsCard(),
             HomeCard.month => MonthCard(onTap: onMonth),

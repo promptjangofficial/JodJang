@@ -11,8 +11,10 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'data/card_bill.dart';
 import 'data/database.dart';
 import 'data/day.dart';
+import 'data/installment.dart';
 import 'data/ledger.dart';
 import 'data/rhythm.dart';
 import 'data/seed.dart';
@@ -45,6 +47,19 @@ Future<void> _addCard(Ledger ledger) async {
       statementDay: now.subtract(const Duration(days: 4)).day,
       dueDay: now.add(const Duration(days: 11)).day,
       remindDays: 3,
+    ),
+  );
+  // An air conditioner at 0% on the card, two pieces billed already.
+  final statement = now.subtract(const Duration(days: 4));
+  await ledger.addPlan(
+    PlanDraft(
+      name: 'แอร์ห้องนอน',
+      walletId: card,
+      categoryId: 'seed-home',
+      price: const Money.baht(18900),
+      terms: const Terms(principal: Money.baht(18900), months: 10),
+      firstDay: dayOfMonth(Month.of(Day.of(statement)).plus(-2), statement.day),
+      done: 2,
     ),
   );
   for (final (daysAgo, baht, category, note) in [
@@ -229,6 +244,26 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     'ประกันรถ',
     rhythm: Rhythm.year,
     remindDays: null,
+  );
+
+  // A phone with a down payment and a flat rate, the next piece due today.
+  await ledger.addPlan(
+    PlanDraft(
+      name: 'iPhone',
+      walletId: kbank,
+      categoryId: 'seed-phone',
+      price: const Money.baht(32900),
+      down: const Money.baht(10000),
+      terms: const Terms(
+        principal: Money.baht(22900),
+        months: 12,
+        interest: Interest.flat,
+        rate: 79 * 12 * ratePerCent ~/ 100,
+      ),
+      firstDay: dayOfMonth(Month.of(Day.of(today)).plus(-3), today.day),
+      done: 3,
+      remindDays: 0,
+    ),
   );
 
   for (final (name, price, ticked) in [

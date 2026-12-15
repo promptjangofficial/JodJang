@@ -14,6 +14,17 @@ Looked up on 15 December 2026. The app uses these to estimate. What a bank write
 | Interest when a bill is not paid in full | on every purchase, from the day it was recorded until the day before the payment, then on what is left; amount × rate × days ÷ 365 or 366 | Read for one bank: [KTC's worked example](https://www.ktc.co.th/upload/download/TH-2026JUL-Example-Interest-Calculation-CreditCard-JUN26-108-13.pdf). Others may differ |
 | Fee for asking for late money | 50 baht a month, 100 from the second month, nothing up to 1,000 baht owed | Reported |
 
+## Instalments for phones and other things
+
+Looked again on 15 December 2026 for P4-2.
+
+| Rule | Value | Status |
+|---|---|---|
+| Shop and finance company plans without a card | usually a personal loan under supervision: interest, fees and fines together at most 25% a year, on what is left | Reported: [Thairath](https://www.thairath.co.th/money/personal_finance/finance_banking/2843164), pointing at the [Bank of Thailand](https://www.bot.or.th/th/satang-story/managing-debt/personal-loan.html) |
+| Card instalment plans | the bank holds the price against the limit and bills one piece a month; a plan with interest falls under the card rate | Reported: Gemini. No official text found |
+| Buy now, pay later | draft of October 2026: at most 20,000 baht, 6 months, 15% a year with fees; comments until 15 November 2026 | Reported: [Thai PBS](https://policywatch.thaipbs.or.th/article/finance-115) and the [draft](https://www.bot.or.th/content/dam/bot/documents/th/laws-and-rules/hearing/แนวทางการกำกับดูแลธุรกิจสินเชื่อส่วนบุคคลซื้อก่อน%20จ่ายทีหลัง.pdf) |
+| Paying a flat-rate plan off early | only hire purchase of vehicles has a rule, below. The app uses it as its estimate for every flat rate | Read for vehicles only |
+
 ## Hire purchase of cars and motorcycles
 
 The Bank of Thailand supervises companies since 2 December 2025. Read in [notice 51/2569](https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2569/ThaiPDF/25690214.pdf), in force since 1 November 2026 for state banks. Notice 55/2568 for all others is reported to say the same.

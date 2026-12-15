@@ -7,6 +7,7 @@ import '../money/money.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
+import 'installment.dart';
 import 'ledger.dart';
 import 'rhythm.dart';
 import 'wallet_type.dart';
@@ -30,6 +31,7 @@ class Backup {
     this._budgets,
     this._repeats,
     this._items,
+    this._plans,
   );
 
   final List<WalletRow> _wallets;
@@ -38,6 +40,7 @@ class Backup {
   final List<BudgetRow> _budgets;
   final List<RepeatRow> _repeats;
   final List<ItemRow> _items;
+  final List<PlanRow> _plans;
 
   static const _app = 'jodjang';
 
@@ -46,8 +49,8 @@ class Backup {
 
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
-  /// comes back, 5 the list, 6 the days and limit of credit cards.
-  static const _version = 6;
+  /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans.
+  static const _version = 7;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -72,6 +75,11 @@ class Backup {
     final items = await (db.select(
       db.listItems,
     )..where((i) => i.deletedAt.isNull())).get();
+    final plans = await (db.select(
+      db.plans,
+    )..where((p) => p.deletedAt.isNull())).get();
+    // What was paid for a deleted plan is still money that went out.
+    final planIds = {for (final p in plans) p.id};
     final text = const JsonEncoder.withIndent(' ').convert({
       'app': _app,
       'version': _version,
@@ -118,6 +126,7 @@ class Backup {
             'note': e.note,
             'happenedAt': e.happenedAt.millisecondsSinceEpoch,
             'day': e.day,
+            'planId': planIds.contains(e.planId) ? e.planId : null,
             ..._times(e.createdAt, e.updatedAt),
           },
       ],
@@ -155,6 +164,27 @@ class Backup {
             'price': i.price,
             'tickedAt': i.tickedAt?.millisecondsSinceEpoch,
             ..._times(i.createdAt, i.updatedAt),
+          },
+      ],
+      'plans': [
+        for (final p in plans)
+          {
+            'id': p.id,
+            'name': p.name,
+            'categoryId': p.categoryId,
+            'walletId': p.walletId,
+            'price': p.price,
+            'down': p.down,
+            'interest': p.interest.name,
+            'rate': p.rate,
+            'firstDay': p.firstDay,
+            'done': p.done,
+            'fromPiece': p.fromPiece,
+            'principal': p.principal,
+            'months': p.months,
+            'payment': p.payment,
+            'remindDays': p.remindDays,
+            ..._times(p.createdAt, p.updatedAt),
           },
       ],
     });
@@ -223,6 +253,7 @@ class Backup {
             note: m['note']! as String,
             happenedAt: _time(m['happenedAt']),
             day: m['day']! as int,
+            planId: m['planId'] as String?,
             createdAt: _time(m['createdAt']),
             updatedAt: _time(m['updatedAt']),
           ),
@@ -272,6 +303,30 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 7
+            ? const []
+            : list(
+                'plans',
+                (m) => PlanRow(
+                  id: m['id']! as String,
+                  name: m['name']! as String,
+                  categoryId: m['categoryId'] as String?,
+                  walletId: m['walletId']! as String,
+                  price: m['price']! as int,
+                  down: m['down']! as int,
+                  interest: Interest.values.byName(m['interest']! as String),
+                  rate: m['rate']! as int,
+                  firstDay: m['firstDay']! as int,
+                  done: m['done']! as int,
+                  fromPiece: m['fromPiece']! as int,
+                  principal: m['principal']! as int,
+                  months: m['months']! as int,
+                  payment: m['payment'] as int?,
+                  remindDays: _within(m['remindDays'], 0, 31),
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -299,6 +354,7 @@ class Backup {
     try {
       await db.transaction(() async {
         await db.delete(db.entries).go();
+        await db.delete(db.plans).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
         await db.delete(db.listItems).go();
@@ -307,6 +363,7 @@ class Backup {
         await db.batch((b) {
           b.insertAll(db.wallets, _wallets);
           b.insertAll(db.categories, _categories);
+          b.insertAll(db.plans, _plans);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
+import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
@@ -18,6 +20,7 @@ import '../../ui/press.dart';
 import '../../ui/toast.dart';
 import '../../ui/wheel.dart';
 import '../entry/entry_form.dart';
+import '../plans/plans.dart';
 import 'confirm.dart';
 import 'reminders.dart';
 import 'repeat_editor.dart';
@@ -187,57 +190,49 @@ class DueCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
-    final c = context.colors;
     final today = ref.watch(todayProvider);
+    final rows = <(Day, Widget)>[
+      for (final r in ref.watch(dueProvider))
+        (
+          r.next,
+          _DueRow(
+            key: ValueKey(r.id),
+            hold: (child) => _RepeatHold(repeat: r, child: child),
+            onOpen: () => _open(context, r),
+            row: AmountRow(
+              mark: Art(repeatPicture(r), size: 42, tinted: true),
+              title: s.repeatTitle(r),
+              detail: '${s.dayName(r.next, today)}, ${s.repeatWallets(r)}',
+              amount: Amount(r.amount, kind: r.row.kind),
+            ),
+            label: s.repeatTitle(r),
+            onConfirm: () =>
+                confirmRepeat(context, ref, r, r.draft(DateTime.now())),
+          ),
+        ),
+      for (final p in ref.watch(duePlansProvider))
+        if (p.next case final piece?)
+          (
+            p.nextDay!,
+            _DueRow(
+              key: ValueKey(p.id),
+              hold: (child) => PlanHold(plan: p, child: child),
+              onOpen: () => showPlan(context, p.id),
+              row: AmountRow(
+                mark: Art(planPicture(p), size: 42, tinted: true),
+                title: s.planPiece(p.row.name, piece.number, p.count),
+                detail:
+                    '${s.dayName(p.nextDay!, today)}, ${s.wallet(p.wallet)}',
+                amount: Amount(piece.payment, kind: EntryKind.expense),
+              ),
+              label: s.planPiece(p.row.name, piece.number, p.count),
+              onConfirm: () => payPiece(context, ref, p),
+            ),
+          ),
+    ]..sort((a, b) => a.$1.number.compareTo(b.$1.number));
     return FlatCard(
       title: s.due,
-      child: Column(
-        children: [
-          for (final r in ref.watch(dueProvider))
-            Row(
-              key: ValueKey(r.id),
-              children: [
-                Expanded(
-                  child: _RepeatHold(
-                    repeat: r,
-                    child: Press(
-                      onTap: () => _open(context, r),
-                      style: PressStyle.marks,
-                      radius: Corner.s,
-                      child: AmountRow(
-                        mark: Art(repeatPicture(r), size: 42, tinted: true),
-                        title: s.repeatTitle(r),
-                        detail:
-                            '${s.dayName(r.next, today)}, ${s.repeatWallets(r)}',
-                        amount: Amount(r.amount, kind: r.row.kind),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Tooltip(
-                  message: s.confirm,
-                  excludeFromSemantics: true,
-                  child: Press(
-                    label: '${s.confirm}: ${s.repeatTitle(r)}',
-                    color: c.coralSoft,
-                    radius: 22,
-                    onTap: () =>
-                        confirmRepeat(context, ref, r, r.draft(DateTime.now())),
-                    child: SizedBox.square(
-                      dimension: 44,
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 24,
-                        color: c.coralStrong,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
+      child: Column(children: [for (final (_, row) in rows) row]),
     );
   }
 
@@ -249,4 +244,58 @@ class DueCard extends ConsumerWidget {
       onDone: () => Navigator.pop(context),
     ),
   );
+}
+
+/// One line of the due card: tapping it opens what it is about, the button
+/// writes it down as it is.
+class _DueRow extends StatelessWidget {
+  const _DueRow({
+    super.key,
+    required this.hold,
+    required this.onOpen,
+    required this.row,
+    required this.label,
+    required this.onConfirm,
+  });
+
+  final Widget Function(Widget child) hold;
+  final VoidCallback onOpen;
+  final AmountRow row;
+  final String label;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    return Row(
+      children: [
+        Expanded(
+          child: hold(
+            Press(
+              onTap: onOpen,
+              style: PressStyle.marks,
+              radius: Corner.s,
+              child: row,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Tooltip(
+          message: s.confirm,
+          excludeFromSemantics: true,
+          child: Press(
+            label: '${s.confirm}: $label',
+            color: c.coralSoft,
+            radius: 22,
+            onTap: onConfirm,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(Icons.check_rounded, size: 24, color: c.coralStrong),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
