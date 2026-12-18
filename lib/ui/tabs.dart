@@ -247,62 +247,69 @@ class _TabStripState extends State<_TabStrip> {
         builder: (context, box) {
           _viewport = box.maxWidth;
           final animation = widget.controller.animation!;
-          return SingleChildScrollView(
-            controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: SizedBox(
-              width: math.max(x + _start, _viewport),
-              child: AnimatedBuilder(
-                animation: animation,
-                builder: (context, _) {
-                  final at = animation.value.clamp(0.0, _spans.length - 1.0);
-                  return CustomPaint(
-                    painter: _LinePainter(
-                      spans: _spans,
-                      at: at,
-                      inset: _side,
-                      color: c.coral,
-                    ),
-                    child: Stack(
-                      children: [
-                        for (final (i, tab) in widget.tabs.indexed)
-                          Positioned(
-                            left: _spans[i].left,
-                            width: _spans[i].right - _spans[i].left,
-                            top: 0,
-                            bottom: 0,
-                            child: Press(
-                              style: PressStyle.marks,
-                              selected: widget.controller.index == i,
-                              onTap: () => widget.controller.animateTo(i),
-                              label: tab.icon == null ? null : tab.label,
-                              child: Center(
-                                child: () {
-                                  final ink = Color.lerp(
-                                    c.text,
-                                    c.textSoft,
-                                    (at - i).abs().clamp(0, 1).toDouble(),
-                                  );
-                                  if (tab.icon case final icon?) {
-                                    return Icon(icon, size: _icon, color: ink);
-                                  }
-                                  return Text(
-                                    tab.label,
-                                    textScaler: scaler,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.visible,
-                                    style: style.copyWith(color: ink),
-                                  );
-                                }(),
+          return ClipRect(
+            clipper: const _Sides(),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: SizedBox(
+                width: math.max(x + _start, _viewport),
+                child: AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, _) {
+                    final at = animation.value.clamp(0.0, _spans.length - 1.0);
+                    return CustomPaint(
+                      painter: _LinePainter(
+                        spans: _spans,
+                        at: at,
+                        inset: _side,
+                        color: c.coral,
+                      ),
+                      child: Stack(
+                        children: [
+                          for (final (i, tab) in widget.tabs.indexed)
+                            Positioned(
+                              left: _spans[i].left,
+                              width: _spans[i].right - _spans[i].left,
+                              top: 0,
+                              bottom: 0,
+                              child: Press(
+                                style: PressStyle.marks,
+                                selected: widget.controller.index == i,
+                                onTap: () => widget.controller.animateTo(i),
+                                label: tab.icon == null ? null : tab.label,
+                                child: Center(
+                                  child: () {
+                                    final ink = Color.lerp(
+                                      c.text,
+                                      c.textSoft,
+                                      (at - i).abs().clamp(0, 1).toDouble(),
+                                    );
+                                    if (tab.icon case final icon?) {
+                                      return Icon(
+                                        icon,
+                                        size: _icon,
+                                        color: ink,
+                                      );
+                                    }
+                                    return Text(
+                                      tab.label,
+                                      textScaler: scaler,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.visible,
+                                      style: style.copyWith(color: ink),
+                                    );
+                                  }(),
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           );
@@ -310,6 +317,19 @@ class _TabStripState extends State<_TabStrip> {
       ),
     );
   }
+}
+
+/// Cuts off what is scrolled out to the sides, which can be beside another
+/// pane. What a press draws may go above and below.
+class _Sides extends CustomClipper<Rect> {
+  const _Sides();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -size.height, size.width, size.height * 2);
+
+  @override
+  bool shouldReclip(_Sides old) => false;
 }
 
 class _LinePainter extends CustomPainter {

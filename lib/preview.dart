@@ -20,6 +20,7 @@ import 'data/installment.dart';
 import 'data/ledger.dart';
 import 'data/rhythm.dart';
 import 'data/seed.dart';
+import 'data/tax_kind.dart';
 import 'data/wallet_type.dart';
 import 'money/entry_kind.dart';
 import 'money/money.dart';
@@ -31,6 +32,7 @@ Future<void> main() async {
   await fillWithSamples(ledger);
   await _fillMonthsBefore(ledger);
   await _addCard(ledger);
+  await _addTax(ledger);
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
@@ -78,6 +80,52 @@ Future<void> _addCard(Ledger ledger) async {
         categoryId: 'seed-$category',
         note: note,
         happenedAt: DateTime(now.year, now.month, now.day - daysAgo, 12),
+      ),
+    );
+  }
+}
+
+/// What counts for the tax of this year, besides the salary.
+Future<void> _addTax(Ledger ledger) async {
+  final now = DateTime.now();
+  for (final (kind, baht, tax, note) in [
+    (EntryKind.expense, 24000, TaxKind.lifeInsurance, 'AIA'),
+    (EntryKind.expense, 31000, TaxKind.healthInsurance, 'เมืองไทยประกันสุขภาพ'),
+    (EntryKind.expense, 20000, TaxKind.rmf, 'K-RMF'),
+    (EntryKind.expense, 2000, TaxKind.donationDouble, 'โรงพยาบาลศิริราช'),
+  ]) {
+    await ledger.addEntry(
+      EntryDraft(
+        kind: kind,
+        amount: Money.baht(baht),
+        walletId: 'seed-cash',
+        note: note,
+        tax: tax,
+        happenedAt: DateTime(now.year, 1, 20, 12),
+      ),
+    );
+  }
+  await ledger.addEntry(
+    EntryDraft(
+      kind: EntryKind.income,
+      amount: const Money.baht(87300),
+      walletId: 'seed-cash',
+      categoryId: 'seed-freelance',
+      note: 'ทำเว็บ',
+      withheld: const Money.baht(2700),
+      happenedAt: DateTime(now.year, 1, 18, 12),
+    ),
+  );
+  for (final (kind, baht) in [
+    (TaxKind.withheld, 4200),
+    (TaxKind.social, 10500),
+  ]) {
+    await ledger.addTaxItem(
+      TaxItemDraft(
+        kind: kind,
+        amount: Money.baht(baht),
+        year: now.year,
+        takenFrom: TaxKind.salary,
       ),
     );
   }

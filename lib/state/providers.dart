@@ -10,6 +10,7 @@ import '../data/day.dart';
 import '../data/entry_filter.dart';
 import '../data/goal.dart';
 import '../data/ledger.dart';
+import '../data/tax.dart';
 import '../data/worth.dart';
 import '../money/entry_kind.dart';
 import '../money/money.dart';
@@ -205,6 +206,33 @@ final notSetAsideProvider = Provider<Money>(
     ref.watch(goalsProvider) ?? const <Goal>[],
   ),
 );
+
+final _taxEntriesProvider = StreamProvider.autoDispose.family<List<Entry>, int>(
+  (ref, year) => ref
+      .watch(ledgerProvider)
+      .watchEntries(
+        EntryFilter(
+          range: (from: Day(year * 10000 + 101), to: Day(year * 10000 + 1231)),
+        ),
+        limit: -1,
+        taxed: true,
+      ),
+);
+
+final _taxItemsProvider = StreamProvider.autoDispose
+    .family<List<TaxItemRow>, int>(
+      (ref, year) => ref.watch(ledgerProvider).watchTaxItems(year),
+    );
+
+/// Everything that matters for the tax of a calendar year. Null until it is
+/// read.
+final taxProvider = Provider.autoDispose.family<TaxYear?, int>((ref, year) {
+  final entries = ref.watch(_taxEntriesProvider(year)).value;
+  final items = ref.watch(_taxItemsProvider(year)).value;
+  return entries == null || items == null
+      ? null
+      : TaxYear.of(year, entries, items);
+});
 
 /// Everything on the list, ticked or not, the newest first.
 final itemsProvider = StreamProvider<List<ItemRow>>(

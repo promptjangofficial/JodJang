@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
 import '../../data/database.dart';
+import '../../data/tax_kind.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/chip.dart';
+import '../../ui/choose.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../tax/tax_editor.dart';
 import 'manage_category.dart';
 
 /// The longest name a category can have.
@@ -45,6 +48,7 @@ class CategoryEditor extends ConsumerStatefulWidget {
 class _CategoryEditorState extends ConsumerState<CategoryEditor> {
   late final _name = TextEditingController(text: widget.category?.name);
   late String _icon = widget.category?.icon ?? 'star';
+  late TaxKind? _tax = widget.category?.tax;
 
   @override
   void dispose() {
@@ -68,15 +72,44 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
           name: name.isEmpty ? null : name,
           icon: _icon,
           hidden: hidden,
+          tax: (kind: _tax),
         );
       } else {
-        await ledger.addCategory(name: name, kind: widget.kind, icon: _icon);
+        await ledger.addCategory(
+          name: name,
+          kind: widget.kind,
+          icon: _icon,
+          tax: _tax,
+        );
       }
       if (mounted) Navigator.pop(context);
     } on Object {
       _saving = false;
       showToast(s.saveFailed);
     }
+  }
+
+  Future<void> _chooseTax(Strings s) async {
+    final income = widget.kind == EntryKind.income;
+    final picked = await choose<TaxKind?>(
+      context,
+      s.taxCategory,
+      [
+        (
+          title: null,
+          choices: [(label: s.taxNone, picture: null, value: null)],
+        ),
+        ...taxChoices(
+          s,
+          year: ref.read(todayProvider).date.year,
+          incomes: income,
+          deductions: !income,
+        ),
+      ],
+      height: 760,
+      chosen: (value: _tax),
+    );
+    if (picked != null && mounted) setState(() => _tax = picked.value);
   }
 
   @override
@@ -106,6 +139,17 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
                 decoration: InputDecoration(
                   counterText: '',
                   hintText: category == null ? null : s.category(category),
+                ),
+              ),
+              const SizedBox(height: Space.m),
+              Text(s.taxCategory, style: context.type.bodySmall),
+              const SizedBox(height: Space.xs),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ChoiceTile(
+                  picture: _tax == null ? null : taxPicture(_tax!),
+                  label: s.taxKind(_tax ?? TaxKind.none),
+                  onTap: () => _chooseTax(s),
                 ),
               ),
               const SizedBox(height: Space.m),

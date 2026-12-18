@@ -4,6 +4,7 @@ import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
 import '../data/rhythm.dart';
+import '../data/tax_kind.dart';
 import '../data/wallet_type.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
@@ -57,6 +58,62 @@ extension Names on Strings {
           _ => catOther,
         };
   }
+
+  String taxKind(TaxKind kind) => switch (kind) {
+    TaxKind.salary => taxSalary,
+    TaxKind.work => taxWork,
+    TaxKind.rights => taxRights,
+    TaxKind.interest => taxInterest,
+    TaxKind.dividends => taxDividends,
+    TaxKind.rent => taxRent,
+    TaxKind.profession => taxProfession,
+    TaxKind.contract => taxContract,
+    TaxKind.business => taxBusiness,
+    TaxKind.social => taxSocial,
+    TaxKind.lifeInsurance => taxLife,
+    TaxKind.healthInsurance => taxHealth,
+    TaxKind.parentsHealth => taxParentsHealth,
+    TaxKind.pensionInsurance => taxPension,
+    TaxKind.providentFund => taxProvident,
+    TaxKind.stateFund => taxStateFund,
+    TaxKind.savingsFund => taxSavingsFund,
+    // Both are called that in either language.
+    TaxKind.rmf => 'RMF',
+    TaxKind.thaiEsg => 'Thai ESG',
+    TaxKind.homeLoan => taxHomeLoan,
+    TaxKind.birth => taxBirth,
+    TaxKind.socialEnterprise => taxSocialEnterprise,
+    TaxKind.art => taxArt,
+    TaxKind.solar => taxSolar,
+    TaxKind.floodHome => taxFloodHome,
+    TaxKind.floodVehicle => taxFloodVehicle,
+    TaxKind.politics => taxPolitics,
+    TaxKind.donationDouble => taxDonationDouble,
+    TaxKind.donation => taxDonation,
+    TaxKind.withheld => taxWithheld,
+    TaxKind.none => taxNone,
+  };
+
+  /// What has to be known about it. Null when the name says it all.
+  String? taxHint(TaxKind kind) => switch (kind) {
+    TaxKind.salary => taxHintSalary,
+    TaxKind.interest => taxHintInterest,
+    TaxKind.dividends => taxHintDividends,
+    TaxKind.lifeInsurance => taxHintLife,
+    TaxKind.pensionInsurance => taxHintPension,
+    TaxKind.rmf || TaxKind.thaiEsg => taxHintEsg,
+    TaxKind.birth => taxHintBirth,
+    TaxKind.art => taxHintArt,
+    TaxKind.solar => taxHintSolar,
+    TaxKind.floodHome || TaxKind.floodVehicle => taxHintFlood,
+    TaxKind.donationDouble => taxHintDonationDouble,
+    TaxKind.donation => taxHintDonation,
+    TaxKind.withheld => taxHintWithheld,
+    _ => null,
+  };
+
+  /// A calendar year, counted the Thai way in Thai.
+  String yearName(int year) => '${localeName == 'th' ? year + 543 : year}';
 
   String kind(EntryKind kind) => switch (kind) {
     EntryKind.expense => expense,
@@ -179,6 +236,40 @@ String walletPicture(WalletType type) => switch (type) {
   WalletType.credit => 'credit',
   WalletType.investment => 'investment',
   WalletType.other => 'wallet',
+};
+
+String taxPicture(TaxKind kind) => switch (kind) {
+  TaxKind.salary => 'payments',
+  TaxKind.work => 'work',
+  TaxKind.rights => 'book',
+  TaxKind.interest => 'percent',
+  TaxKind.dividends => 'investment',
+  TaxKind.rent => 'home',
+  TaxKind.profession => 'medicine',
+  TaxKind.contract => 'tools',
+  TaxKind.business => 'store',
+  TaxKind.social => 'health',
+  TaxKind.lifeInsurance => 'family',
+  TaxKind.healthInsurance => 'medicine',
+  TaxKind.parentsHealth => 'family',
+  TaxKind.pensionInsurance => 'savings',
+  TaxKind.providentFund => 'savings',
+  TaxKind.stateFund => 'bank',
+  TaxKind.savingsFund => 'savings',
+  TaxKind.rmf => 'investment',
+  TaxKind.thaiEsg => 'plant',
+  TaxKind.homeLoan => 'home',
+  TaxKind.birth => 'baby',
+  TaxKind.socialEnterprise => 'store',
+  TaxKind.art => 'star',
+  TaxKind.solar => 'bolt',
+  TaxKind.floodHome => 'tools',
+  TaxKind.floodVehicle => 'car',
+  TaxKind.politics => 'receipt',
+  TaxKind.donationDouble => 'school',
+  TaxKind.donation => 'gift',
+  TaxKind.withheld => 'tax',
+  TaxKind.none => 'other',
 };
 
 String repeatPicture(Repeat r) =>

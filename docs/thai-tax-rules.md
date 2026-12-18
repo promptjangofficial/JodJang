@@ -108,7 +108,7 @@ Tax that was already withheld (the 50 ทวิ paper) and tax paid with the hal
 
 ## Not covered
 
-Foreign income, the dividend tax credit, selling land or buildings, payments for leaving a job, filing together with a husband or wife, and the special zone in the south. The app should say so where it shows a sum.
+Foreign income, the dividend tax credit, selling land or buildings, payments for leaving a job, filing together with a husband or wife, and the special zone in the south. Three deductions are left out as well: LTF moved to Thai ESGX (50,000 a year), building a home (10,000 for each million), and a spouse's life insurance (10,000). The Tax tab names the most common of these.
 
 ## Likely to change
 

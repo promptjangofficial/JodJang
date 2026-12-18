@@ -10,9 +10,11 @@ import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/goal.dart';
 import '../../data/ledger.dart';
+import '../../data/tax.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/entry_kind.dart';
+import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
@@ -25,6 +27,7 @@ import '../list/list.dart';
 import '../people/split_form.dart';
 import '../repeats/confirm.dart';
 import '../settings/settings.dart';
+import '../tax/tax_tag.dart';
 import 'amount_input.dart';
 import 'entry_parts.dart';
 import 'keypad.dart';
@@ -99,6 +102,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   String? _wallet;
   String? _toWallet;
   String? _category;
+  TaxTag _tax = _noTax;
+
+  static const TaxTag _noTax = (kind: null, withheld: null);
 
   /// Only when the user picked a day. Until then a new entry is made now and
   /// an existing one keeps its time.
@@ -126,6 +132,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     _wallet = e?.row.walletId;
     _toWallet = e?.row.toWalletId;
     _category = e?.row.categoryId;
+    if (e != null) {
+      final taken = e.row.withheld;
+      _tax = (kind: e.row.tax, withheld: taken == null ? null : Money(taken));
+    }
     if (widget.items case final items?) {
       final total = priceOf(items);
       if (!total.isZero) _amount = AmountInput.of(total);
@@ -216,6 +226,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       toWalletId: _kind == EntryKind.transfer ? to : null,
       categoryId: _category,
       note: _note.text,
+      tax: _tax.kind,
+      // Nothing would show it after a change to a category that is not for tax.
+      withheld:
+          _category == widget.entry?.row.categoryId ||
+              taxKindFor(_kind, _tax.kind, _categoryRow) != null
+          ? _tax.withheld
+          : null,
       happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
       day: _when == null && widget.entry != null ? _day : null,
     );
@@ -277,6 +294,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       _amount = const AmountInput();
       _note.clear();
       _category = null;
+      _tax = _noTax;
       _when = null;
     });
     widget.onDone?.call();
@@ -365,6 +383,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         _amount = const AmountInput();
         _note.clear();
         _category = null;
+        _tax = _noTax;
         _when = null;
       });
       widget.onDone?.call();
@@ -375,7 +394,29 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     if (kind == _kind) return;
     _kind = kind;
     _category = null;
+    _tax = _noTax;
   });
+
+  CategoryRow? get _categoryRow => _kind == EntryKind.transfer
+      ? null
+      : ref
+            .read(allCategoriesProvider)
+            .value
+            ?.where((c) => c.id == _category)
+            .firstOrNull;
+
+  Future<void> _tagTax() async {
+    final kind = _kind;
+    final tag = await showTaxTag(
+      context,
+      kind: kind,
+      year: _day.date.year,
+      category: _categoryRow,
+      tag: _tax,
+    );
+    // The home screen widget can turn the form to another kind meanwhile.
+    if (tag != null && mounted && kind == _kind) setState(() => _tax = tag);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -447,6 +488,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             icon: Icons.calendar_today_rounded,
             label: s.dayName(_day, ref.watch(todayProvider)),
             onTap: _pickDay,
+          ),
+          const SizedBox(width: Space.s),
+          TaxButton(
+            counts: taxKindFor(_kind, _tax.kind, _categoryRow) != null,
+            onTap: _tagTax,
           ),
           const SizedBox(width: Space.s),
           Expanded(

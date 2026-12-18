@@ -12,6 +12,9 @@ import 'goal_kind.dart';
 import 'installment.dart';
 import 'ledger.dart';
 import 'rhythm.dart';
+import 'seed.dart';
+import 'tax.dart';
+import 'tax_kind.dart';
 import 'wallet_type.dart';
 
 /// The file is not a backup, or something in it is missing or damaged.
@@ -37,6 +40,7 @@ class Backup {
     this._people,
     this._assets,
     this._goals,
+    this._taxItems,
   );
 
   final List<WalletRow> _wallets;
@@ -49,6 +53,7 @@ class Backup {
   final List<PersonRow> _people;
   final List<AssetRow> _assets;
   final List<GoalRow> _goals;
+  final List<TaxItemRow> _taxItems;
 
   static const _app = 'jodjang';
 
@@ -59,8 +64,8 @@ class Backup {
   /// 2 brought balance corrections, 3 budgets, 4 what
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
-  /// 11 things the user owns, 12 goals.
-  static const _version = 12;
+  /// 11 things the user owns, 12 goals, 13 what counts for tax.
+  static const _version = 13;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -97,6 +102,9 @@ class Backup {
     final goals = await (db.select(
       db.goals,
     )..where((g) => g.deletedAt.isNull())).get();
+    final taxItems = await (db.select(
+      db.taxItems,
+    )..where((i) => i.deletedAt.isNull())).get();
     final walletIds = {for (final w in wallets) w.id};
     // What was paid for a deleted plan is still money that went out, and the
     // same for a person.
@@ -133,6 +141,7 @@ class Backup {
             'icon': c.icon,
             'position': c.position,
             'hidden': c.hidden,
+            'tax': c.tax?.name,
             ..._times(c.createdAt, c.updatedAt),
           },
       ],
@@ -150,6 +159,8 @@ class Backup {
             'day': e.day,
             'planId': planIds.contains(e.planId) ? e.planId : null,
             'personId': personIds.contains(e.personId) ? e.personId : null,
+            'tax': e.tax?.name,
+            'withheld': e.withheld,
             ..._times(e.createdAt, e.updatedAt),
           },
       ],
@@ -248,6 +259,18 @@ class Backup {
             ..._times(g.createdAt, g.updatedAt),
           },
       ],
+      'taxItems': [
+        for (final i in taxItems)
+          {
+            'id': i.id,
+            'kind': i.kind.name,
+            'amount': i.amount,
+            'year': i.year,
+            'takenFrom': i.takenFrom?.name,
+            'note': i.note,
+            ..._times(i.createdAt, i.updatedAt),
+          },
+      ],
     });
     return utf8.encode(text);
   });
@@ -298,6 +321,7 @@ class Backup {
             icon: m['icon']! as String,
             position: m['position']! as int,
             hidden: m['hidden']! as bool,
+            tax: version < 13 ? seedTax[m['seedKey']] : _taxKind(m['tax']),
             createdAt: _time(m['createdAt']),
             updatedAt: _time(m['updatedAt']),
           ),
@@ -316,6 +340,8 @@ class Backup {
             day: m['day']! as int,
             planId: m['planId'] as String?,
             personId: version < 10 ? null : m['personId'] as String?,
+            tax: _taxKind(m['tax']),
+            withheld: _within(m['withheld'], 1),
             createdAt: _time(m['createdAt']),
             updatedAt: _time(m['updatedAt']),
           ),
@@ -448,6 +474,21 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 13
+            ? const []
+            : list(
+                'taxItems',
+                (m) => TaxItemRow(
+                  id: m['id']! as String,
+                  kind: _taxKind(m['kind'])!,
+                  amount: _within(m['amount'], 1)!,
+                  year: _within(m['year'], 1900, 2999)!,
+                  takenFrom: _taxKind(m['takenFrom']),
+                  note: m['note']! as String,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -465,6 +506,9 @@ class Backup {
     }
     return jsonEncode([for (final e in eras) e.toJson()]);
   }
+
+  static TaxKind? _taxKind(Object? name) =>
+      name == null ? null : TaxKind.values.byName(name as String);
 
   /// A day that exists, as yyyymmdd.
   static int? _day(Object? number) {
@@ -495,6 +539,7 @@ class Backup {
         await db.delete(db.people).go();
         await db.delete(db.assets).go();
         await db.delete(db.goals).go();
+        await db.delete(db.taxItems).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
         await db.delete(db.listItems).go();
@@ -507,6 +552,7 @@ class Backup {
           b.insertAll(db.people, _people);
           b.insertAll(db.assets, _assets);
           b.insertAll(db.goals, _goals);
+          b.insertAll(db.taxItems, _taxItems);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);
@@ -539,6 +585,73 @@ Future<Uint8List> writeCsv(
     out.write(
       '${['${day.year}-${two(day.month)}-${two(day.day)}', '${two(at.hour)}:${two(at.minute)}', _cell(kind(e.row.kind)), _plain(e.amount), _cell(wallet(e.wallet)), _cell(e.toWallet == null ? '' : wallet(e.toWallet!)), _cell(e.category == null ? '' : category(e.category!)), _cell(e.row.note)].join(',')}\r\n',
     );
+  }
+  return utf8.encode(out.toString());
+}
+
+/// The words the tax file needs, in the language of the app.
+typedef TaxWords = ({
+  List<String> totals,
+  List<String> details,
+  String withheld,
+  String byHand,
+  String Function(TaxKind) kind,
+  String Function(Entry) title,
+});
+
+/// What counts for the tax of a year as a table: first the total of every
+/// kind, then everything that makes them up, oldest first.
+Uint8List writeTaxCsv(TaxYear tax, TaxWords words) {
+  final out = StringBuffer('\ufeff');
+  void row(List<String> cells) => out.write('${cells.join(',')}\r\n');
+  row([for (final w in words.totals) _cell(w)]);
+  for (final l in [...tax.incomes, ...tax.deductions]) {
+    row([
+      _cell(words.kind(l.kind)),
+      _plain(l.total),
+      if (l.limit case final limit?) _plain(limit) else '',
+      if (l.counts case final counts?) _plain(counts) else '',
+    ]);
+  }
+  row([_cell(words.withheld), _plain(tax.withheld), '', '']);
+  row([]);
+  row([for (final w in words.details) _cell(w)]);
+  for (final l in [...tax.incomes, ...tax.deductions]) {
+    for (final e in l.entries.reversed) {
+      final n = e.row.day.toString();
+      row([
+        '${n.substring(0, 4)}-${n.substring(4, 6)}-${n.substring(6)}',
+        _cell(words.kind(l.kind)),
+        _plain(e.amount),
+        if (l.kind.isIncome && e.row.withheld != null)
+          _plain(Money(e.row.withheld!))
+        else
+          '',
+        '',
+        _cell(words.title(e)),
+      ]);
+    }
+  }
+  final items = {
+    for (final l in [...tax.incomes, ...tax.deductions])
+      for (final i in l.items) i.id: i,
+    for (final i in tax.withheldItems) i.id: i,
+  };
+  for (final i in items.values.toList().reversed) {
+    row([
+      '${i.year}',
+      _cell(words.kind(i.kind)),
+      // In the same column as for entries, so that it can be added up.
+      if (i.kind == TaxKind.withheld) ...[
+        '',
+        _plain(Money(i.amount)),
+      ] else ...[
+        _plain(Money(i.amount)),
+        '',
+      ],
+      if (i.takenFrom case final from?) _cell(words.kind(from)) else '',
+      _cell(i.note.isEmpty ? words.byHand : i.note),
+    ]);
   }
   return utf8.encode(out.toString());
 }

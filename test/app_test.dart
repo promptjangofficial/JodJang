@@ -16,6 +16,7 @@ import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
+import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/entry/entry_form.dart';
@@ -29,6 +30,7 @@ import 'package:jodjang/features/people/split_form.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/tax/tax_tag.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
 import 'package:jodjang/features/worth/worth.dart';
 import 'package:jodjang/money/entry_kind.dart';
@@ -2685,6 +2687,166 @@ void main() {
     expect(find.text('Second text.'), findsOneWidget);
     expect(find.text('All rights reserved.'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  group('tax', () {
+    final year = DateTime.now().year;
+    final button = find.byType(TaxButton);
+
+    testWidgets('income counts by its category, with what was taken off', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      await tap(tester, addButton);
+      await tap(tester, find.text('Income').hitTestable().last);
+      await tap(tester, find.text('9'));
+      await tap(tester, find.text('00'));
+      await tap(tester, find.text('Side work').last);
+      await tap(tester, button.last);
+      expect(find.text('As its category: Freelance'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(TaxTagForm),
+          matching: find.byType(TextField),
+        ),
+        '100',
+      );
+      await tap(
+        tester,
+        find.descendant(of: find.byType(TaxTagForm), matching: saveKey),
+      );
+      await tap(tester, saveKey);
+      final row = (await entries(tester, ledger)).single;
+      expect((row.tax, row.withheld), (null, 10000));
+
+      await tap(tester, find.text('Tax').last);
+      expect(find.text('฿1,000'), findsWidgets);
+      await tap(tester, find.text('Freelance'));
+      expect(find.textContaining('Tax taken off ฿100'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tax taken off goes with a category that does not count', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      await tap(tester, addButton);
+      await tap(tester, find.text('Income').hitTestable().last);
+      await tap(tester, find.text('9'));
+      await tap(tester, find.text('Salary'));
+      await tap(tester, button.last);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(TaxTagForm),
+          matching: find.byType(TextField),
+        ),
+        '1',
+      );
+      await tap(
+        tester,
+        find.descendant(of: find.byType(TaxTagForm), matching: saveKey),
+      );
+      await tap(tester, find.text('Selling').last);
+      await tap(tester, saveKey);
+      expect((await entries(tester, ledger)).single.withheld, isNull);
+    });
+
+    testWidgets('an expense is marked by itself, and cleared with its kind', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      await tap(tester, addButton);
+      await tap(tester, find.text('5'));
+      await tap(tester, button.last);
+      await tap(tester, find.text('Health insurance'));
+      expect(find.textContaining('Up to ฿25,000'), findsOneWidget);
+      await tap(
+        tester,
+        find.descendant(of: find.byType(TaxTagForm), matching: saveKey),
+      );
+      await tap(tester, saveKey);
+      expect(
+        (await entries(tester, ledger)).single.tax,
+        TaxKind.healthInsurance,
+      );
+      await tap(tester, find.text('Tax').last);
+      expect(find.text('฿5 of ฿25,000'), findsOneWidget);
+    });
+
+    testWidgets('an amount is added by hand, changed and deleted', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      Future<List<TaxItemRow>> items() async => [
+        for (final i in await read(
+          tester,
+          ledger.db.select(ledger.db.taxItems).get(),
+        ))
+          if (i.deletedAt == null) i,
+      ];
+      await tap(tester, find.text('Tax').last);
+      await tap(tester, find.text('Add by hand'));
+      await tester.enterText(find.byType(TextField).first, '1200');
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey);
+      final item = (await items()).single;
+      expect(
+        (item.kind, item.amount, item.year, item.takenFrom),
+        (TaxKind.withheld, 120000, year, TaxKind.salary),
+      );
+      // It was earned as well.
+      expect(find.text('Salary, bonus'), findsOneWidget);
+      await tap(tester, find.text('Salary, bonus'));
+      await tap(tester, find.text('Tax taken off').last);
+      await tap(tester, find.byTooltip('Delete'));
+      expect(await items(), isEmpty);
+      await tap(tester, find.text('Undo').last);
+      expect(await items(), hasLength(1));
+    });
+
+    testWidgets('a whole category can count', (tester) async {
+      final ledger = await open(tester, phone);
+      await tap(tester, find.text('Wallets').last);
+      await tap(tester, find.text('Categories').first);
+      await tap(tester, find.text('Health'));
+      await tap(tester, find.text('Not for tax'));
+      await tap(tester, find.text('Health insurance'));
+      await tap(tester, saveKey);
+      final health = (await read(
+        tester,
+        ledger.db.select(ledger.db.categories).get(),
+      )).firstWhere((c) => c.seedKey == 'health');
+      expect(health.tax, TaxKind.healthInsurance);
+    });
+
+    testWidgets('fits a narrow phone in Thai with large text', (tester) async {
+      final ledger = await open(
+        tester,
+        const Size(360, 780),
+        saved: {'language': 'th'},
+      );
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final kind in [...TaxKind.deductions, ...TaxKind.incomes]) {
+        await read(
+          tester,
+          ledger.addTaxItem(
+            TaxItemDraft(
+              kind: kind,
+              amount: const Money.baht(1234567),
+              year: year,
+            ),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('ภาษี').last);
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('Thai ESG'));
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.byTooltip('เพิ่มเอง'));
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('everything works with animation off', (tester) async {

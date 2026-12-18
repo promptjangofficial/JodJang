@@ -14,6 +14,7 @@ import 'entry_filter.dart';
 import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
+import 'tax_kind.dart';
 import 'wallet_type.dart';
 
 @immutable
@@ -56,6 +57,27 @@ class Entry {
   Money get amount => Money(row.amount);
 }
 
+/// Everything the user fills in for something that counts for tax but is no
+/// entry.
+@immutable
+class TaxItemDraft {
+  const TaxItemDraft({
+    required this.kind,
+    required this.amount,
+    required this.year,
+    this.takenFrom,
+    this.note = '',
+  });
+
+  final TaxKind kind;
+  final Money amount;
+  final int year;
+
+  /// The income it was taken from before that arrived.
+  final TaxKind? takenFrom;
+  final String note;
+}
+
 /// Everything the user fills in for one entry.
 @immutable
 class EntryDraft {
@@ -70,6 +92,8 @@ class EntryDraft {
     this.note = '',
     this.planId,
     this.personId,
+    this.tax,
+    this.withheld,
   });
 
   final EntryKind kind;
@@ -78,6 +102,12 @@ class EntryDraft {
   final String? toWalletId;
   final String? categoryId;
   final String note;
+
+  /// What it counts as for tax. Null for what its category says.
+  final TaxKind? tax;
+
+  /// Tax taken off income before it arrived, on top of [amount].
+  final Money? withheld;
 
   /// The plan a new entry pays for. An entry that is changed keeps its own.
   final String? planId;
@@ -1063,6 +1093,7 @@ class Ledger {
     required String name,
     required EntryKind kind,
     required String icon,
+    TaxKind? tax,
   }) async {
     final id = _uuid.v7();
     final now = _now();
@@ -1081,6 +1112,7 @@ class Ledger {
               kind: kind,
               icon: icon,
               position: last.read<int>('p') + 1,
+              tax: Value(tax),
               createdAt: now,
               updatedAt: now,
             ),
@@ -1089,16 +1121,20 @@ class Ledger {
     return id;
   }
 
+  /// What is left out stays as it is. [tax] is wrapped, because a category can
+  /// also stop counting for tax.
   Future<void> changeCategory(
     String id, {
     String? name,
     String? icon,
     bool? hidden,
+    ({TaxKind? kind})? tax,
   }) => (db.update(db.categories)..where((c) => c.id.equals(id))).write(
     CategoriesCompanion(
       name: Value.absentIfNull(name),
       icon: Value.absentIfNull(icon),
       hidden: Value.absentIfNull(hidden),
+      tax: tax == null ? const Value.absent() : Value(tax.kind),
       updatedAt: Value(_now()),
     ),
   );
@@ -1341,6 +1377,12 @@ class Ledger {
       note: Value(d.note.trim()),
       happenedAt: Value(d.happenedAt),
       day: Value((d.day ?? Day.of(d.happenedAt)).number),
+      tax: Value(d.tax),
+      withheld: Value(
+        d.kind == EntryKind.income && !(d.withheld?.isZero ?? true)
+            ? d.withheld!.satang
+            : null,
+      ),
       updatedAt: Value(_now()),
     );
   }
@@ -1377,10 +1419,12 @@ class Ledger {
       text.replaceAllMapped(RegExp('[A-Z]+'), (m) => m[0]!.toLowerCase());
 
   /// Newest first, at most [limit]. Or those with the largest amounts first.
+  /// [taxed] takes only those that may count for tax.
   Stream<List<Entry>> watchEntries(
     EntryFilter filter, {
     required int limit,
     bool largest = false,
+    bool taxed = false,
   }) {
     final from = db.alias(db.wallets, 'f');
     final to = db.alias(db.wallets, 't');
@@ -1393,7 +1437,13 @@ class Ledger {
               db.categories.id.equalsExp(db.entries.categoryId),
             ),
           ])
-          ..where(_matches(db.entries, filter))
+          ..where(
+            taxed
+                ? _matches(db.entries, filter) &
+                      (db.entries.tax.isNotNull() |
+                          db.categories.tax.isNotNull())
+                : _matches(db.entries, filter),
+          )
           ..orderBy([
             if (largest) OrderingTerm.desc(db.entries.amount),
             OrderingTerm.desc(db.entries.day),
@@ -2097,7 +2147,8 @@ class Ledger {
     ..orderBy([
       (g) => OrderingTerm(expression: g.dueDay, nulls: NullsOrder.last),
       (g) => OrderingTerm.asc(g.createdAt),
-      (g) => OrderingTerm.asc(g.id),
+      // Several can be written down within a second.
+      (_) => OrderingTerm.asc(db.goals.rowId),
     ]);
 
   Future<String> addGoal(GoalDraft draft) async {
@@ -2240,6 +2291,52 @@ class Ledger {
         await deleteEntry(entryId);
         await restoreItems(ids);
       });
+
+  // -------------------------------------------------------------------- tax
+
+  /// What is not an entry but counts for the tax of [year], the newest first.
+  Stream<List<TaxItemRow>> watchTaxItems(int year) =>
+      (db.select(db.taxItems)
+            ..where((i) => i.deletedAt.isNull() & i.year.equals(year))
+            ..orderBy([
+              (i) => OrderingTerm.desc(i.createdAt),
+              // Several can be written down within a second.
+              (_) => OrderingTerm.desc(db.taxItems.rowId),
+            ]))
+          .watch();
+
+  Future<String> addTaxItem(TaxItemDraft draft) async {
+    final id = _uuid.v7();
+    await db
+        .into(db.taxItems)
+        .insert(
+          _taxColumns(draft).copyWith(id: Value(id), createdAt: Value(_now())),
+        );
+    return id;
+  }
+
+  Future<void> changeTaxItem(String id, TaxItemDraft draft) => (db.update(
+    db.taxItems,
+  )..where((i) => i.id.equals(id))).write(_taxColumns(draft));
+
+  TaxItemsCompanion _taxColumns(TaxItemDraft d) => TaxItemsCompanion(
+    kind: Value(d.kind),
+    amount: Value(d.amount.satang),
+    year: Value(d.year),
+    // Income is not taken from itself.
+    takenFrom: Value(d.kind.isIncome ? null : d.takenFrom),
+    note: Value(d.note.trim()),
+    updatedAt: Value(_now()),
+  );
+
+  Future<void> deleteTaxItem(String id) => _setTaxItemDeleted(id, _now());
+
+  Future<void> restoreTaxItem(String id) => _setTaxItemDeleted(id, null);
+
+  Future<void> _setTaxItemDeleted(String id, DateTime? at) =>
+      (db.update(db.taxItems)..where((i) => i.id.equals(id))).write(
+        TaxItemsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
 
   // ------------------------------------------------------------ preferences
 

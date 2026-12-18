@@ -4,6 +4,8 @@ import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/tax.dart';
+import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/money/money.dart';
 
 import '../generated/schema.dart';
@@ -95,5 +97,38 @@ void main() {
     expect(await ledger.watchPeople().first, isEmpty);
     await ledger.addPerson('Ann');
     expect(await ledger.watchPeople().first, hasLength(1));
+  });
+
+  test('ready-made categories from version 13 count for tax', () async {
+    final old = await verifier.schemaAt(13);
+    old.rawDatabase
+      ..execute(
+        'INSERT INTO wallets (id, type, opening, position, created_at, updated_at) '
+        "VALUES ('w', 'cash', 0, 0, 1, 1)",
+      )
+      ..execute(
+        'INSERT INTO categories (id, seed_key, kind, icon, position, '
+        'created_at, updated_at) '
+        "VALUES ('s', 'salary', 'income', 'payments', 0, 1, 1), "
+        "('o', 'selling', 'income', 'sell', 1, 1, 1)",
+      )
+      ..execute(
+        'INSERT INTO entries (id, kind, amount, wallet_id, category_id, note, '
+        'happened_at, day, created_at, updated_at) '
+        "VALUES ('e', 'income', 500, 'w', 's', '', 1, 20261215, 1, 1)",
+      );
+    final db = AppDatabase(old.newConnection());
+    addTearDown(db.close);
+    final ledger = Ledger(db);
+    final entry =
+        (await ledger
+                .watchEntries(const EntryFilter(), limit: 9, taxed: true)
+                .first)
+            .single;
+    expect(taxKindOf(entry), TaxKind.salary);
+    expect(entry.row.withheld, isNull);
+    final categories = await ledger.watchCategories().first;
+    expect(categories.last.tax, isNull);
+    expect(await ledger.watchTaxItems(2026).first, isEmpty);
   });
 }

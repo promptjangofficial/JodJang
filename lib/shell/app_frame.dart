@@ -28,6 +28,7 @@ import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
 import '../features/summary/summary_tab.dart';
+import '../features/tax/tax.dart';
 import '../features/wallets/wallet_editor.dart';
 import '../features/wallets/wallets_tab.dart';
 import '../features/worth/worth.dart';
@@ -217,6 +218,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     ];
     switch (_place) {
       case Place.home:
+        final year = ref.watch(todayProvider).date.year;
         return [
           PlaceTab(
             label: s.tabOverview,
@@ -244,6 +246,12 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           PlaceTab(label: s.summary, builder: (_) => const SummaryTab()),
           PlaceTab(label: s.budgets, builder: (_) => const BudgetsTab()),
           PlaceTab(label: s.recurring, builder: (_) => const RepeatsTab()),
+          PlaceTab(
+            label: s.tabTax,
+            // The return for last year is due in spring.
+            subs: [s.yearName(year), s.yearName(year - 1)],
+            builder: (i) => TaxTab(year: year - i),
+          ),
         ];
       case Place.history:
         final today = ref.watch(todayProvider);

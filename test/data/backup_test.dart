@@ -9,6 +9,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -30,6 +31,26 @@ void main() {
         statementDay: 17,
         dueDay: 2,
         remindDays: 3,
+      ),
+    );
+    await ledger.changeCategory('seed-selling', tax: (kind: TaxKind.business));
+    await ledger.addEntry(
+      EntryDraft(
+        kind: EntryKind.income,
+        amount: const Money.baht(970),
+        walletId: 'seed-cash',
+        happenedAt: DateTime(2026, 12, 13),
+        tax: TaxKind.work,
+        withheld: const Money.baht(30),
+      ),
+    );
+    await ledger.addTaxItem(
+      const TaxItemDraft(
+        kind: TaxKind.social,
+        amount: Money.baht(875),
+        year: 2026,
+        takenFrom: TaxKind.salary,
+        note: 'December',
       ),
     );
   });
@@ -54,6 +75,10 @@ void main() {
           '${p.row.done} ${p.left.satang} ${p.leftToPay.satang}',
     for (final a in await l.watchAssets().first) '${a.row}',
     for (final g in await l.watchGoals().first) '$g',
+    for (final i in await l.watchTaxItems(2026).first) '$i',
+    for (final c in await l.watchCategories().first) '${c.seedKey} ${c.tax}',
+    for (final e in await l.watchEntries(const EntryFilter(), limit: 999).first)
+      if (e.row.tax != null) '${e.row.tax} ${e.row.withheld}',
   ];
 
   test('a backup brings everything back on another device', () async {
@@ -217,6 +242,30 @@ void main() {
         reason: key,
       );
     }
+  });
+
+  test('a backup from before tax marks the ready-made categories', () async {
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
+          ..['version'] = 12
+          ..remove('taxItems');
+    for (final c in file['categories']! as List<Object?>) {
+      (c! as Map).remove('tax');
+    }
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
+    expect(await ledger.watchTaxItems(2026).first, isEmpty);
+    expect(
+      {
+        for (final c in await ledger.watchCategories().first)
+          if (c.tax != null) c.seedKey: c.tax,
+      },
+      {
+        'salary': TaxKind.salary,
+        'bonus': TaxKind.salary,
+        'freelance': TaxKind.work,
+        'business': TaxKind.business,
+      },
+    );
   });
 
   test('a goal keeps what was in a wallet that is deleted', () async {

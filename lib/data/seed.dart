@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
 import 'database.dart';
+import 'tax_kind.dart';
 import 'wallet_type.dart';
 
 /// Ready-made categories: key and icon. The names are in the language files.
@@ -40,6 +41,15 @@ const seedIncome = [
   ('otherIncome', 'other'),
 ];
 
+/// What some of them count as for tax. Interest and sold things are left out:
+/// most of those are not taxed, or were already.
+const seedTax = {
+  'salary': TaxKind.salary,
+  'bonus': TaxKind.salary,
+  'freelance': TaxKind.work,
+  'business': TaxKind.business,
+};
+
 /// What a new database starts with: a cash wallet, so the first entry can be
 /// made right away, and the ready-made categories. Ids are fixed, so the same
 /// ready-made records match up between devices.
@@ -70,6 +80,7 @@ Future<void> seed(AppDatabase db) async {
             kind: kind,
             icon: icon,
             position: i,
+            tax: Value(seedTax[key]),
             createdAt: now,
             updatedAt: now,
           ),

@@ -1232,5 +1232,171 @@
   "goalThisMonth": "This month",
   "goalTheRest": "The rest",
   "goalRemoved": "Goal deleted. Your money stays where it is.",
-  "wishRemoved": "Wish deleted"
+  "wishRemoved": "Wish deleted",
+  "tabTax": "Tax",
+  "taxYearName": "Tax year {year}",
+  "@taxYearName": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "taxIncome": "Income",
+  "taxDeductions": "Deductions",
+  "taxEarned": "Earned",
+  "taxWithheld": "Tax taken off",
+  "taxSalary": "Salary, bonus",
+  "taxWork": "Freelance",
+  "taxRights": "Copyright and rights",
+  "taxInterest": "Interest",
+  "taxDividends": "Dividends",
+  "taxRent": "Rent",
+  "taxProfession": "Licensed profession",
+  "taxContract": "Contracting with materials",
+  "taxBusiness": "Business and trade",
+  "taxSocial": "Social security",
+  "taxLife": "Life insurance",
+  "taxHealth": "Health insurance",
+  "taxParentsHealth": "Parents' health insurance",
+  "taxPension": "Pension insurance",
+  "taxProvident": "Provident fund",
+  "taxStateFund": "Government pension or teachers' fund",
+  "taxSavingsFund": "National Savings Fund",
+  "taxHomeLoan": "Home loan interest",
+  "taxBirth": "Pregnancy and birth",
+  "taxSocialEnterprise": "Shares in a social enterprise",
+  "taxArt": "Thai art",
+  "taxSolar": "Solar roof",
+  "taxFloodHome": "Flood repairs, home",
+  "taxFloodVehicle": "Flood repairs, vehicle",
+  "taxPolitics": "Political party",
+  "taxDonationDouble": "Donation that counts twice",
+  "taxDonation": "Donation",
+  "taxNone": "Not for tax",
+  "taxHintSalary": "The amount that arrives is after tax, social security and the like. Add those by hand, once for the whole year is enough: they are on the 50 ทวิ paper from your employer.",
+  "taxHintInterest": "Can be left out of the return when 15% was already taken off. All interest then has to be treated the same way.",
+  "taxHintDividends": "Can be left out of the return when 10% was already taken off. All dividends then have to be treated the same way.",
+  "taxHintLife": "For a policy of 10 years or more.",
+  "taxHintPension": "First fills what life and health insurance leave of their limit.",
+  "taxHintEsg": "Has to be held for years before it is sold, or the deduction is taken back.",
+  "taxHintBirth": "The limit is for each pregnancy.",
+  "taxHintArt": "From a registered Thai artist or a gallery, with a full tax invoice or receipt.",
+  "taxHintSolar": "Paid since 3 March 2026, for one system, with an e-Tax invoice. Counts in the year it is connected to the grid.",
+  "taxHintFlood": "For flood damage and repairs from 15 May to 31 December 2026, in an area declared a disaster zone.",
+  "taxHintDonationDouble": "Schools, sports and state hospitals through e-Donation. Counts twice, up to 10% of what is left after expenses and allowances.",
+  "taxHintDonation": "Up to 10% of what is left after expenses and allowances. Since 2026 temples and foundations only count through e-Donation, not with a paper receipt.",
+  "taxHintWithheld": "Tax that was taken off before the money arrived. It is on the 50 ทวิ paper, and comes off the tax to pay.",
+  "taxUpTo": "Up to {amount}",
+  "@taxUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxUpToIncome": "Up to {amount} and {percent} of income",
+  "@taxUpToIncome": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "taxUpToWages": "Up to {amount} and {percent} of wages",
+  "@taxUpToWages": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "taxGroupInsurance": "Life and health insurance together up to {amount}",
+  "@taxGroupInsurance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxGroupRetirement": "All retirement savings together up to {amount}",
+  "@taxGroupRetirement": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxOf": "{paid} of {limit}",
+  "@taxOf": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "taxCounts": "{amount} of it counts",
+  "@taxCounts": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxNotThisYear": "Does not count in {year}",
+  "@taxNotThisYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "taxRulesOf": "Limits as looked up in December 2026. If the Revenue Department's return says otherwise, go by that.",
+  "taxRulesOld": "Limits were last looked up in December 2026 and may be different for {year}. Check the Revenue Department's return.",
+  "@taxRulesOld": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "taxFamily": "Allowances for yourself, your family and your parents are not here. The return asks for those. Income from abroad, land sales, payments for leaving a job and filing together with a spouse have rules of their own, which are not here either.",
+  "taxNoIncome": "No income for tax in this year yet",
+  "taxNoDeductions": "No deductions in this year yet. Tap the tax button while adding an entry, or let a whole category count.",
+  "taxAdd": "Add by hand",
+  "taxAddBody": "What was taken off your pay, or was before the app",
+  "taxEdit": "Change amount",
+  "taxItemKind": "What it is",
+  "taxItemNote": "Note",
+  "taxTakenFrom": "Taken off before it arrived from",
+  "taxTakenFromNone": "None, or already in it",
+  "taxItemRemoved": "Amount deleted",
+  "taxByHand": "Added by hand",
+  "taxExport": "Save as a table",
+  "taxExportBody": "All totals and everything in them, as a CSV file",
+  "taxTag": "Tax",
+  "taxAsCategory": "As its category: {kind}",
+  "@taxAsCategory": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "taxTagWithheld": "Tax taken off before it arrived",
+  "taxTagWithheldNote": "On top of the amount that arrived",
+  "taxCategory": "For tax, entries count as",
+  "csvKind": "Type",
+  "csvTotal": "Total",
+  "csvLimit": "Limit",
+  "csvCounts": "Counts"
 }

@@ -7,6 +7,7 @@ import 'installment.dart';
 import 'rhythm.dart';
 import 'schema_versions.dart';
 import 'seed.dart';
+import 'tax_kind.dart';
 import 'wallet_type.dart';
 
 part 'database.g.dart';
@@ -62,6 +63,9 @@ class Categories extends Table with Record {
   IntColumn get position => integer()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
 
+  /// What its entries count as for tax, unless they say so themselves.
+  TextColumn get tax => textEnum<TaxKind>().nullable()();
+
   /// Only a category that nothing points to any more can be deleted.
   DateTimeColumn get deletedAt => dateTime().nullable()();
 }
@@ -92,6 +96,13 @@ class Entries extends Table with Record {
 
   /// The person this was lent to or borrowed from, or who paid it back.
   TextColumn get personId => text().nullable().references(People, #id)();
+
+  /// What this counts as for tax. Null for what its category says.
+  TextColumn get tax => textEnum<TaxKind>().nullable()();
+
+  /// For income: satang of tax that was taken off before it arrived, on top
+  /// of [amount].
+  IntColumn get withheld => integer().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -293,6 +304,28 @@ class Goals extends Table with Record {
   ];
 }
 
+/// Something for the tax of a year that is no entry: it never reached a
+/// wallet, or it was before the app.
+@DataClassName('TaxItemRow')
+class TaxItems extends Table with Record {
+  TextColumn get kind => textEnum<TaxKind>()();
+
+  /// Satang.
+  IntColumn get amount => integer()();
+
+  /// The calendar year.
+  IntColumn get year => integer()();
+
+  /// The income it was taken from before that arrived, which was more by this
+  /// much. Null when it was not taken from any.
+  TextColumn get takenFrom => textEnum<TaxKind>().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => ['CHECK (amount > 0)'];
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -334,13 +367,14 @@ class Preferences extends Table {
     People,
     Assets,
     Goals,
+    TaxItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -377,6 +411,18 @@ class AppDatabase extends _$AppDatabase {
       },
       from11To12: (m, schema) => m.createTable(schema.assets),
       from12To13: (m, schema) => m.createTable(schema.goals),
+      from13To14: (m, schema) async {
+        await m.createTable(schema.taxItems);
+        await m.addColumn(schema.entries, schema.entries.tax);
+        await m.addColumn(schema.entries, schema.entries.withheld);
+        await m.addColumn(schema.categories, schema.categories.tax);
+        for (final MapEntry(:key, :value) in seedTax.entries) {
+          await customStatement(
+            'UPDATE categories SET tax = ? WHERE seed_key = ?',
+            [value.name, key],
+          );
+        }
+      },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
