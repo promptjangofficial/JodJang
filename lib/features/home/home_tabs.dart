@@ -8,6 +8,7 @@ import '../../state/providers.dart';
 import '../../ui/card.dart';
 import '../../ui/page_list.dart';
 import '../budgets/budgets.dart';
+import '../goals/goals.dart';
 import '../list/list.dart';
 import '../repeats/repeats.dart';
 import '../wallets/card_bills.dart';
@@ -25,6 +26,7 @@ enum HomeCard {
   worth,
   list,
   budgets,
+  goals,
   spending,
   latest,
 }
@@ -38,6 +40,7 @@ class OverviewTab extends ConsumerWidget {
     required this.onHistory,
     required this.onBudgets,
     required this.onList,
+    required this.onGoals,
     this.cards = HomeCard.values,
   });
 
@@ -47,6 +50,7 @@ class OverviewTab extends ConsumerWidget {
   final VoidCallback onHistory;
   final VoidCallback onBudgets;
   final VoidCallback onList;
+  final VoidCallback onGoals;
   final List<HomeCard> cards;
 
   @override
@@ -77,6 +81,10 @@ class OverviewTab extends ConsumerWidget {
             HomeCard.budgets =>
               ref.watch(budgetsProvider).value?.isNotEmpty ?? false
                   ? BudgetsCard(onTap: onBudgets)
+                  : null,
+            HomeCard.goals =>
+              ref.watch(goalsProvider)?.any((g) => !g.done) ?? false
+                  ? GoalsCard(onTap: onGoals)
                   : null,
             HomeCard.spending => CategoriesCard(
               title: Strings.of(context).topSpending,

@@ -21,6 +21,7 @@ import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/entry/entry_form.dart';
 import 'package:jodjang/features/entry/entry_parts.dart';
 import 'package:jodjang/features/entry/quick_add.dart';
+import 'package:jodjang/features/goals/goals.dart';
 import 'package:jodjang/features/history/entry_list.dart';
 import 'package:jodjang/features/lock/device_lock.dart';
 import 'package:jodjang/features/lock/lock.dart';
@@ -2342,6 +2343,185 @@ void main() {
         expect(reminders.all.where((r) => r.body.contains('฿')), isEmpty);
       });
     }
+  });
+
+  group('goals', () {
+    Future<List<GoalRow>> stored(WidgetTester tester, Ledger ledger) =>
+        read(tester, ledger.db.select(ledger.db.goals).get());
+
+    Future<void> goTo(WidgetTester tester, {bool wishes = false}) async {
+      await tap(tester, find.text('Wallets').last);
+      await tap(tester, find.text('Goals').first);
+      if (wishes) await tap(tester, find.text('Wishlist'));
+    }
+
+    Finder onPage(String text) =>
+        find.descendant(of: find.byType(GoalPage), matching: find.text(text));
+
+    testWidgets('a goal is added, saved for and finished', (tester) async {
+      final ledger = await open(tester, phone);
+      await goTo(tester);
+      expect(find.text('No goals yet'), findsOneWidget);
+      await tap(tester, find.text('Add goal'));
+      await tester.enterText(find.byType(TextField).at(0), 'Trip');
+      await tester.enterText(find.byType(TextField).at(1), '4000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      expect(find.text('฿0 of ฿4,000'), findsOneWidget);
+
+      await tap(tester, find.text('Trip'));
+      expect(onPage('Take money out'), findsNothing);
+      await tap(tester, onPage('Put money in'));
+      await tester.enterText(find.byType(TextField), '1000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      expect((await stored(tester, ledger)).single.saved, 100000);
+      expect(onPage('฿3,000 to go until ฿4,000'), findsOneWidget);
+      expect(await entries(tester, ledger), isEmpty);
+
+      await tap(tester, onPage('Take money out'));
+      await tap(tester, find.text('All of it  ฿1,000'));
+      await tap(tester, find.text('Save'));
+      expect((await stored(tester, ledger)).single.saved, 0);
+      await tap(tester, find.text('Undo').last);
+      expect((await stored(tester, ledger)).single.saved, 100000);
+
+      await tap(tester, onPage('Finish'));
+      expect((await stored(tester, ledger)).single.doneDay, isNotNull);
+      await tap(tester, onPage('Open again'));
+      expect((await stored(tester, ledger)).single.doneDay, isNull);
+    });
+
+    testWidgets('a wish is bought as one expense', (tester) async {
+      final ledger = await open(tester, phone, samples: true);
+      final before = (await entries(tester, ledger)).length;
+      await goTo(tester, wishes: true);
+      await tap(tester, find.text('หูฟัง'));
+      expect(onPage('All of it is there'), findsOneWidget);
+      await tap(tester, onPage('Buy it'));
+      await tap(tester, saveKey.last);
+      final all = await entries(tester, ledger);
+      expect(all, hasLength(before + 1));
+      final bought = all.firstWhere((e) => e.note == 'หูฟัง');
+      expect(bought.amount, 699000);
+      expect(bought.kind, EntryKind.expense);
+      expect(onPage('Open again'), findsOneWidget);
+      await tap(tester, find.text('Undo').last);
+      expect(await entries(tester, ledger), hasLength(before));
+      expect(onPage('Buy it'), findsOneWidget);
+    });
+
+    testWidgets('money for a goal with a wallet is a transfer to it', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, samples: true);
+      await goTo(tester);
+      await tap(tester, find.text('เงินสำรองฉุกเฉิน'));
+      expect(onPage('Everything in BAAC counts for this.'), findsOneWidget);
+      await tap(tester, onPage('Put money in'));
+      await tap(tester, find.text('5').last);
+      await tap(tester, find.text('00').last);
+      await tap(tester, saveKey.last);
+      final made = (await entries(
+        tester,
+        ledger,
+      )).firstWhere((e) => e.amount == 50000 && e.kind == EntryKind.transfer);
+      final goal = (await stored(
+        tester,
+        ledger,
+      )).firstWhere((g) => g.walletId != null);
+      expect(made.toWalletId, goal.walletId);
+      expect(onPage('฿41,500 to go until ฿50,000'), findsOneWidget);
+    });
+
+    testWidgets('a finished goal keeps its wallet when it is changed', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, samples: true);
+      await goTo(tester);
+      await tap(tester, find.text('เงินสำรองฉุกเฉิน'));
+      await tap(tester, onPage('Finish'));
+      await tap(tester, find.byTooltip('Edit goal'));
+      await tap(tester, find.text('Save').last);
+      await tap(tester, onPage('Open again'));
+      expect(onPage('Everything in BAAC counts for this.'), findsOneWidget);
+      expect(
+        (await stored(tester, ledger)).where((g) => g.walletId != null),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('a wallet that has a goal is not offered to another', (
+      tester,
+    ) async {
+      await open(tester, phone, samples: true);
+      await goTo(tester);
+      await tap(tester, find.text('Add goal'));
+      expect(find.text('KBank', skipOffstage: false), findsOneWidget);
+      expect(find.text('BAAC', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('holding one deletes it, with a way back', (tester) async {
+      final ledger = await open(tester, phone, samples: true);
+      await goTo(tester, wishes: true);
+      await tester.longPress(find.text('PlayStation 5'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('PlayStation 5'), findsNothing);
+      await tap(tester, find.text('Undo'));
+      expect(find.text('PlayStation 5'), findsOneWidget);
+      expect(
+        (await stored(tester, ledger)).where((g) => g.deletedAt != null),
+        isEmpty,
+      );
+    });
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('are on the home page of a $name and lead to theirs', (
+        tester,
+      ) async {
+        await open(tester, size, samples: true);
+        expect(find.text('Goals', skipOffstage: false), findsOneWidget);
+        await tap(tester, find.text('เที่ยวญี่ปุ่น', skipOffstage: false));
+        expect(find.byType(GoalPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final language in ['en', 'th']) {
+      testWidgets('fit a narrow phone with large text in $language', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await open(
+          tester,
+          const Size(360, 700),
+          samples: true,
+          saved: {'language': language},
+        );
+        final en = language == 'en';
+        await tap(tester, find.text(en ? 'Wallets' : 'กระเป๋า').last);
+        await tap(tester, find.text(en ? 'Goals' : 'เป้าหมาย').first);
+        await tap(tester, find.text('เที่ยวญี่ปุ่น'));
+        await tap(tester, onPage(en ? 'Put money in' : 'เพิ่มเงิน'));
+        await tap(tester, find.byTooltip(en ? 'Close' : 'ปิด').last);
+        await tap(tester, find.byTooltip(en ? 'Edit goal' : 'แก้ไขเป้าหมาย'));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('keep hidden amounts to themselves', (tester) async {
+      await open(tester, phone, samples: true, saved: {'hideAmounts': 'yes'});
+      await goTo(tester);
+      await tap(tester, find.text('เที่ยวญี่ปุ่น'));
+      for (final w in tester.widgetList<RichText>(
+        find.byType(RichText, skipOffstage: false),
+      )) {
+        expect(w.text.toPlainText(), isNot(matches(r'฿\d')));
+      }
+    });
   });
 
   group('net worth', () {

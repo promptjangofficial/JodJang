@@ -8,6 +8,7 @@ import '../../art/parrot_stage.dart';
 import '../../data/card_bill.dart';
 import '../../data/database.dart';
 import '../../data/day.dart';
+import '../../data/goal.dart';
 import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
@@ -38,6 +39,7 @@ class EntryForm extends ConsumerStatefulWidget {
     this.repeat,
     this.items,
     this.bill,
+    this.goal,
     this.onClose,
     this.onDone,
   });
@@ -55,6 +57,10 @@ class EntryForm extends ConsumerStatefulWidget {
 
   /// The card bill to pay, as a transfer to the card.
   final CardBill? bill;
+
+  /// The goal this is for: as a transfer it puts money into the goal's wallet,
+  /// as an expense it buys what was wished for.
+  final Goal? goal;
 
   /// Shows a close button.
   final VoidCallback? onClose;
@@ -110,7 +116,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     if (widget.entry == null &&
         widget.repeat == null &&
         widget.items == null &&
-        widget.bill == null) {
+        widget.bill == null &&
+        widget.goal == null) {
       _open.add(this);
     }
     final e = widget.entry;
@@ -135,12 +142,17 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       _kind = EntryKind.transfer;
       if (!bill.left.isZero) _amount = AmountInput.of(bill.left);
       _toWallet = bill.walletId;
-      final last = ref.read(settingsProvider).lastWallet;
-      final from = [
-        for (final w in ref.read(walletsProvider))
-          if (w.row.type != WalletType.credit) w.id,
-      ];
-      _wallet = from.contains(last) ? last : from.firstOrNull;
+      _wallet = _payFrom(bill.walletId);
+    }
+    if (widget.goal case final goal?) {
+      if (_buys) {
+        _amount = AmountInput.of(goal.target);
+        _note.text = goal.row.name;
+        _wallet = goal.wallet?.id;
+      } else {
+        _toWallet = goal.wallet?.id;
+        _wallet = _payFrom(_toWallet);
+      }
     }
     if (widget.repeat case final r?) {
       _kind = r.row.kind;
@@ -153,6 +165,20 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       }
     }
   }
+
+  /// The wallet used last, or another one with money of its own, to move some
+  /// to the wallet [to].
+  String? _payFrom(String? to) {
+    final last = ref.read(settingsProvider).lastWallet;
+    final from = [
+      for (final w in ref.read(walletsProvider))
+        if (w.row.type != WalletType.credit && w.id != to) w.id,
+    ];
+    return from.contains(last) ? last : from.firstOrNull;
+  }
+
+  /// Whether saving finishes a wish.
+  bool get _buys => widget.goal != null && widget.kind == EntryKind.expense;
 
   @override
   void dispose() {
@@ -170,7 +196,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           w.id == widget.entry?.row.toWalletId ||
           w.id == widget.repeat?.row.walletId ||
           w.id == widget.repeat?.row.toWalletId ||
-          w.id == widget.bill?.walletId)
+          w.id == widget.bill?.walletId ||
+          w.id == widget.goal?.wallet?.id)
         w,
   ];
 
@@ -212,7 +239,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         final bought = [
           for (final i in widget.items ?? const <ItemRow>[]) i.id,
         ];
-        final id = bought.isEmpty
+        final wish = _buys ? widget.goal : null;
+        final id = wish != null
+            ? await ledger.buyGoal(wish.id, draft)
+            : bought.isEmpty
             ? await ledger.addEntry(draft)
             : await ledger.buyItems(bought, draft);
         unawaited(settings.setLastWallet(from));
@@ -229,7 +259,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         showToast(
           '${s.saved}  $amount',
           action: s.undo,
-          onAction: () => bought.isEmpty
+          onAction: () => wish != null
+              ? ledger.unbuyGoal(wish.id, id)
+              : bought.isEmpty
               ? ledger.deleteEntry(id)
               : ledger.unbuyItems(bought, id),
         );
@@ -315,7 +347,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       widget.entry == null &&
       widget.repeat == null &&
       widget.items == null &&
-      widget.bill == null;
+      widget.bill == null &&
+      widget.goal == null;
 
   /// Takes what was typed to a bill shared with people. Once that is saved,
   /// this form is done too.
@@ -376,6 +409,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ? s.confirm
           : billed != null
           ? s.cardBillOf(s.wallet(billed.row))
+          : widget.goal != null
+          ? (_buys ? s.wishBuy : s.goalPutIn)
           : widget.entry == null
           ? s.addEntry
           : s.editEntry,

@@ -42,6 +42,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-15 | Money with people lives in a People sub-tab of Debts. Lending, borrowing and paying back are loan money between a wallet and a person, neither income nor spending, so parts paid back simply add up. What they owe is what was owed before the app plus what moved since. There is no interest rate and no due date: what is paid back beyond what was owed is saved as interest, income or spending. Thai law allows at most 15% a year between people, so a rate was left out rather than checked. |
 | 2026-12-15 | A split bill is not a record of its own: it is written down as the entries People already has. When the user paid, their share is spending and every other share is lent to that person. When someone else paid, the user's share is spending and borrowed from them, in and out of a wallet that is not a card, so no balance moves. What the others owe the payer is not the user's. Equal shares give the satang that do not divide to the payer. It starts from the entry form, the People tab or a person's page. |
 | 2026-12-19 | Net worth is everything the user has less everything they owe, in a tab of Wallets and on Home once there is more to it than the wallets. Debts count without the interest still to come. Hidden wallets count too, on a line of their own. A home or car loan would make it look far too low by itself, so things the user owns (a house, a vehicle, gold) can be added with a value they set themselves. These are not wallets and never change the total on Home, and each shows the day its value is from. |
+| 2026-12-19 | Goals and wishes are one thing: an amount to reach, with progress. A wish can also be bought, which writes one expense and finishes it. What is saved is either set aside by hand, which is only a note and changes no balance, or everything in one wallet kept for it. A wallet counts for one open goal only, so no money is counted twice. How much of the wallets is not set aside is always shown, as a number and not as advice. |
 
 ## Phase 0: Foundation
 
@@ -132,7 +133,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 
 ## Phase 5: Goals and tax
 
-- [ ] P5-1 Saving goals and wishlist with progress
+- [~] P5-1 Saving goals and wishlist with progress: a Goals tab in Wallets and a card in Home. Set aside by hand or kept in a wallet, with what a month takes to be there in time; a wish is bought as one expense. Checked on the tablet in all three sizes; phone speed check left
 - [ ] P5-2 Tax: tag income and deductions through the year, yearly summary and export
 
 ## Phase 6: Make it yours

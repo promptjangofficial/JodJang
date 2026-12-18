@@ -14,6 +14,7 @@ import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
 import '../features/entry/quick_add.dart';
+import '../features/goals/goals.dart';
 import '../features/history/entry_list.dart';
 import '../features/history/history_tab.dart';
 import '../features/history/search_tab.dart';
@@ -95,7 +96,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   // And these among the tabs of Wallets.
   static const _walletsTab = 0;
   static const _debtsTab = 2;
-  static const _worthTab = 3;
+  static const _goalsTab = 3;
+  static const _worthTab = 4;
 
   /// What the parrot says next when it is tapped.
   int _remark = 0;
@@ -225,6 +227,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               onHistory: () => _go(Place.history, 0),
               onBudgets: () => _go(Place.home, _budgetsTab),
               onList: () => _go(Place.home, _listTab),
+              onGoals: () => _go(Place.wallets, _goalsTab),
             ),
           ),
           PlaceTab(label: s.list, builder: (_) => const ListTab()),
@@ -300,6 +303,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             subs: [s.tabPlans, s.tabLoans, s.tabPeople],
             builder: (i) =>
                 i == 2 ? const PeopleTab() : PlansTab(loans: i == 1),
+          ),
+          PlaceTab(
+            label: s.tabGoals,
+            subs: [s.tabSavingGoals, s.tabWishes],
+            builder: (i) => GoalsTab(wishes: i == 1),
           ),
           PlaceTab(
             label: s.worth,

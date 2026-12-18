@@ -53,6 +53,7 @@ void main() {
           '${p.row.down} ${p.row.interest} ${p.row.rate} ${p.row.firstDay} '
           '${p.row.done} ${p.left.satang} ${p.leftToPay.satang}',
     for (final a in await l.watchAssets().first) '${a.row}',
+    for (final g in await l.watchGoals().first) '$g',
   ];
 
   test('a backup brings everything back on another device', () async {
@@ -190,9 +191,11 @@ void main() {
     final file =
         jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
           ..['version'] = 10
-          ..remove('assets');
+          ..remove('assets')
+          ..remove('goals');
     await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
     expect(await ledger.watchAssets().first, isEmpty);
+    expect(await ledger.watchGoals().first, isEmpty);
     expect(await ledger.watchPeople().first, isNotEmpty);
   });
 
@@ -214,6 +217,19 @@ void main() {
         reason: key,
       );
     }
+  });
+
+  test('a goal keeps what was in a wallet that is deleted', () async {
+    final goal = (await ledger.watchGoals().first).firstWhere(
+      (g) => g.walletId != null,
+    );
+    await ledger.mergeWallet(goal.walletId!, 'seed-cash');
+    await Backup.read(await Backup.write(db)).restoreTo(db);
+    final back = (await ledger.watchGoals().first).firstWhere(
+      (g) => g.id == goal.id,
+    );
+    expect(back.walletId, isNull);
+    expect(back.saved, const Money.baht(8000).satang);
   });
 
   test('a damaged backup changes nothing', () async {

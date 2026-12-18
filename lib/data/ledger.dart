@@ -11,6 +11,7 @@ import 'card_bill.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
+import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
 import 'wallet_type.dart';
@@ -675,6 +676,30 @@ class Asset {
   Day get valuedDay => Day(row.valuedDay);
 }
 
+/// Everything the user fills in for a goal.
+@immutable
+class GoalDraft {
+  const GoalDraft({
+    required this.kind,
+    required this.name,
+    required this.icon,
+    required this.target,
+    this.saved = Money.zero,
+    this.walletId,
+    this.due,
+  });
+
+  final GoalKind kind;
+  final String name;
+  final String icon;
+  final Money target;
+
+  /// Set aside by hand. Left out when there is a [walletId].
+  final Money saved;
+  final String? walletId;
+  final Day? due;
+}
+
 /// Reads and writes the user's money. Everything that is watched updates by
 /// itself after a write.
 class Ledger {
@@ -875,6 +900,7 @@ class Ledger {
     final all = await _wallets().get();
     if (all.any((w) => w.id == id && w.row.opening != 0)) return false;
     if (!_othersInUse(all, id)) return false;
+    await _leaveToGoal(id, Money.zero);
     await _setWalletDeleted(id, _now());
     return true;
   });
@@ -936,11 +962,31 @@ class Ledger {
           plans: await ids('plans', 'wallet_id = ?1 AND ?2 IS NOT NULL'),
         );
         final now = _now();
+        await _leaveToGoal(from, all.firstWhere((w) => w.id == from).balance);
         await _moveWallet(done, from, into, deletedAt: now);
         await _addToOpening(into, done.opening);
         await _setWalletDeleted(from, now);
         return done;
       });
+
+  /// Writes down [saved] as set aside by hand for the open goal that a wallet
+  /// counts for, see `goalsOf`. That keeps its progress when the wallet goes
+  /// away. The goal stays with the wallet, so it follows it again when it comes
+  /// back.
+  Future<void> _leaveToGoal(String wallet, Money saved) async {
+    final goal =
+        await (_goals()
+              ..where((g) => g.walletId.equals(wallet) & g.doneDay.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+    if (goal == null) return;
+    await (db.update(db.goals)..where((g) => g.id.equals(goal.id))).write(
+      GoalsCompanion(
+        saved: Value(saved.isNegative ? 0 : saved.satang),
+        updatedAt: Value(_now()),
+      ),
+    );
+  }
 
   /// Takes back [mergeWallet]. What was moved on or changed since then stays
   /// as it is.
@@ -953,6 +999,8 @@ class Ledger {
     await _setWalletDeleted(done.from, null);
     await _moveWallet(done, done.into, done.from, deletedAt: null);
     await _addToOpening(done.into, -done.opening);
+    // It is in the wallet again, so it is not kept beside it as well.
+    await _leaveToGoal(done.from, Money.zero);
   });
 
   Future<void> _moveWallet(
@@ -2037,6 +2085,91 @@ class Ledger {
   Future<void> _setAssetDeleted(String id, DateTime? at) =>
       (db.update(db.assets)..where((a) => a.id.equals(id))).write(
         AssetsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  // ------------------------------------------------------------------ goals
+
+  /// Every goal, what is due first on top, then the oldest.
+  Stream<List<GoalRow>> watchGoals() => _goals().watch();
+
+  SimpleSelectStatement<$GoalsTable, GoalRow> _goals() => db.select(db.goals)
+    ..where((g) => g.deletedAt.isNull())
+    ..orderBy([
+      (g) => OrderingTerm(expression: g.dueDay, nulls: NullsOrder.last),
+      (g) => OrderingTerm.asc(g.createdAt),
+      (g) => OrderingTerm.asc(g.id),
+    ]);
+
+  Future<String> addGoal(GoalDraft draft) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db
+        .into(db.goals)
+        .insert(
+          _goalColumns(draft).copyWith(id: Value(id), createdAt: Value(now)),
+        );
+    return id;
+  }
+
+  Future<void> changeGoal(String id, GoalDraft draft) => (db.update(
+    db.goals,
+  )..where((g) => g.id.equals(id))).write(_goalColumns(draft));
+
+  GoalsCompanion _goalColumns(GoalDraft d) => GoalsCompanion(
+    kind: Value(d.kind),
+    name: Value(d.name.trim()),
+    icon: Value(d.icon),
+    target: Value(d.target.satang),
+    saved: Value(d.walletId == null ? d.saved.satang : 0),
+    walletId: Value(d.walletId),
+    dueDay: Value(d.due?.number),
+    updatedAt: Value(_now()),
+  );
+
+  /// Sets more aside for a goal, or less when [change] is below zero, but
+  /// never less than nothing. Gives back how much it really changed.
+  Future<Money> setAside(String id, Money change) => db.transaction(() async {
+    final goal = await (db.select(
+      db.goals,
+    )..where((g) => g.id.equals(id))).getSingle();
+    final sum = goal.saved + change.satang;
+    final saved = sum < 0 ? 0 : sum;
+    await (db.update(db.goals)..where((g) => g.id.equals(id))).write(
+      GoalsCompanion(saved: Value(saved), updatedAt: Value(_now())),
+    );
+    return Money(saved - goal.saved);
+  });
+
+  /// What was set aside for it is free again.
+  Future<void> finishGoal(String id) => _setGoalDone(id, Day.of(_now()));
+
+  Future<void> reopenGoal(String id) => _setGoalDone(id, null);
+
+  Future<void> _setGoalDone(String id, Day? day) =>
+      (db.update(db.goals)..where((g) => g.id.equals(id))).write(
+        GoalsCompanion(doneDay: Value(day?.number), updatedAt: Value(_now())),
+      );
+
+  /// Writes down what a wish cost, and finishes it.
+  Future<String> buyGoal(String id, EntryDraft draft) =>
+      db.transaction(() async {
+        await finishGoal(id);
+        return addEntry(draft);
+      });
+
+  /// Takes back [buyGoal].
+  Future<void> unbuyGoal(String id, String entryId) => db.transaction(() async {
+    await deleteEntry(entryId);
+    await reopenGoal(id);
+  });
+
+  Future<void> deleteGoal(String id) => _setGoalDeleted(id, _now());
+
+  Future<void> restoreGoal(String id) => _setGoalDeleted(id, null);
+
+  Future<void> _setGoalDeleted(String id, DateTime? at) =>
+      (db.update(db.goals)..where((g) => g.id.equals(id))).write(
+        GoalsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
       );
 
   // ------------------------------------------------------------------- list

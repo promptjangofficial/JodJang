@@ -15,6 +15,7 @@ import 'data/asset_kind.dart';
 import 'data/card_bill.dart';
 import 'data/database.dart';
 import 'data/day.dart';
+import 'data/goal_kind.dart';
 import 'data/installment.dart';
 import 'data/ledger.dart';
 import 'data/rhythm.dart';
@@ -172,7 +173,7 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
     type: WalletType.bank,
     opening: const Money.baht(12919),
   );
-  await ledger.addWallet(
+  final baac = await ledger.addWallet(
     name: 'BAAC',
     type: WalletType.savings,
     opening: const Money.baht(8000),
@@ -336,6 +337,50 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
   );
   final cousin = await ledger.addPerson('มุก', opening: const Money.baht(1500));
   await add(20, 10, back, 150000, kbank, person: cousin, note: 'มุก คืนเงิน');
+
+  // Two goals, one with a wallet of its own, and three wishes: one that is
+  // all there, and one that was bought.
+  Future<String> goal(
+    GoalKind kind,
+    String name,
+    String icon,
+    int baht, {
+    int saved = 0,
+    String? walletId,
+    int? months,
+  }) => ledger.addGoal(
+    GoalDraft(
+      kind: kind,
+      name: name,
+      icon: icon,
+      target: Money.baht(baht),
+      saved: Money.baht(saved),
+      walletId: walletId,
+      due: months == null
+          ? null
+          : dayOfMonth(Month.of(Day.of(today)).plus(months), 15),
+    ),
+  );
+  await goal(
+    GoalKind.saving,
+    'เที่ยวญี่ปุ่น',
+    'flight',
+    45000,
+    saved: 12000,
+    months: 8,
+  );
+  await goal(
+    GoalKind.saving,
+    'เงินสำรองฉุกเฉิน',
+    'health',
+    50000,
+    walletId: baac,
+  );
+  await goal(GoalKind.wish, 'หูฟัง', 'music', 6990, saved: 6990);
+  await goal(GoalKind.wish, 'PlayStation 5', 'game', 17990, saved: 4000);
+  await ledger.finishGoal(
+    await goal(GoalKind.wish, 'กระเป๋าเป้', 'bag', 1290, saved: 1290),
+  );
 
   await ledger.addAsset(
     'Yaris',

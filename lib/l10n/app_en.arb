@@ -1105,5 +1105,132 @@
       }
     }
   },
-  "assetRemoved": "Removed from what you own"
+  "assetRemoved": "Removed from what you own",
+  "tabGoals": "Goals",
+  "tabSavingGoals": "Saving for",
+  "tabWishes": "Wishlist",
+  "goalsEmptyTitle": "No goals yet",
+  "goalsEmptyBody": "A trip, a down payment or money for a rainy day: say how much and see how far you are.",
+  "wishesEmptyTitle": "No wishes yet",
+  "wishesEmptyBody": "Write down what you would like to buy one day, and set money aside for it.",
+  "addGoal": "Add goal",
+  "editGoal": "Edit goal",
+  "addWish": "Add wish",
+  "editWish": "Edit wish",
+  "goalName": "What are you saving for?",
+  "goalNameHint": "Trip to Japan",
+  "wishName": "What would you like?",
+  "wishNameHint": "Headphones",
+  "goalAmount": "How much do you need?",
+  "wishPrice": "About how much is it?",
+  "goalWhen": "By when?",
+  "goalAnyTime": "Any time",
+  "goalWhere": "Where is the money for it?",
+  "goalAside": "Set aside by hand",
+  "goalByHand": "Money set aside stays in the wallets it is in. JodJang only remembers how much of it is for this.",
+  "goalInWallet": "Everything in {wallet} counts for this.",
+  "@goalInWallet": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
+  "goalSoFar": "Set aside so far",
+  "goalsSaved": "Saved so far",
+  "goalsLeft": "Still to go",
+  "goalsFree": "{amount} in your wallets is not set aside.",
+  "@goalsFree": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "goalsOver": "{amount} more is set aside than is in your wallets.",
+  "@goalsOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "goalOf": "{saved} of {target}",
+  "@goalOf": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "goalTarget": "{target} needed",
+  "@goalTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "goalToGo": "{left} to go until {target}",
+  "@goalToGo": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "goalMonthly": "{amount} a month until {date}",
+  "@goalMonthly": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "goalWanted": "Planned for {date}",
+  "@goalWanted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "goalReached": "All of it is there",
+  "goalDone": "Finished {date}",
+  "@goalDone": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wishBought": "Bought {date}",
+  "@wishBought": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "goalPutIn": "Put money in",
+  "goalTakeOut": "Take money out",
+  "goalFinish": "Finish",
+  "goalFinished": "Goal finished",
+  "goalReopen": "Open again",
+  "wishBuy": "Buy it",
+  "goalOpenWallet": "Open wallet",
+  "goalAll": "All of it",
+  "goalThisMonth": "This month",
+  "goalTheRest": "The rest",
+  "goalRemoved": "Goal deleted. Your money stays where it is.",
+  "wishRemoved": "Wish deleted"
 }

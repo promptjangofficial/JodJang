@@ -8,6 +8,7 @@ import '../data/card_bill.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/entry_filter.dart';
+import '../data/goal.dart';
 import '../data/ledger.dart';
 import '../data/worth.dart';
 import '../money/entry_kind.dart';
@@ -184,6 +185,26 @@ final worthProvider = Provider<Worth?>((ref) {
     assets: assets,
   );
 });
+
+final _goalRowsProvider = StreamProvider<List<GoalRow>>(
+  (ref) => ref.watch(ledgerProvider).watchGoals(),
+);
+
+/// Everything to save for, with how far it is, those still open first. Null
+/// until it is read.
+final goalsProvider = Provider<List<Goal>?>((ref) {
+  final rows = ref.watch(_goalRowsProvider).value;
+  final wallets = ref.watch(allWalletsProvider).value;
+  return rows == null || wallets == null ? null : goalsOf(rows, wallets);
+});
+
+/// What of the money in all wallets in use is for no goal.
+final notSetAsideProvider = Provider<Money>(
+  (ref) => notSetAside(
+    ref.watch(totalProvider),
+    ref.watch(goalsProvider) ?? const <Goal>[],
+  ),
+);
 
 /// Everything on the list, ticked or not, the newest first.
 final itemsProvider = StreamProvider<List<ItemRow>>(

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
 import 'asset_kind.dart';
+import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
 import 'schema_versions.dart';
@@ -256,6 +257,42 @@ class Assets extends Table with Record {
   ];
 }
 
+/// Something to save for. What is set aside stays in the wallets it is in, so
+/// no balance ever changes with it.
+@DataClassName('GoalRow')
+class Goals extends Table with Record {
+  TextColumn get kind => textEnum<GoalKind>()();
+  TextColumn get name => text()();
+
+  /// A key of `lib/art/pictures.dart`.
+  TextColumn get icon => text()();
+
+  /// Satang, how much is needed.
+  IntColumn get target => integer()();
+
+  /// Satang set aside by hand. Not used while [walletId] is a wallet that is
+  /// still there. When that one is deleted, what was in it is kept here.
+  IntColumn get saved => integer().withDefault(const Constant(0))();
+
+  /// The wallet kept for this: everything in it counts. Null for none.
+  TextColumn get walletId => text().nullable().references(Wallets, #id)();
+
+  /// The day it should be reached by, as yyyymmdd. Null for any time.
+  IntColumn get dueDay => integer().nullable()();
+
+  /// The day it was bought or finished, as yyyymmdd. Null while it is open.
+  IntColumn get doneDay => integer().nullable()();
+
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (name <> '')",
+    'CHECK (target > 0)',
+    'CHECK (saved >= 0)',
+  ];
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -296,13 +333,14 @@ class Preferences extends Table {
     Plans,
     People,
     Assets,
+    Goals,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -338,6 +376,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(schema.entriesByPerson);
       },
       from11To12: (m, schema) => m.createTable(schema.assets),
+      from12To13: (m, schema) => m.createTable(schema.goals),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
