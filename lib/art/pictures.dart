@@ -576,6 +576,25 @@ p U M5 17H43V16C43 13 41 11 38 11H10C7 11 5 13 5 16Z
 r 30 22 15 10 4 U
 c 36 27 2.200 Y''',
   ),
+  'gold': (
+    Tint.yellow,
+    '''
+p O M17 8H31L36 23H12Z
+p Y M18 8H30L32 17H16Z
+p O M7 25H21L26 41H2Z
+p Y M8 25H20L22 34H6Z
+p O M27 25H41L46 41H22Z
+p Y M28 25H40L42 34H26Z
+s W 2.400 M21 12H25M11 29H15M31 29H35''',
+  ),
+  'thing': (
+    Tint.leaf,
+    '''
+p T M6 17H42V40H6Z
+p U M6 17L12 8H36L42 17Z
+r 20 8 8 19 1 Y
+s W 2.600 M11 34H17''',
+  ),
 };
 
 final _drawn = <String, Drawing>{};

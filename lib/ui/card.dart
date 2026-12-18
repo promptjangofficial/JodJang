@@ -73,9 +73,17 @@ class FlatCard extends StatelessWidget {
 
 /// Makes one more of what the other cards show.
 class AddCard extends StatelessWidget {
-  const AddCard({super.key, required this.label, required this.onTap});
+  const AddCard({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.detail,
+  });
 
   final String label;
+
+  /// What it is for, in smaller letters below.
+  final String? detail;
   final VoidCallback onTap;
 
   @override
@@ -88,7 +96,16 @@ class AddCard extends StatelessWidget {
           child: Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text(label, style: context.type.titleMedium)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: context.type.titleMedium),
+              if (detail case final detail?)
+                Text(detail, style: context.type.bodySmall),
+            ],
+          ),
+        ),
       ],
     ),
   );

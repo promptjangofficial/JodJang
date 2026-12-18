@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
+import 'asset_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
 import 'schema_versions.dart';
@@ -233,6 +234,28 @@ class People extends Table with Record {
   List<String> get customConstraints => ["CHECK (name <> '')"];
 }
 
+/// Something the user owns that is no money in a wallet, such as a house. It
+/// only counts in what they are worth.
+@DataClassName('AssetRow')
+class Assets extends Table with Record {
+  TextColumn get kind => textEnum<AssetKind>()();
+  TextColumn get name => text()();
+
+  /// Satang, what the user says it is worth.
+  IntColumn get value => integer()();
+
+  /// The day they said so, as yyyymmdd.
+  IntColumn get valuedDay => integer()();
+
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (name <> '')",
+    'CHECK (value > 0)',
+  ];
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -272,13 +295,14 @@ class Preferences extends Table {
     Preferences,
     Plans,
     People,
+    Assets,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -313,6 +337,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schema.entries, schema.entries.personId);
         await m.createIndex(schema.entriesByPerson);
       },
+      from11To12: (m, schema) => m.createTable(schema.assets),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

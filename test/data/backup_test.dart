@@ -52,6 +52,7 @@ void main() {
       '${p.row.name} ${p.wallet.name} ${p.category?.seedKey} ${p.row.price} '
           '${p.row.down} ${p.row.interest} ${p.row.rate} ${p.row.firstDay} '
           '${p.row.done} ${p.left.satang} ${p.leftToPay.satang}',
+    for (final a in await l.watchAssets().first) '${a.row}',
   ];
 
   test('a backup brings everything back on another device', () async {
@@ -183,6 +184,36 @@ void main() {
       () => Backup.read(utf8.encode('{"app":"onyx","version":99}')),
       throwsA(isA<BackupTooNew>()),
     );
+  });
+
+  test('a backup from before things were kept has none', () async {
+    final file =
+        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
+          ..['version'] = 10
+          ..remove('assets');
+    await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
+    expect(await ledger.watchAssets().first, isEmpty);
+    expect(await ledger.watchPeople().first, isNotEmpty);
+  });
+
+  test('a thing without a real name or day is refused', () async {
+    for (final (key, value) in [
+      ('name', ' '),
+      ('valuedDay', 20260231),
+      ('kind', 'boat'),
+      ('value', 0),
+    ]) {
+      final file = jsonDecode(
+        utf8.decode(await Backup.write(db)),
+      ) as Map<String, Object?>;
+      ((file['assets']! as List<Object?>).first! as Map<String, Object?>)[key] =
+          value;
+      expect(
+        () => Backup.read(utf8.encode(jsonEncode(file))),
+        throwsA(isA<NotABackup>()),
+        reason: key,
+      );
+    }
   });
 
   test('a damaged backup changes nothing', () async {

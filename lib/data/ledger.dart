@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../money/entry_kind.dart';
 import '../money/money.dart';
+import 'asset_kind.dart';
 import 'card_bill.dart';
 import 'database.dart';
 import 'day.dart';
@@ -577,8 +578,6 @@ typedef Sum = ({int count, Money income, Money expense});
 
 typedef CategoryTotal = ({CategoryRow? category, Money total});
 
-/// Reads and writes the user's money. Everything that is watched updates by
-/// itself after a write.
 /// What money between the user and a person did.
 enum PersonMove {
   lend,
@@ -664,6 +663,20 @@ class Person {
   }
 }
 
+/// Something the user owns, and what they say it is worth.
+@immutable
+class Asset {
+  const Asset(this.row);
+
+  final AssetRow row;
+
+  String get id => row.id;
+  Money get value => Money(row.value);
+  Day get valuedDay => Day(row.valuedDay);
+}
+
+/// Reads and writes the user's money. Everything that is watched updates by
+/// itself after a write.
 class Ledger {
   Ledger(this.db, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
 
@@ -1958,6 +1971,72 @@ class Ledger {
   Future<void> _setPersonDeleted(String id, DateTime? at) =>
       (db.update(db.people)..where((p) => p.id.equals(id))).write(
         PeopleCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  // ----------------------------------------------------------------- assets
+
+  /// Everything the user owns, what is worth the most first.
+  Stream<List<Asset>> watchAssets() =>
+      (db.select(db.assets)
+            ..where((a) => a.deletedAt.isNull())
+            ..orderBy([
+              (a) => OrderingTerm.desc(a.value),
+              (a) => OrderingTerm.asc(a.id),
+            ]))
+          .map(Asset.new)
+          .watch();
+
+  Future<String> addAsset(
+    String name, {
+    required AssetKind kind,
+    required Money value,
+  }) async {
+    final id = _uuid.v7();
+    final now = _now();
+    await db
+        .into(db.assets)
+        .insert(
+          AssetsCompanion.insert(
+            id: id,
+            kind: kind,
+            name: name.trim(),
+            value: value.satang,
+            valuedDay: Day.of(now).number,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  /// A new value counts from today. The old one keeps its day.
+  Future<void> changeAsset(
+    AssetRow old,
+    String name, {
+    required AssetKind kind,
+    required Money value,
+  }) {
+    final now = _now();
+    return (db.update(db.assets)..where((a) => a.id.equals(old.id))).write(
+      AssetsCompanion(
+        kind: Value(kind),
+        name: Value(name.trim()),
+        value: Value(value.satang),
+        valuedDay: value.satang == old.value
+            ? const Value.absent()
+            : Value(Day.of(now).number),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<void> deleteAsset(String id) => _setAssetDeleted(id, _now());
+
+  Future<void> restoreAsset(String id) => _setAssetDeleted(id, null);
+
+  Future<void> _setAssetDeleted(String id, DateTime? at) =>
+      (db.update(db.assets)..where((a) => a.id.equals(id))).write(
+        AssetsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
       );
 
   // ------------------------------------------------------------------- list

@@ -61,7 +61,7 @@
   "hideWallet": "Hide wallet",
   "showWallet": "Show wallet",
   "hiddenWallets": "Hidden",
-  "hideWalletBody": "Its entries stay, but its money no longer counts in your total.",
+  "hideWalletBody": "Its entries stay, but its money no longer counts in the total on Home. It still counts in your net worth.",
   "typeCash": "Cash",
   "typeBank": "Bank",
   "typeEWallet": "E-wallet",
@@ -1067,5 +1067,43 @@
         "type": "String"
       }
     }
-  }
+  },
+  "worth": "Net worth",
+  "worthBody": "Everything you have, less everything you owe. Interest still to come is not counted.",
+  "worthHave": "You have",
+  "worthOwe": "You owe",
+  "worthShare": "What you owe is {percent} of what you have",
+  "@worthShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "worthHidden": "Hidden wallets",
+  "worthLent": "Lent to people",
+  "worthThings": "Things you own",
+  "worthCards": "Credit cards",
+  "worthOverdrawn": "Wallets below zero",
+  "worthBorrowed": "Borrowed from people",
+  "addAsset": "Add something you own",
+  "assetsBody": "A house, a car or gold, so that a loan for it is not all that counts.",
+  "newAsset": "Something you own",
+  "editAsset": "Edit what you own",
+  "assetHome": "House or land",
+  "assetVehicle": "Vehicle",
+  "assetGold": "Gold",
+  "assetOther": "Other",
+  "assetName": "Name",
+  "assetValue": "What you could sell it for today",
+  "assetNote": "Your own estimate is fine. It only counts in your net worth, not in your wallets, and stays as it is until you change it.",
+  "assetValued": "Value from {date}",
+  "@assetValued": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "assetRemoved": "Removed from what you own"
 }

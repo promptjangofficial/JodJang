@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
 import '../money/money.dart';
+import 'asset_kind.dart';
 import 'database.dart';
 import 'day.dart';
 import 'entry_filter.dart';
@@ -33,6 +34,7 @@ class Backup {
     this._items,
     this._plans,
     this._people,
+    this._assets,
   );
 
   final List<WalletRow> _wallets;
@@ -43,6 +45,7 @@ class Backup {
   final List<ItemRow> _items;
   final List<PlanRow> _plans;
   final List<PersonRow> _people;
+  final List<AssetRow> _assets;
 
   static const _app = 'jodjang';
 
@@ -52,8 +55,9 @@ class Backup {
   /// Goes up when a file can have something that older versions do not know.
   /// 2 brought balance corrections, 3 budgets, 4 what
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
-  /// 8 loans and entries for debts, 9 the terms plans had before, 10 people.
-  static const _version = 10;
+  /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
+  /// 11 things the user owns.
+  static const _version = 11;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -84,6 +88,9 @@ class Backup {
     final people = await (db.select(
       db.people,
     )..where((p) => p.deletedAt.isNull())).get();
+    final assets = await (db.select(
+      db.assets,
+    )..where((a) => a.deletedAt.isNull())).get();
     // What was paid for a deleted plan is still money that went out, and the
     // same for a person.
     final planIds = {for (final p in plans) p.id};
@@ -205,6 +212,17 @@ class Backup {
             'name': p.name,
             'opening': p.opening,
             ..._times(p.createdAt, p.updatedAt),
+          },
+      ],
+      'assets': [
+        for (final a in assets)
+          {
+            'id': a.id,
+            'kind': a.kind.name,
+            'name': a.name,
+            'value': a.value,
+            'valuedDay': a.valuedDay,
+            ..._times(a.createdAt, a.updatedAt),
           },
       ],
     });
@@ -369,6 +387,30 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 11
+            ? const []
+            : list(
+                'assets',
+                (m) => AssetRow(
+                  id: m['id']! as String,
+                  kind: AssetKind.values.byName(m['kind']! as String),
+                  name: switch (m['name']! as String) {
+                    final name when name.trim().isNotEmpty => name,
+                    _ => throw const NotABackup(),
+                  },
+                  value: _within(m['value'], 1)!,
+                  valuedDay: switch (m['valuedDay']! as int) {
+                    final day
+                        when day >= 19000101 &&
+                            day <= 29991231 &&
+                            Day.of(Day(day).date) == Day(day) =>
+                      day,
+                    _ => throw const NotABackup(),
+                  },
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -407,6 +449,7 @@ class Backup {
         await db.delete(db.entries).go();
         await db.delete(db.plans).go();
         await db.delete(db.people).go();
+        await db.delete(db.assets).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
         await db.delete(db.listItems).go();
@@ -417,6 +460,7 @@ class Backup {
           b.insertAll(db.categories, _categories);
           b.insertAll(db.plans, _plans);
           b.insertAll(db.people, _people);
+          b.insertAll(db.assets, _assets);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);

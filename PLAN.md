@@ -41,6 +41,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-15 | A student loan follows the fund's yearly table at 1%, due on 5 July, with no interest in the first year. Paying extra makes the rest of the table smaller, never shorter. Monthly plans of the fund are entered as a reducing rate. |
 | 2026-12-15 | Money with people lives in a People sub-tab of Debts. Lending, borrowing and paying back are loan money between a wallet and a person, neither income nor spending, so parts paid back simply add up. What they owe is what was owed before the app plus what moved since. There is no interest rate and no due date: what is paid back beyond what was owed is saved as interest, income or spending. Thai law allows at most 15% a year between people, so a rate was left out rather than checked. |
 | 2026-12-15 | A split bill is not a record of its own: it is written down as the entries People already has. When the user paid, their share is spending and every other share is lent to that person. When someone else paid, the user's share is spending and borrowed from them, in and out of a wallet that is not a card, so no balance moves. What the others owe the payer is not the user's. Equal shares give the satang that do not divide to the payer. It starts from the entry form, the People tab or a person's page. |
+| 2026-12-19 | Net worth is everything the user has less everything they owe, in a tab of Wallets and on Home once there is more to it than the wallets. Debts count without the interest still to come. Hidden wallets count too, on a line of their own. A home or car loan would make it look far too low by itself, so things the user owns (a house, a vehicle, gold) can be added with a value they set themselves. These are not wallets and never change the total on Home, and each shows the day its value is from. |
 
 ## Phase 0: Foundation
 
@@ -127,7 +128,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 - [x] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home
 - [x] P4-4 People: lent, borrowed, partial paybacks. A People sub-tab of Debts, with what was owed before the app
 - [x] P4-5 Split bills: equally or by amount, paid by the user or by someone else. From the entry form, the People tab or a person's page
-- [ ] P4-6 True net worth
+- [~] P4-6 True net worth: a tab in Wallets and a card in Home, with what it is made of and things the user owns. Checked on the tablet in all three sizes; phone speed check left
 
 ## Phase 5: Goals and tax
 

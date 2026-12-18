@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:jodjang/app.dart';
 import 'package:jodjang/art/parrot.dart';
+import 'package:jodjang/data/asset_kind.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
@@ -28,6 +29,7 @@ import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
+import 'package:jodjang/features/worth/worth.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
@@ -2340,6 +2342,114 @@ void main() {
         expect(reminders.all.where((r) => r.body.contains('฿')), isEmpty);
       });
     }
+  });
+
+  group('net worth', () {
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('is added up and leads to its parts on a $name', (
+        tester,
+      ) async {
+        await open(tester, size, samples: true);
+        await tap(tester, find.text('Net worth').first);
+        expect(find.text('You have'), findsWidgets);
+        for (final (part, there) in [
+          ('Lent to people', 'แอน'),
+          ('Borrowed from people', 'พี่โอ๊ต'),
+          ('Loans', 'กยศ.'),
+          ('Instalments', 'iPhone'),
+          ('Wallets', 'KBank'),
+        ]) {
+          await tap(
+            tester,
+            find.descendant(
+              of: find.byType(WorthTab),
+              matching: find.text(part),
+            ),
+          );
+          expect(find.byType(WorthTab), findsNothing, reason: part);
+          expect(find.text(there), findsWidgets, reason: part);
+          await tap(tester, find.text('Net worth').first);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('shows at home once there is more than wallets', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      expect(find.text('Net worth', skipOffstage: false), findsNothing);
+      await read(
+        tester,
+        ledger.addPerson('Ann', opening: const Money.baht(40)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Net worth', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('counts a thing that is added, changed and deleted', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      Future<AssetRow> stored() =>
+          read(tester, ledger.db.select(ledger.db.assets).getSingle());
+      await tap(tester, find.text('Wallets').last);
+      await tap(tester, find.text('Net worth'));
+      await tap(tester, find.text('Add something you own'));
+      await tap(tester, find.text('Gold'));
+      await tester.enterText(find.byType(TextField).first, 'Necklace');
+      await tester.enterText(find.byType(TextField).last, '62000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      expect((await stored()).kind, AssetKind.gold);
+      expect(find.text('Things you own'), findsOneWidget);
+
+      await tap(tester, find.text('Necklace'));
+      await tester.enterText(find.byType(TextField).last, '63500.50');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Save'));
+      expect((await stored()).value, 6350050);
+
+      await tap(tester, find.text('Necklace'));
+      await tap(tester, find.byTooltip('Delete'));
+      expect(find.text('Necklace'), findsNothing);
+      await tap(tester, find.text('Undo'));
+      expect(find.text('Necklace'), findsOneWidget);
+    });
+
+    for (final locale in ['en', 'th']) {
+      testWidgets('fits a narrow phone with large text in $locale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await open(
+          tester,
+          const Size(360, 700),
+          samples: true,
+          saved: {'language': locale},
+        );
+        final name = locale == 'en' ? 'Net worth' : 'ความมั่งคั่งสุทธิ';
+        await tap(tester, find.text(name).first);
+        await tap(
+          tester,
+          find.text(
+            locale == 'en' ? 'Add something you own' : 'เพิ่มทรัพย์สินอื่น',
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('keeps hidden amounts to itself', (tester) async {
+      await open(tester, phone, samples: true, saved: {'hideAmounts': 'yes'});
+      await tap(tester, find.text('Net worth').first);
+      for (final w in tester.widgetList<RichText>(
+        find.byType(RichText, skipOffstage: false),
+      )) {
+        expect(w.text.toPlainText(), isNot(matches(r'฿\d')));
+      }
+    });
   });
 
   testWidgets('a resting home page draws nothing, parrot and all', (

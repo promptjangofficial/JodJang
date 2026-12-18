@@ -58,7 +58,7 @@ void main() {
         child: Column(children: [half(AppColors.light), half(AppColors.night)]),
       ),
       'art',
-      const Size(850, 1000),
+      const Size(850, 1200),
     );
   });
 }

@@ -7,6 +7,7 @@ import '../data/day.dart';
 import '../data/entry_filter.dart';
 import '../data/ledger.dart';
 import '../data/wallet_type.dart';
+import '../data/worth.dart';
 import '../features/backup/backup_tab.dart';
 import '../features/budgets/budgets.dart';
 import '../features/categories/categories_tab.dart';
@@ -28,6 +29,7 @@ import '../features/settings/settings.dart';
 import '../features/summary/summary_tab.dart';
 import '../features/wallets/wallet_editor.dart';
 import '../features/wallets/wallets_tab.dart';
+import '../features/worth/worth.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
 import '../money/money.dart';
@@ -89,6 +91,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   static const _spendingTab = 2;
   static const _summaryTab = 4;
   static const _budgetsTab = 5;
+
+  // And these among the tabs of Wallets.
+  static const _walletsTab = 0;
+  static const _debtsTab = 2;
+  static const _worthTab = 3;
 
   /// What the parrot says next when it is tapped.
   int _remark = 0;
@@ -214,6 +221,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             builder: (_) => OverviewTab(
               onSpending: () => _go(Place.home, _spendingTab),
               onMonth: () => _go(Place.home, _summaryTab),
+              onWorth: () => _go(Place.wallets, _worthTab),
               onHistory: () => _go(Place.history, 0),
               onBudgets: () => _go(Place.home, _budgetsTab),
               onList: () => _go(Place.home, _listTab),
@@ -292,6 +300,31 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             subs: [s.tabPlans, s.tabLoans, s.tabPeople],
             builder: (i) =>
                 i == 2 ? const PeopleTab() : PlansTab(loans: i == 1),
+          ),
+          PlaceTab(
+            label: s.worth,
+            builder: (_) => Builder(
+              builder: (context) => WorthTab(
+                onPart: (part) {
+                  final (tab, sub) = switch (part) {
+                    WorthPart.wallets ||
+                    WorthPart.overdrawn => (_walletsTab, s.tabAll),
+                    WorthPart.hiddenWallets ||
+                    WorthPart.hiddenOwed => (_walletsTab, s.hiddenWallets),
+                    WorthPart.cards => (
+                      _walletsTab,
+                      s.walletTypeName(WalletType.credit),
+                    ),
+                    WorthPart.plans => (_debtsTab, s.tabPlans),
+                    WorthPart.loans => (_debtsTab, s.tabLoans),
+                    WorthPart.lent ||
+                    WorthPart.borrowed => (_debtsTab, s.tabPeople),
+                    WorthPart.things => (_worthTab, ''),
+                  };
+                  PlaceTabs.open(context, tab, sub: sub);
+                },
+              ),
+            ),
           ),
         ];
       case Place.settings:

@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'data/asset_kind.dart';
 import 'data/card_bill.dart';
 import 'data/database.dart';
 import 'data/day.dart';
@@ -335,6 +336,17 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
   );
   final cousin = await ledger.addPerson('มุก', opening: const Money.baht(1500));
   await add(20, 10, back, 150000, kbank, person: cousin, note: 'มุก คืนเงิน');
+
+  await ledger.addAsset(
+    'Yaris',
+    kind: AssetKind.vehicle,
+    value: const Money.baht(385000),
+  );
+  await ledger.addAsset(
+    'สร้อยทอง 1 บาท',
+    kind: AssetKind.gold,
+    value: const Money.baht(62000),
+  );
 
   for (final (name, price, ticked) in [
     ('โทรหาธนาคารเรื่องบัตร', null, false),

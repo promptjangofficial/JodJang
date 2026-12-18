@@ -9,6 +9,7 @@ import '../data/database.dart';
 import '../data/day.dart';
 import '../data/entry_filter.dart';
 import '../data/ledger.dart';
+import '../data/worth.dart';
 import '../money/entry_kind.dart';
 import '../money/money.dart';
 
@@ -129,14 +130,14 @@ final dueProvider = Provider<List<Repeat>>((ref) {
   ];
 });
 
-/// Everything bought in instalments and every loan, what is still being
-/// paid first.
 /// Everyone money was lent to or borrowed from, those with something owed
 /// first.
 final peopleProvider = StreamProvider<List<Person>>(
   (ref) => ref.watch(ledgerProvider).watchPeople(),
 );
 
+/// Everything bought in instalments and every loan, what is still being
+/// paid first.
 final plansProvider = StreamProvider<List<Plan>>(
   (ref) => ref.watch(ledgerProvider).watchPlans(),
 );
@@ -159,6 +160,29 @@ final heldProvider = Provider<Map<String, Money>>((ref) {
     held[p.row.walletId] = (held[p.row.walletId] ?? Money.zero) + p.left;
   }
   return held;
+});
+
+/// Everything the user owns that is in no wallet, the most valuable first.
+final assetsProvider = StreamProvider<List<Asset>>(
+  (ref) => ref.watch(ledgerProvider).watchAssets(),
+);
+
+/// Everything there is, less everything owed. Null until all of it is read,
+/// or it would show a wrong amount first.
+final worthProvider = Provider<Worth?>((ref) {
+  final wallets = ref.watch(allWalletsProvider).value;
+  final plans = ref.watch(plansProvider).value;
+  final people = ref.watch(peopleProvider).value;
+  final assets = ref.watch(assetsProvider).value;
+  if (wallets == null || plans == null || people == null || assets == null) {
+    return null;
+  }
+  return Worth.of(
+    wallets: wallets,
+    plans: plans,
+    people: people,
+    assets: assets,
+  );
 });
 
 /// Everything on the list, ticked or not, the newest first.

@@ -48,6 +48,11 @@ class PlaceTabs extends StatefulWidget {
   final int index;
   final ValueChanged<int> onChanged;
 
+  /// Goes to another tab of the place [context] is in, with [sub] open. Its
+  /// usual sub-tab opens when there is none of that name.
+  static void open(BuildContext context, int tab, {required String sub}) =>
+      context.findAncestorStateOfType<_PlaceTabsState>()?._open(tab, sub);
+
   @override
   State<PlaceTabs> createState() => _PlaceTabsState();
 }
@@ -64,6 +69,11 @@ class _PlaceTabsState extends State<PlaceTabs>
   /// The chosen sub-tab of each tab, by name: sub-tabs can come and go, and
   /// the others must not take over each other's place.
   final _subs = <int, String>{};
+
+  void _open(int tab, String sub) {
+    setState(() => _subs[tab] = sub);
+    widget.onChanged(tab);
+  }
 
   void _report() {
     if (!_tabs.indexIsChanging && _tabs.index != widget.index) {
