@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/providers.dart';
+import '../home/home_layout.dart';
 
 /// Choices about the app itself, saved with the rest of the data. Anything
 /// not chosen yet has a default here.
@@ -18,6 +19,7 @@ class Settings {
   static const _lastWallet = 'lastWallet';
   static const _lock = 'lock';
   static const _hideAmounts = 'hideAmounts';
+  static const _home = 'home';
 
   /// Null follows the device.
   Locale? get locale => switch (saved[_language]) {
@@ -44,6 +46,9 @@ class Settings {
 
   /// Whether dots stand in for every amount.
   bool get hideAmounts => saved[_hideAmounts] == 'yes';
+
+  /// The order of the home page, for [HomeLayout].
+  String? get home => saved[_home];
 }
 
 /// What was saved when the app opened. Handed in from main.
@@ -51,6 +56,10 @@ final savedSettingsProvider = Provider<Settings>((_) => const Settings());
 
 final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(
   SettingsNotifier.new,
+);
+
+final homeLayoutProvider = Provider<HomeLayout>(
+  (ref) => HomeLayout.decode(ref.watch(settingsProvider.select((s) => s.home))),
 );
 
 class SettingsNotifier extends Notifier<Settings> {
@@ -74,6 +83,9 @@ class SettingsNotifier extends Notifier<Settings> {
 
   Future<void> setHideAmounts(bool hide) =>
       _set(Settings._hideAmounts, hide ? 'yes' : null);
+
+  Future<void> setHomeLayout(HomeLayout layout) =>
+      _set(Settings._home, layout.encode());
 
   Future<void> _set(String key, String? value) {
     state = Settings({

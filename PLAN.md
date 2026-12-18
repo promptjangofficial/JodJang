@@ -141,7 +141,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 
 ## Phase 6: Make it yours
 
-- [ ] P6-1 Re-order and hide home sections
+- [~] P6-1 Arrange the home page: cards are dragged into another order or switched off, from the end of Home or from Settings, with a way back to the first order. The total with the jars stays on top but can be switched off. Checked on the tablet in all three sizes; phone speed check left
 - [x] P6-2 Themes: light and dark came with the redesign
 - [x] P6-3 Illustrations: came with the redesign
 

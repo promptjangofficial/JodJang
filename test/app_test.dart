@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,10 +26,15 @@ import 'package:jodjang/features/entry/entry_parts.dart';
 import 'package:jodjang/features/entry/quick_add.dart';
 import 'package:jodjang/features/goals/goals.dart';
 import 'package:jodjang/features/history/entry_list.dart';
+import 'package:jodjang/features/home/arrange_home.dart';
+import 'package:jodjang/features/home/home_cards.dart';
+import 'package:jodjang/features/home/home_layout.dart';
+import 'package:jodjang/features/home/scene.dart';
 import 'package:jodjang/features/lock/device_lock.dart';
 import 'package:jodjang/features/lock/lock.dart';
 import 'package:jodjang/features/people/split_form.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
+import 'package:jodjang/features/repeats/repeats.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/features/tax/tax_profile_editor.dart';
@@ -42,6 +48,7 @@ import 'package:jodjang/state/providers.dart';
 import 'package:jodjang/theme/tokens.dart';
 import 'package:jodjang/ui/card.dart';
 import 'package:jodjang/ui/chip.dart';
+import 'package:jodjang/ui/switch_card.dart';
 
 const phone = Size(393, 852);
 const tablet = Size(1152, 720);
@@ -2278,6 +2285,129 @@ void main() {
       for (final t in texts) {
         expect(t.text.toPlainText(), isNot(matches(r'300|700|900|200|500')));
       }
+    });
+  });
+
+  group('arranging the home page', () {
+    final link = find.text('Arrange the home page');
+    Finder inPanel(Finder f) =>
+        find.descendant(of: find.byType(ArrangeHome), matching: f);
+
+    testWidgets('a card is hidden, moved, and all is put back', (tester) async {
+      final ledger = await open(tester, phone, samples: true);
+      double top(Type card) =>
+          tester.getTopLeft(find.byType(card, skipOffstage: false)).dy;
+      expect(top(MonthCard), lessThan(top(LatestCard)));
+
+      await tap(tester, link);
+      await tap(tester, inPanel(find.text('Total and wallets')));
+      final handles = inPanel(find.byIcon(Icons.drag_handle_rounded));
+      await tester.scrollUntilVisible(
+        inPanel(find.text('Latest')),
+        200,
+        scrollable: inPanel(find.byType(Scrollable)).first,
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, inPanel(find.text('Where it went')));
+      // Latest, the last one, is dragged up.
+      await tester.ensureVisible(handles.last);
+      await tester.pumpAndSettle();
+      final row = tester.getSize(
+        find.ancestor(of: handles.last, matching: find.byType(SwitchCard)),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handles.last));
+      for (var i = 0; i < 8; i++) {
+        await drag.moveBy(Offset(0, -row.height / 2));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      final saved = (await read(tester, ledger.preferences()))['home']!;
+      expect(saved, startsWith('-scene,'));
+      expect(saved, contains('-spending'));
+      expect(saved, isNot(endsWith('latest')));
+
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScene, skipOffstage: false), findsNothing);
+      expect(find.text('Where it went', skipOffstage: false), findsNothing);
+
+      await tap(tester, link);
+      await tester.tap(find.bySemanticsLabel('Back to the first order'));
+      await tester.pumpAndSettle();
+      expect(await read(tester, ledger.preferences()), isNot(contains('home')));
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScene, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('can be done with a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      final ledger = await open(tester, phone, samples: true);
+      await tap(tester, link);
+      // Touching the handle changes nothing.
+      await tester.tap(inPanel(find.byIcon(Icons.drag_handle_rounded)).first);
+      await tester.pumpAndSettle();
+      expect(await read(tester, ledger.preferences()), isNot(contains('home')));
+
+      final node = tester.getSemantics(
+        inPanel(
+          find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == 'This month',
+          ),
+        ),
+      );
+      final data = node.getSemanticsData();
+      expect(data.label, 'This month');
+      final up = data.customSemanticsActionIds!.firstWhere(
+        (id) => CustomSemanticsAction.getAction(id)!.label == 'Move up',
+      );
+      node.owner!.performAction(node.id, SemanticsAction.customAction, up);
+      await tester.pumpAndSettle();
+      expect(
+        (await read(tester, ledger.preferences()))['home'],
+        startsWith('scene,due,month,bills,'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a saved order is there from the start', (tester) async {
+      await open(
+        tester,
+        phone,
+        samples: true,
+        saved: {'home': 'scene,latest,-due,month'},
+      );
+      double top(Type card) =>
+          tester.getTopLeft(find.byType(card, skipOffstage: false)).dy;
+      expect(top(LatestCard), lessThan(top(MonthCard)));
+      expect(find.byType(DueCard, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('an empty page still has the way back', (tester) async {
+      await open(
+        tester,
+        phone,
+        samples: true,
+        saved: {'home': HomeCard.values.map((c) => '-${c.name}').join(',')},
+      );
+      expect(find.byType(FlatCard), findsNothing);
+      await tap(tester, link);
+      expect(find.byType(ArrangeHome), findsOneWidget);
+    });
+
+    testWidgets('fits with large Thai text on a small phone', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(
+        tester,
+        const Size(320, 600),
+        samples: true,
+        saved: {'language': 'th'},
+      );
+      await tap(tester, find.text('จัดหน้าแรก'));
+      expect(find.byType(ArrangeHome), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -8,30 +8,44 @@ class SwitchCard extends StatelessWidget {
   const SwitchCard({
     super.key,
     required this.title,
-    required this.body,
+    this.body,
+    this.leading,
     required this.on,
     required this.onChanged,
   });
 
   final String title;
-  final String body;
+  final String? body;
+
+  /// Sits before the title, from the edge of the card on.
+  final Widget? leading;
   final bool on;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return FlatCard(
-      onTap: () => onChanged(!on),
-      child: MergeSemantics(
+    // Read out as one switch, with its name.
+    return MergeSemantics(
+      child: FlatCard(
+        onTap: () => onChanged(!on),
+        // A title alone needs less room.
+        padding: EdgeInsets.fromLTRB(
+          leading == null ? Space.m : 0,
+          body == null ? Space.s : Space.m,
+          Space.m,
+          body == null ? Space.s : Space.m,
+        ),
         child: Row(
           children: [
+            ?leading,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: context.type.titleMedium),
-                  Text(body, style: context.type.bodySmall),
+                  if (body case final body?)
+                    Text(body, style: context.type.bodySmall),
                 ],
               ),
             ),

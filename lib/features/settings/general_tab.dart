@@ -9,6 +9,7 @@ import '../../ui/page_list.dart';
 import '../../ui/switch_card.dart';
 import '../../ui/toast.dart';
 import '../entry/quick_add.dart';
+import '../home/arrange_home.dart';
 import '../lock/device_lock.dart';
 import '../lock/lock.dart';
 import 'licenses_page.dart';
@@ -87,6 +88,16 @@ class GeneralTab extends ConsumerWidget {
           body: s.fullEffectsBody,
           on: settings.fullEffects,
           onChanged: change.setFullEffects,
+        ),
+        FlatCard(
+          onTap: () => showArrangeHome(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.arrangeHome, style: context.type.titleMedium),
+              Text(s.arrangeHomeBody, style: context.type.bodySmall),
+            ],
+          ),
         ),
         if (ref.watch(canPlaceProvider).value ?? false)
           FlatCard(

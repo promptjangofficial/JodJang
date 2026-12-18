@@ -13,10 +13,18 @@ EdgeInsets pageInsets(BuildContext context) => EdgeInsets.fromLTRB(
 /// Cards under each other, in two columns where they fit. [wide] cards always
 /// take the full width and come first.
 class CardPage extends StatelessWidget {
-  const CardPage({super.key, required this.cards, this.wide = const []});
+  const CardPage({
+    super.key,
+    required this.cards,
+    this.wide = const [],
+    this.end,
+  });
 
   final List<Widget> wide;
   final List<Widget> cards;
+
+  /// Below all of them.
+  final Widget? end;
 
   static const double gap = 14;
 
@@ -62,6 +70,7 @@ class CardPage extends StatelessWidget {
               )
             else
               column(cards),
+            ?end,
           ],
         ),
       );

@@ -1547,5 +1547,11 @@
       }
     }
   },
-  "taxOnlyEstimate": "An estimate from what is written down here. The Revenue Department's return decides. Not worked out: income from abroad, land sales, payments for leaving a job, tax credit for dividends, and filing together with a husband or wife."
+  "taxOnlyEstimate": "An estimate from what is written down here. The Revenue Department's return decides. Not worked out: income from abroad, land sales, payments for leaving a job, tax credit for dividends, and filing together with a husband or wife.",
+  "arrangeHome": "Arrange the home page",
+  "arrangeHomeBody": "Choose which cards it has and in which order.",
+  "arrangeHint": "Drag a card by its handle to move it, or switch it off. Nothing is deleted. Some cards only come up while they have something to show.",
+  "arrangeScene": "Total and wallets",
+  "arrangeSceneBody": "Always at the top.",
+  "arrangeReset": "Back to the first order"
 }

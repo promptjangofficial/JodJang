@@ -39,9 +39,13 @@ class FlatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
+          // On a line of its own when large text leaves no room for both.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.s,
             children: [
-              Expanded(child: Text(title!, style: context.type.titleMedium)),
+              Text(title!, style: context.type.titleMedium),
               ?trailing,
             ],
           ),
