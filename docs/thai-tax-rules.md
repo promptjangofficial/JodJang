@@ -1,6 +1,6 @@
 # Thai income tax rules the tax feature relies on
 
-Looked up on 19 December 2026 for P5-2, for tax year 2569 (income of 2026, filed early 2027). What the Revenue Department's form says always counts more than this page. Look again every year: caps and special measures change, often late in the year.
+Looked up on 19 December 2026 for P5-2 and P5-3, for tax year 2569 (income of 2026, filed early 2027). What the Revenue Department's form says always counts more than this page. Look again every year: caps and special measures change, often late in the year.
 
 **Read** means the official text itself was read. **Reported** means a search, the news or Gemini said so: read the source before building on it.
 
@@ -11,6 +11,8 @@ Sources that were read, all from the Revenue Department:
 - [How to fill in ภ.ง.ด.94 for 2569](https://www.rd.go.th/fileadmin/tax_pdf/pit/2569/Ins94_160669.pdf), the half-year form of June 2569 ("94"). The newest official list for this tax year
 - [The ภ.ง.ด.90 form for 2568](https://www.rd.go.th/fileadmin/tax_pdf/pit/2568/241268PIT90.pdf) ("form")
 - [Its list of allowances](https://www.rd.go.th/fileadmin/download/tax_deductions_update280168.pdf) for 2567 ("list")
+- [How the tax is worked out](https://www.rd.go.th/555.html) ("how")
+- [A booklet on income tax](https://www.rd.go.th/fileadmin/download/insight_pasi/personalincome_61.pdf) for 2561, with an example worked out to the end ("booklet")
 - [Ministerial regulation 405](https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/mr405A.pdf), floods of 2569
 
 The instructions for the whole of 2569 were not out yet. Where a value below comes from 2568, nothing newer was found that changes it.
@@ -30,15 +32,19 @@ The instructions for the whole of 2569 were not out yet. Where a value below com
 
 Left out of the return if the user wants, because the tax was already taken: interest at 15%, dividends and fund profits at 10%. It is all or nothing for each of the two groups. Read: 90. Savings interest up to 20,000 baht a year is free of tax. Reported: Gemini.
 
-From 65 years of age, or with a disability card up to 65, the first 190,000 baht of income is free. Read: 90.
+From 65 years of age, or with a disability card up to 65, the first 190,000 baht of income is free. The user may take it off any kind of income. Read: 90.
+
+Savings in a provident fund above the first 10,000, the government pension fund and the private school teachers' fund come off the salary **before** its expenses. The first 10,000 of the provident fund is an allowance. Read: 90.
+
+Interest and dividends left out of the return still count as income for the limits of RMF, Thai ESG and pension insurance: the form has a line for just that. Read: 90. Income that is free (the funds above, and the 190,000) does not: the share is of income that is taxed. Read: 90, for RMF; taken to be the same for the other two.
 
 ## Allowances
 
 | Allowance | At most | Status |
 |---|---|---|
 | The user | 60,000 | Read: 90 |
-| Husband or wife without income | 60,000 | Read: 90 |
-| Child | 30,000 each; 60,000 from the second child on, if born in 2561 or later | Read: 90 |
+| Husband or wife without income | 60,000. Some pages say 120,000, which is for partnerships of two people | Read: 90 |
+| Child under age, or up to 25 and studying | 30,000 each; 60,000 from the second child on, if born in 2561 or later. Adopted children only up to three in all, which the app leaves to the user | Read: 90 |
 | Parent from 60 years of age with at most 30,000 of income | 30,000 each | Read: 91 |
 | Disabled person cared for | 60,000 each | Read: 90 |
 | Pregnancy and birth | 60,000 for each pregnancy | Read: 90 |
@@ -87,9 +93,11 @@ They come last, and one after the other (read: form):
 | up to 5,000,000 | 30% |
 | above | 35% |
 
-Steps read in the 90, rates reported by Gemini; they match the tax the 90 adds up for each step (7,500, 27,500, 65,000, 115,000, 365,000, 1,265,000).
+Steps, rates and the tax they add up to (7,500, 27,500, 65,000, 115,000, 365,000, 1,265,000) read in table 1 of the 90.
 
-With 120,000 or more of income other than salary, 0.5% of that income is worked out as well. The higher of the two is paid, unless the 0.5% comes to 5,000 or less. Read: 90.
+The order, which `lib/data/tax_estimate.dart` follows: income, less what is free, less expenses, less allowances, less double donations, less other donations, then the steps. Read: form and how. The example in the booklet is one of the tests.
+
+With 120,000 or more of income other than salary, 0.5% of that income is worked out as well. The higher of the two is paid, unless the 0.5% comes to 5,000 or less. Read: 90, how and booklet. Some older pages still say 60,000.
 
 Tax that was already withheld (the 50 ทวิ paper) and tax paid with the half-year form are taken off. Read: form.
 

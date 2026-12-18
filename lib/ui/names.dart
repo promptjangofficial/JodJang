@@ -4,7 +4,9 @@ import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
 import '../data/rhythm.dart';
+import '../data/tax_estimate.dart';
 import '../data/tax_kind.dart';
+import '../data/tax_profile.dart';
 import '../data/wallet_type.dart';
 import '../l10n/gen/strings.dart';
 import '../money/entry_kind.dart';
@@ -111,6 +113,39 @@ extension Names on Strings {
     TaxKind.withheld => taxHintWithheld,
     _ => null,
   };
+
+  String taxPerson(TaxPerson person) => switch (person) {
+    TaxPerson.self => taxSelf,
+    TaxPerson.spouse => taxSpouseRow,
+    TaxPerson.spouseLife => taxSpouseLife,
+    TaxPerson.children => taxChildren,
+    TaxPerson.parents => taxParents,
+    TaxPerson.disabled => taxDisabled,
+  };
+
+  /// How [expense] for [kind] is worked out, or for a salary without one.
+  String taxExpense(TaxKind kind, TaxExpense? expense) {
+    if (expense == null || kind == TaxKind.rights && expense.percent != null) {
+      return taxHalf('฿100,000');
+    }
+    final share = expense.percent;
+    if (share == null) return taxReal;
+    final what = switch ((kind, share)) {
+      (TaxKind.rent, 30) => taxRentBuilding,
+      (TaxKind.rent, 20) => taxRentFarm,
+      (TaxKind.rent, 15) => taxRentLand,
+      (TaxKind.rent, _) => taxRentOther,
+      (TaxKind.profession, 60) => taxProfessionMedicine,
+      (TaxKind.profession, _) => taxProfessionMost,
+      (TaxKind.business, TaxExpense.performer) => taxBusinessPerformer,
+      (TaxKind.business, _) => taxBusinessListed,
+      _ => null,
+    };
+    final rate = kind == TaxKind.business && share == TaxExpense.performer
+        ? '60% / 40%'
+        : percent(share / 100);
+    return what == null ? rate : '$what, $rate';
+  }
 
   /// A calendar year, counted the Thai way in Thai.
   String yearName(int year) => '${localeName == 'th' ? year + 543 : year}';

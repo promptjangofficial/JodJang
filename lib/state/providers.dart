@@ -11,6 +11,8 @@ import '../data/entry_filter.dart';
 import '../data/goal.dart';
 import '../data/ledger.dart';
 import '../data/tax.dart';
+import '../data/tax_estimate.dart';
+import '../data/tax_profile.dart';
 import '../data/worth.dart';
 import '../money/entry_kind.dart';
 import '../money/money.dart';
@@ -229,9 +231,33 @@ final _taxItemsProvider = StreamProvider.autoDispose
 final taxProvider = Provider.autoDispose.family<TaxYear?, int>((ref, year) {
   final entries = ref.watch(_taxEntriesProvider(year)).value;
   final items = ref.watch(_taxItemsProvider(year)).value;
-  return entries == null || items == null
+  final profile = ref.watch(taxProfileProvider(year));
+  return entries == null || items == null || profile.isLoading
       ? null
-      : TaxYear.of(year, entries, items);
+      : TaxYear.of(
+          year,
+          entries,
+          items,
+          profile: profile.value ?? const TaxProfile(),
+        );
+});
+
+/// What the user said about themselves for the tax of a calendar year. Null
+/// while they said nothing.
+final taxProfileProvider = StreamProvider.autoDispose.family<TaxProfile?, int>(
+  (ref, year) => ref.watch(ledgerProvider).watchTaxProfile(year),
+);
+
+/// The tax of a calendar year. Null without any income that counts.
+final taxEstimateProvider = Provider.autoDispose.family<TaxEstimate?, int>((
+  ref,
+  year,
+) {
+  final tax = ref.watch(taxProvider(year));
+  if (tax == null || tax.incomes.isEmpty) return null;
+  final profile = ref.watch(taxProfileProvider(year)).value;
+  final estimate = TaxEstimate.of(tax, profile ?? const TaxProfile());
+  return estimate.incomes.isEmpty ? null : estimate;
 });
 
 /// Everything on the list, ticked or not, the newest first.

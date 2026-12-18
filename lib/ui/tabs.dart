@@ -205,15 +205,16 @@ class _TabStripState extends State<_TabStrip> {
     super.dispose();
   }
 
-  void _reveal() {
+  void _reveal({bool jump = false}) {
     if (!_scroll.hasClients || widget.controller.index >= _spans.length) return;
     final span = _spans[widget.controller.index];
     final middle = (span.left + span.right - _viewport) / 2;
-    _scroll.animateTo(
-      middle.clamp(0, _scroll.position.maxScrollExtent),
-      duration: Motion.move,
-      curve: Motion.curve,
-    );
+    final to = middle.clamp(0.0, _scroll.position.maxScrollExtent);
+    if (jump) {
+      _scroll.jumpTo(to);
+    } else {
+      _scroll.animateTo(to, duration: Motion.move, curve: Motion.curve);
+    }
   }
 
   @override
@@ -245,7 +246,13 @@ class _TabStripState extends State<_TabStrip> {
       height: _height,
       child: LayoutBuilder(
         builder: (context, box) {
-          _viewport = box.maxWidth;
+          if (_viewport != box.maxWidth) {
+            // New, turned or resized: the open tab may be out of sight.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _reveal(jump: true);
+            });
+            _viewport = box.maxWidth;
+          }
           final animation = widget.controller.animation!;
           return ClipRect(
             clipper: const _Sides(),

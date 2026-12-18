@@ -17,6 +17,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/tax_kind.dart';
+import 'package:jodjang/data/tax_profile.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/entry/entry_form.dart';
@@ -30,6 +31,7 @@ import 'package:jodjang/features/people/split_form.dart';
 import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/tax/tax_profile_editor.dart';
 import 'package:jodjang/features/tax/tax_tag.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
 import 'package:jodjang/features/worth/worth.dart';
@@ -2804,6 +2806,120 @@ void main() {
       expect(await items(), hasLength(1));
     });
 
+    testWidgets('the tax is worked out, and follows what the user says', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone);
+      for (final (kind, baht, from) in [
+        (TaxKind.salary, 480000, null),
+        (TaxKind.withheld, 20000, TaxKind.salary),
+      ]) {
+        await read(
+          tester,
+          ledger.addTaxItem(
+            TaxItemDraft(
+              kind: kind,
+              amount: Money.baht(baht),
+              year: year,
+              takenFrom: from,
+            ),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Tax').last);
+      // 500,000 less 100,000 and 60,000 is 340,000: 7,500 and 4,000.
+      expect(find.text('Comes back'), findsOneWidget);
+      expect(find.text('฿8,500'), findsOneWidget);
+      expect(find.textContaining('for one person without'), findsOneWidget);
+
+      await tap(tester, find.text('Tax for $year'));
+      expect(find.text('Net income'), findsOneWidget);
+      expect(find.text('฿340,000'), findsOneWidget);
+      await tap(tester, find.byTooltip('About you'));
+      await tester.scrollUntilVisible(
+        find.text('Husband or wife without income'),
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(TaxProfileEditor),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tap(tester, find.text('Husband or wife without income'));
+      await tester.scrollUntilVisible(
+        find.byTooltip('One more: Children'),
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(TaxProfileEditor),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tap(tester, find.byTooltip('One more: Children'));
+      await tap(tester, saveKey);
+      // 90,000 less: 250,000 comes to 5,000.
+      expect(find.text('฿250,000'), findsOneWidget);
+      expect(find.text('฿15,000'), findsWidgets);
+      final saved = (await read(
+        tester,
+        ledger.db.select(ledger.db.taxProfiles).get(),
+      )).single;
+      final profile = TaxProfile.decode(saved.answers);
+      expect((profile.children, profile.spouse), (1, true));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('expenses are chosen for each kind of income', (tester) async {
+      final ledger = await open(tester, phone);
+      await read(
+        tester,
+        ledger.addTaxItem(
+          TaxItemDraft(
+            kind: TaxKind.business,
+            amount: const Money.baht(1200000),
+            year: year,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Tax').last);
+      expect(find.text('฿19,500'), findsOneWidget);
+      await tap(tester, find.text('About you'));
+      await tap(tester, find.text('What was really spent'));
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TaxProfileEditor),
+              matching: find.byType(TextField),
+            )
+            .first,
+        '1150000',
+      );
+      await tap(tester, saveKey);
+      expect(find.text('฿6,000'), findsOneWidget);
+      await tap(tester, find.text('Tax for $year'));
+      expect(
+        find.text('It is more than the steps, so this counts.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('its tab stays in sight when the screen gets narrow', (
+      tester,
+    ) async {
+      await open(tester, tablet);
+      await tap(tester, find.text('Tax').last);
+      tester.view.physicalSize = phone;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Tax').first).right,
+        lessThanOrEqualTo(phone.width),
+      );
+    });
+
     testWidgets('a whole category can count', (tester) async {
       final ledger = await open(tester, phone);
       await tap(tester, find.text('Wallets').last);
@@ -2842,6 +2958,27 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, find.text('ภาษี').last);
       expect(tester.takeException(), isNull);
+      await tap(tester, find.text('ภาษีปี ${year + 543}'));
+      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(
+          find.byType(ListView).hitTestable().last,
+          const Offset(0, -500),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      await tap(tester, find.byTooltip('ข้อมูลของคุณ'));
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(
+          find.byType(ListView).hitTestable().last,
+          const Offset(0, -500),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      await tap(tester, find.byTooltip('ปิด').last);
+      await tap(tester, find.byTooltip('ปิด').last);
       await tap(tester, find.text('Thai ESG'));
       expect(tester.takeException(), isNull);
       await tap(tester, find.byTooltip('เพิ่มเอง'));

@@ -185,8 +185,9 @@ void main() {
       'providentFund': (160000, 150000, 150000),
       'stateFund': (310000, 500000, 310000),
       // 40,000 are left of 500,000.
-      'rmf': (200000, 300000, 40000),
-      // Not one of them. Dividends are left out of the income.
+      // Its limit is 30% of 1,050,000: both funds above are not taxed.
+      'rmf': (200000, 315000, 40000),
+      // Not one of them. Dividends are part of the income for both.
       'thaiEsg': (290000, 300000, 290000),
     });
   });

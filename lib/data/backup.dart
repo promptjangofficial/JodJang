@@ -15,6 +15,7 @@ import 'rhythm.dart';
 import 'seed.dart';
 import 'tax.dart';
 import 'tax_kind.dart';
+import 'tax_profile.dart';
 import 'wallet_type.dart';
 
 /// The file is not a backup, or something in it is missing or damaged.
@@ -41,6 +42,7 @@ class Backup {
     this._assets,
     this._goals,
     this._taxItems,
+    this._taxProfiles,
   );
 
   final List<WalletRow> _wallets;
@@ -54,6 +56,7 @@ class Backup {
   final List<AssetRow> _assets;
   final List<GoalRow> _goals;
   final List<TaxItemRow> _taxItems;
+  final List<TaxProfileRow> _taxProfiles;
 
   static const _app = 'jodjang';
 
@@ -64,8 +67,9 @@ class Backup {
   /// 2 brought balance corrections, 3 budgets, 4 what
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
-  /// 11 things the user owns, 12 goals, 13 what counts for tax.
-  static const _version = 13;
+  /// 11 things the user owns, 12 goals, 13 what counts for tax,
+  /// 14 what the user said about themselves for it.
+  static const _version = 14;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -105,6 +109,7 @@ class Backup {
     final taxItems = await (db.select(
       db.taxItems,
     )..where((i) => i.deletedAt.isNull())).get();
+    final taxProfiles = await db.select(db.taxProfiles).get();
     final walletIds = {for (final w in wallets) w.id};
     // What was paid for a deleted plan is still money that went out, and the
     // same for a person.
@@ -269,6 +274,14 @@ class Backup {
             'takenFrom': i.takenFrom?.name,
             'note': i.note,
             ..._times(i.createdAt, i.updatedAt),
+          },
+      ],
+      'taxProfiles': [
+        for (final p in taxProfiles)
+          {
+            'year': p.year,
+            'answers': p.answers,
+            'updatedAt': p.updatedAt.millisecondsSinceEpoch,
           },
       ],
     });
@@ -489,6 +502,17 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 14
+            ? const []
+            : list(
+                'taxProfiles',
+                (m) => TaxProfileRow(
+                  year: _within(m['year'], 1900, 2999)!,
+                  // Reading it refuses what cannot be.
+                  answers: TaxProfile.decode(m['answers']! as String).encode(),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -540,6 +564,7 @@ class Backup {
         await db.delete(db.assets).go();
         await db.delete(db.goals).go();
         await db.delete(db.taxItems).go();
+        await db.delete(db.taxProfiles).go();
         await db.delete(db.budgets).go();
         await db.delete(db.repeats).go();
         await db.delete(db.listItems).go();
@@ -553,6 +578,7 @@ class Backup {
           b.insertAll(db.assets, _assets);
           b.insertAll(db.goals, _goals);
           b.insertAll(db.taxItems, _taxItems);
+          b.insertAll(db.taxProfiles, _taxProfiles);
           b.insertAll(db.entries, _entries);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);

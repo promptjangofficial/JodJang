@@ -24,9 +24,11 @@ import '../backup/files.dart';
 import '../history/entry_list.dart';
 import '../home/home_cards.dart';
 import 'tax_editor.dart';
+import 'tax_estimate_page.dart';
+import 'tax_profile_editor.dart';
 
-/// Income and deductions of one tax year, next to the most that counts. It
-/// works out no tax: the return of the Revenue Department does.
+/// Income and deductions of one tax year, next to the most that counts, and
+/// the tax that comes to.
 class TaxTab extends ConsumerWidget {
   const TaxTab({super.key, required this.year});
 
@@ -38,9 +40,12 @@ class TaxTab extends ConsumerWidget {
     final s = Strings.of(context);
     final tax = ref.watch(taxProvider(year));
     if (tax == null) return const SizedBox.shrink();
+    final estimate = ref.watch(taxEstimateProvider(year));
+    final asked = ref.watch(taxProfileProvider(year)).value != null;
     final small = context.type.bodySmall;
     return CardPage(
       wide: [
+        if (estimate != null) TaxEstimateCard(estimate, year: year),
         FlatCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,33 +126,62 @@ class TaxTab extends ConsumerWidget {
             ],
           ),
         ),
+        _LinkCard(
+          picture: 'family',
+          title: s.taxAbout,
+          body: asked ? s.taxAboutBody : s.taxAboutFirst,
+          onTap: () => showTaxProfile(context, year),
+        ),
         AddCard(
           label: s.taxAdd,
           detail: s.taxAddBody,
           onTap: () => showTaxEditor(context, year: year),
         ),
         if (!tax.isEmpty)
-          FlatCard(
+          _LinkCard(
+            picture: 'receipt',
+            title: s.taxExport,
+            body: s.taxExportBody,
             onTap: () => _export(context, tax),
-            child: Row(
-              children: [
-                const Art('receipt', size: 42, tinted: true),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.taxExport, style: context.type.titleMedium),
-                      Text(s.taxExportBody, style: small),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
       ],
     );
   }
+}
+
+/// Something to open or do, with a picture and a line about it.
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    required this.picture,
+    required this.title,
+    required this.body,
+    required this.onTap,
+  });
+
+  final String picture;
+  final String title;
+  final String body;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FlatCard(
+    onTap: onTap,
+    child: Row(
+      children: [
+        Art(picture, size: 42, tinted: true),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: context.type.titleMedium),
+              Text(body, style: context.type.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<void> _export(BuildContext context, TaxYear tax) async {

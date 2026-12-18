@@ -10,6 +10,7 @@ import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/tax_kind.dart';
+import 'package:jodjang/data/tax_profile.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -44,6 +45,10 @@ void main() {
         withheld: const Money.baht(30),
       ),
     );
+    await ledger.setTaxProfile(
+      2026,
+      const TaxProfile(children: 2, halfYear: Money.baht(50)),
+    );
     await ledger.addTaxItem(
       const TaxItemDraft(
         kind: TaxKind.social,
@@ -76,6 +81,7 @@ void main() {
     for (final a in await l.watchAssets().first) '${a.row}',
     for (final g in await l.watchGoals().first) '$g',
     for (final i in await l.watchTaxItems(2026).first) '$i',
+    '${(await l.watchTaxProfile(2026).first)?.encode()}',
     for (final c in await l.watchCategories().first) '${c.seedKey} ${c.tax}',
     for (final e in await l.watchEntries(const EntryFilter(), limit: 999).first)
       if (e.row.tax != null) '${e.row.tax} ${e.row.withheld}',
@@ -248,12 +254,14 @@ void main() {
     final file =
         jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
           ..['version'] = 12
-          ..remove('taxItems');
+          ..remove('taxItems')
+          ..remove('taxProfiles');
     for (final c in file['categories']! as List<Object?>) {
       (c! as Map).remove('tax');
     }
     await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(db);
     expect(await ledger.watchTaxItems(2026).first, isEmpty);
+    expect(await ledger.watchTaxProfile(2026).first, isNull);
     expect(
       {
         for (final c in await ledger.watchCategories().first)

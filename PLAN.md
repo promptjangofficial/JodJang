@@ -44,6 +44,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-19 | Net worth is everything the user has less everything they owe, in a tab of Wallets and on Home once there is more to it than the wallets. Debts count without the interest still to come. Hidden wallets count too, on a line of their own. A home or car loan would make it look far too low by itself, so things the user owns (a house, a vehicle, gold) can be added with a value they set themselves. These are not wallets and never change the total on Home, and each shows the day its value is from. |
 | 2026-12-19 | Goals and wishes are one thing: an amount to reach, with progress. A wish can also be bought, which writes one expense and finishes it. What is saved is either set aside by hand, which is only a note and changes no balance, or everything in one wallet kept for it. A wallet counts for one open goal only, so no money is counted twice. How much of the wallets is not set aside is always shown, as a number and not as advice. |
 | 2026-12-19 | Tax shows totals and limits, and estimates no tax: income by type, what was withheld, and what was paid for each deduction next to the most that counts, to copy into the Revenue Department's return. An estimate would need questions about the family and would look more certain than it is. A category can count as a type of income or a deduction, and one entry can say otherwise. What was taken off pay before it arrived is added by hand and counts as earned. The rules and their sources are in [docs/thai-tax-rules.md](docs/thai-tax-rules.md) and have to be looked up again each year (`taxRulesYear`). |
+| 2026-12-19 | The owner wants the tax worked out after all, so it is, from the income down in the order of the ภ.ง.ด.90 form, with every step shown: that is what makes it possible to check. The user only says what no entry can tell: family, age, which share of expenses, tax paid half-yearly. Until then it is for one person without family, and says so. Dividends stay out as finally taxed, because their tax credit depends on each company; interest goes in if the user wants. It gives no advice on paying less. |
 
 ## Phase 0: Foundation
 
@@ -136,6 +137,7 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 
 - [~] P5-1 Saving goals and wishlist with progress: a Goals tab in Wallets and a card in Home. Set aside by hand or kept in a wallet, with what a month takes to be there in time; a wish is bought as one expense. Checked on the tablet in all three sizes; phone speed check left
 - [~] P5-2 Tax: a Tax tab in Home with this year and last, income and deductions by category or marked on an entry, amounts added by hand, and a CSV file. Limits for tax year 2569. Checked on the tablet in all three sizes; phone speed check left
+- [~] P5-3 Tax calculator: what is still to pay or comes back, with income, expenses, allowances, donations and each step of the rates, and the 0.5% way. Checked against the Revenue Department's own example, and on the tablet in all three sizes; phone speed check left
 
 ## Phase 6: Make it yours
 

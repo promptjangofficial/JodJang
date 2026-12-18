@@ -6,6 +6,7 @@ import '../../theme/tokens.dart';
 import '../../ui/card.dart';
 import '../../ui/chip.dart';
 import '../../ui/page_list.dart';
+import '../../ui/switch_card.dart';
 import '../../ui/toast.dart';
 import '../entry/quick_add.dart';
 import '../lock/device_lock.dart';
@@ -69,19 +70,19 @@ class GeneralTab extends ConsumerWidget {
             ],
           ),
         ),
-        _SwitchCard(
+        SwitchCard(
           title: s.appLock,
           body: s.appLockBody,
           on: settings.lock,
           onChanged: (on) => _turnLock(context, ref, on),
         ),
-        _SwitchCard(
+        SwitchCard(
           title: s.hideAmounts,
           body: s.hideAmountsBody,
           on: settings.hideAmounts,
           onChanged: change.setHideAmounts,
         ),
-        _SwitchCard(
+        SwitchCard(
           title: s.fullEffects,
           body: s.fullEffectsBody,
           on: settings.fullEffects,
@@ -134,55 +135,5 @@ class GeneralTab extends ConsumerWidget {
         .read(lockProvider.notifier)
         .turn(on: on, title: on ? s.lockOnTitle : s.lockOffTitle);
     if (on && answer == LockAnswer.none) showToast(s.noScreenLock);
-  }
-}
-
-/// Something that is either on or off.
-class _SwitchCard extends StatelessWidget {
-  const _SwitchCard({
-    required this.title,
-    required this.body,
-    required this.on,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String body;
-  final bool on;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return FlatCard(
-      onTap: () => onChanged(!on),
-      child: MergeSemantics(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: context.type.titleMedium),
-                  Text(body, style: context.type.bodySmall),
-                ],
-              ),
-            ),
-            const SizedBox(width: Space.m),
-            Switch(
-              value: on,
-              onChanged: onChanged,
-              activeThumbColor: c.bg,
-              activeTrackColor: c.coral,
-              inactiveThumbColor: c.textSoft,
-              inactiveTrackColor: c.bg,
-              trackOutlineColor: WidgetStatePropertyAll(
-                c.border.withValues(alpha: on ? 0 : 1),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

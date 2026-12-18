@@ -15,6 +15,7 @@ import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
 import 'tax_kind.dart';
+import 'tax_profile.dart';
 import 'wallet_type.dart';
 
 @immutable
@@ -2336,6 +2337,28 @@ class Ledger {
   Future<void> _setTaxItemDeleted(String id, DateTime? at) =>
       (db.update(db.taxItems)..where((i) => i.id.equals(id))).write(
         TaxItemsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// What the user said about themselves for [year]. Until then it is taken
+  /// from the closest other year, and null when there is none.
+  Stream<TaxProfile?> watchTaxProfile(int year) =>
+      (db.select(db.taxProfiles)
+            ..orderBy([
+              (p) => OrderingTerm.asc((p.year - Constant(year)).abs()),
+              (p) => OrderingTerm.asc(p.year),
+            ])
+            ..limit(1))
+          .watchSingleOrNull()
+          .map((row) {
+            if (row == null) return null;
+            final profile = TaxProfile.decode(row.answers);
+            return row.year == year ? profile : profile.forAnotherYear();
+          });
+
+  Future<void> setTaxProfile(int year, TaxProfile profile) => db
+      .into(db.taxProfiles)
+      .insertOnConflictUpdate(
+        TaxProfileRow(year: year, answers: profile.encode(), updatedAt: _now()),
       );
 
   // ------------------------------------------------------------ preferences

@@ -326,6 +326,20 @@ class TaxItems extends Table with Record {
   List<String> get customConstraints => ['CHECK (amount > 0)'];
 }
 
+/// What the user said about themselves for the tax of a year.
+@DataClassName('TaxProfileRow')
+class TaxProfiles extends Table {
+  /// The calendar year.
+  IntColumn get year => integer()();
+
+  /// A `TaxProfile` as JSON: nothing is ever looked up by what is in it.
+  TextColumn get answers => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {year};
+}
+
 /// Something to buy or to remember. What was bought becomes one entry, and
 /// then leaves the list.
 @DataClassName('ItemRow')
@@ -368,13 +382,14 @@ class Preferences extends Table {
     Assets,
     Goals,
     TaxItems,
+    TaxProfiles,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -423,6 +438,7 @@ class AppDatabase extends _$AppDatabase {
           );
         }
       },
+      from14To15: (m, schema) => m.createTable(schema.taxProfiles),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

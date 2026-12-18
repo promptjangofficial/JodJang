@@ -127,9 +127,13 @@ class RoundButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   final IconData icon;
+
+  /// On a card this should be the page.
+  final Color? color;
 
   /// Read out, and shown when held.
   final String label;
@@ -142,7 +146,7 @@ class RoundButton extends StatelessWidget {
     child: Press(
       label: label,
       style: PressStyle.wave,
-      color: context.colors.surface,
+      color: color ?? context.colors.surface,
       radius: 21,
       onTap: onTap,
       child: SizedBox.square(dimension: 42, child: Icon(icon, size: 21)),

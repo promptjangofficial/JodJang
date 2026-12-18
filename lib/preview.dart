@@ -21,6 +21,7 @@ import 'data/ledger.dart';
 import 'data/rhythm.dart';
 import 'data/seed.dart';
 import 'data/tax_kind.dart';
+import 'data/tax_profile.dart';
 import 'data/wallet_type.dart';
 import 'money/entry_kind.dart';
 import 'money/money.dart';
@@ -116,7 +117,13 @@ Future<void> _addTax(Ledger ledger) async {
       happenedAt: DateTime(now.year, 1, 18, 12),
     ),
   );
+  await ledger.setTaxProfile(
+    now.year,
+    const TaxProfile(children: 1, parents: 1),
+  );
   for (final (kind, baht) in [
+    (TaxKind.salary, 360000),
+    (TaxKind.rent, 96000),
     (TaxKind.withheld, 4200),
     (TaxKind.social, 10500),
   ]) {
@@ -125,7 +132,7 @@ Future<void> _addTax(Ledger ledger) async {
         kind: kind,
         amount: Money.baht(baht),
         year: now.year,
-        takenFrom: TaxKind.salary,
+        takenFrom: kind.isIncome ? null : TaxKind.salary,
       ),
     );
   }

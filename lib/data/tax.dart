@@ -5,6 +5,7 @@ import '../money/money.dart';
 import 'database.dart';
 import 'ledger.dart';
 import 'tax_kind.dart';
+import 'tax_profile.dart';
 
 /// The year whose rules were looked up last, see `docs/thai-tax-rules.md`.
 const taxRulesYear = 2026;
@@ -137,7 +138,14 @@ class TaxYear {
     required this.withheldItems,
   });
 
-  factory TaxYear.of(int year, List<Entry> all, List<TaxItemRow> items) {
+  /// [profile] says whether some of the income is free, which the limits
+  /// depend on.
+  factory TaxYear.of(
+    int year,
+    List<Entry> all,
+    List<TaxItemRow> items, {
+    TaxProfile profile = const TaxProfile(),
+  }) {
     final entries = <TaxKind, List<Entry>>{};
     final total = <TaxKind, int>{};
     void add(TaxKind kind, int satang) =>
@@ -162,13 +170,7 @@ class TaxYear {
       if (i.takenFrom case final from?) add(from, i.amount);
     }
 
-    var earned = 0;
-    for (final kind in TaxKind.incomes) {
-      // These two may be left out of the return, so no limit builds on them.
-      if (kind == TaxKind.interest || kind == TaxKind.dividends) continue;
-      earned += total[kind] ?? 0;
-    }
-    final limits = _limits(year, total, earned);
+    final limits = _limits(year, total, _taxed(total, profile));
     TaxLine line(TaxKind kind) => TaxLine(
       kind: kind,
       total: Money(total[kind] ?? 0),
@@ -217,15 +219,52 @@ class TaxYear {
   TaxLine? line(TaxKind kind) =>
       [...incomes, ...deductions].where((l) => l.kind == kind).firstOrNull;
 
+  /// The income the shares of the limits are taken of: what is taxed. Null
+  /// while there is none.
+  static int? _taxed(Map<TaxKind, int> total, TaxProfile profile) {
+    var all = 0;
+    var inReturn = 0;
+    for (final kind in TaxKind.incomes) {
+      final earned = total[kind] ?? 0;
+      // Interest and dividends too, even when they are left out of the return:
+      // the form asks for them just for these limits.
+      all += earned;
+      if (profile.includes(kind)) inReturn += earned;
+    }
+    if (all == 0) return null;
+    final salary = total[TaxKind.salary] ?? 0;
+    final provident = _least(
+      total[TaxKind.providentFund] ?? 0,
+      salary * 15 ~/ 100,
+    );
+    final funds = _least(
+      _least(
+        (total[TaxKind.stateFund] ?? 0) +
+            (provident > providentFirst ? provident - providentFirst : 0),
+        TaxGroup.retirement.most.satang,
+      ),
+      salary,
+    );
+    final free = profile.senior
+        ? _least(TaxProfile.seniorFree.satang, inReturn - funds)
+        : 0;
+    return all - funds - free;
+  }
+
+  /// Of a provident fund this much is an allowance. The rest comes off the
+  /// salary before its expenses.
+  static const providentFirst = 10000 * 100;
+
+  static int _least(int a, int b) => a < b ? a : b;
+
   /// The limit of each kind, and how much of [total] counts.
   static Map<TaxKind, ({Money? limit, Money? counts})> _limits(
     int year,
     Map<TaxKind, int> total,
-    int earned,
+    int? earned,
   ) {
     final wages = total[TaxKind.salary] ?? 0;
     final result = <TaxKind, ({Money? limit, Money? counts})>{};
-    int least(int a, int b) => a < b ? a : b;
 
     /// The limit of [kind] by itself, with its share of what was earned. While
     /// no income is written down, a share of it would only be wrong.
@@ -234,11 +273,11 @@ class TaxYear {
       if (rule == null) return 0;
       final most = rule.most?.satang;
       if (most == null) return null;
-      if (rule.ofIncome case final p? when earned > 0) {
-        return least(most, earned * p ~/ 100);
+      if (rule.ofIncome case final p? when earned != null) {
+        return _least(most, earned * p ~/ 100);
       }
-      if (rule.ofWages case final p? when wages > 0) {
-        return least(most, wages * p ~/ 100);
+      if (rule.ofWages case final p? when earned != null) {
+        return _least(most, wages * p ~/ 100);
       }
       return most;
     }
@@ -261,7 +300,7 @@ class TaxYear {
       switch (TaxGroup.of(kind)) {
         case TaxGroup.insurance:
           final left = TaxGroup.insurance.most.satang - insured;
-          counts = least(paid, least(limit!, left));
+          counts = _least(paid, _least(limit!, left));
           insured += counts;
         case TaxGroup.retirement:
           // Pension insurance first fills what life and health insurance left
@@ -269,15 +308,15 @@ class TaxYear {
           final spare = kind == TaxKind.pensionInsurance
               ? TaxGroup.insurance.most.satang - insured
               : 0;
-          final filled = least(paid, spare);
+          final filled = _least(paid, spare);
           insured += filled;
           final left = TaxGroup.retirement.most.satang - retired;
-          final rest = least(paid - filled, least(limit!, left));
+          final rest = _least(paid - filled, _least(limit!, left));
           retired += rest;
           counts = filled + rest;
           limit += spare;
         case null:
-          counts = limit == null ? paid : least(paid, limit);
+          counts = limit == null ? paid : _least(paid, limit);
       }
       result[kind] = (
         limit: limit == null ? null : Money(limit),

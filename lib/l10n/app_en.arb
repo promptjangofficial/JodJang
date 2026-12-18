@@ -1369,7 +1369,7 @@
       }
     }
   },
-  "taxFamily": "Allowances for yourself, your family and your parents are not here. The return asks for those. Income from abroad, land sales, payments for leaving a job and filing together with a spouse have rules of their own, which are not here either.",
+  "taxFamily": "Allowances for yourself and your family are under “About you”.",
   "taxNoIncome": "No income for tax in this year yet",
   "taxNoDeductions": "No deductions in this year yet. Tap the tax button while adding an entry, or let a whole category count.",
   "taxAdd": "Add by hand",
@@ -1398,5 +1398,154 @@
   "csvKind": "Type",
   "csvTotal": "Total",
   "csvLimit": "Limit",
-  "csvCounts": "Counts"
+  "csvCounts": "Counts",
+  "taxEstimate": "Tax for {year}",
+  "@taxEstimate": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "taxToPay": "Still to pay",
+  "taxBack": "Comes back",
+  "taxNothing": "Nothing to pay",
+  "taxOfWhich": "Tax {tax}, already paid {paid}",
+  "@taxOfWhich": {
+    "placeholders": {
+      "tax": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      }
+    }
+  },
+  "taxHow": "How it is worked out",
+  "taxSeeSteps": "See every step",
+  "taxAbout": "About you",
+  "taxAboutBody": "Family, age and expenses, which change the tax",
+  "taxAboutFirst": "Worked out for one person without family so far. Add yours here.",
+  "taxSenior": "65 or older, or with a disability card",
+  "taxSeniorBody": "The first ฿190,000 of income is free of tax.",
+  "taxSpouse": "Husband or wife without income",
+  "taxSpouseBody": "With a registered marriage.",
+  "taxSpouseLife": "Their life insurance",
+  "taxChildren": "Children",
+  "taxChildrenBody": "Under age, or up to 25 and studying",
+  "taxLaterChildren": "Second or later, born since 2018",
+  "taxLaterChildrenBody": "How many of these children",
+  "taxParents": "Parents you support",
+  "taxParentsBody": "60 or older, with no more than ฿30,000 of income. Those of a husband or wife without income too.",
+  "taxDisabled": "Disabled people you care for",
+  "taxDisabledBody": "With a disability card",
+  "taxInterestIn": "Put interest into the return",
+  "taxInterestInBody": "The 15% that was taken off then counts as paid. All interest has to go in.",
+  "taxHalfYear": "Paid with the half-year return",
+  "taxHalfYearBody": "ภ.ง.ด.94, due by 30 September for rent, professions, contracting and business.",
+  "taxExpenses": "Expenses",
+  "taxExpensesOf": "Expenses for {kind}",
+  "@taxExpensesOf": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "taxReal": "What was really spent",
+  "taxRealBody": "Needs a receipt for all of it.",
+  "taxRentBuilding": "Building or vehicle",
+  "taxRentFarm": "Farm land",
+  "taxRentLand": "Other land",
+  "taxRentOther": "Anything else",
+  "taxProfessionMost": "Law, engineering, architecture, accounting",
+  "taxProfessionMedicine": "Medicine, fine arts",
+  "taxBusinessListed": "Trade on the list",
+  "taxBusinessPerformer": "Performer",
+  "taxBusinessBody": "The 60% is for the 43 trades on the Revenue Department's list, buying and selling among them. Any other takes off what was really spent.",
+  "taxHalf": "50%, up to {amount}",
+  "@taxHalf": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxMore": "One more: {what}",
+  "@taxMore": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "taxLess": "One less: {what}",
+  "@taxLess": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "taxSeniorOff": "Free for 65 or older, or disabled",
+  "taxFundsOff": "Provident or state fund",
+  "taxSelf": "Yourself",
+  "taxSpouseRow": "Husband or wife",
+  "taxDonations": "Donations",
+  "taxLeft": "What is left",
+  "taxNet": "Net income",
+  "taxSteps": "Tax, step by step",
+  "taxStepsBody": "Only the part inside a step has its rate.",
+  "taxStepRange": "{from} to {to}",
+  "@taxStepRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "taxStepAbove": "Above {from}",
+  "@taxStepAbove": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "taxFree": "free",
+  "taxOtherWay": "The other way: 0.5%",
+  "taxOtherWayBody": "0.5% of {amount}, all income but the salary, before expenses and allowances.",
+  "@taxOtherWayBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxOtherCounts": "It is more than the steps, so this counts.",
+  "taxOtherSmall": "Up to {amount} it does not count.",
+  "@taxOtherSmall": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "taxOtherLess": "It is not more than the steps, so it does not count.",
+  "taxResult": "Result",
+  "taxTotal": "Tax",
+  "taxMustFile": "With this income a return has to be handed in, with tax to pay or not.",
+  "taxNeedNotFile": "With this income no return has to be handed in. It is still the way to get tax back.",
+  "taxLeftOut": "{kinds}: not part of this, the tax taken off when it arrived is the final one.",
+  "@taxLeftOut": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "taxOnlyEstimate": "An estimate from what is written down here. The Revenue Department's return decides. Not worked out: income from abroad, land sales, payments for leaving a job, tax credit for dividends, and filing together with a husband or wife."
 }
