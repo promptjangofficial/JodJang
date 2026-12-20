@@ -121,7 +121,7 @@ Started on 2026-12-20 with real slips from BAAC Mobile, Krungthai NEXT, K PLUS, 
 
 - [x] P3-1 Collect real slips and write down what each contains
 - [x] P3-2 Pictures on any entry: added from the photo picker, seen large, taken off with undo
-- [ ] P3-3 Pictures in the backup: the file becomes a zip, and the old ones can still be restored
+- [x] P3-3 Pictures in the backup: the file becomes a zip, and the old ones can still be restored
 - [ ] P3-4 Receive slips, one or several, from the share sheet and the photo picker; they wait behind the app lock
 - [ ] P3-5 Read the slip QR: bank, reference, checksum, and say so when it is no slip
 - [ ] P3-6 Read amount, fee and date offline. On PaoTang, which has no QR, the amount is what was paid after the share of the government, and price, share and paid must fit together

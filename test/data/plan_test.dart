@@ -202,7 +202,7 @@ void main() {
     expect(await ledger.watchPlans().first, isEmpty);
     expect((await entries()).length, 1);
     // A backup has the payment, without the plan it belonged to.
-    final file = jsonDecode(utf8.decode(await Backup.write(db))) as Map;
+    final file = jsonDecode(utf8.decode((await Backup.write(db)).data)) as Map;
     expect((file['entries'] as List).single['planId'], isNull);
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
@@ -217,7 +217,7 @@ void main() {
     await ledger.payPiece(p, piece(p, noon, 'Phone 1/10'));
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    await Backup.read(await Backup.write(db)).restoreTo(other);
+    await Backup.read((await Backup.write(db)).data).restoreTo(other);
     final back = (await Ledger(other).watchPlans().first).single;
     expect(back.row, (await plan()).row);
     final paid = await Ledger(other)
@@ -356,8 +356,9 @@ void main() {
     await phone(downFrom: null);
     final p = await plan();
     await ledger.payExtra(p, pay(p, const Money.baht(3000)), keepMonths: true);
-    final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    final file = jsonDecode(
+      utf8.decode((await Backup.write(db)).data),
+    ) as Map<String, Object?>;
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     await Backup.read(utf8.encode(jsonEncode(file))).restoreTo(other);
@@ -588,7 +589,7 @@ void main() {
         await loan();
         final other = AppDatabase(NativeDatabase.memory());
         addTearDown(other.close);
-        await Backup.read(await Backup.write(db)).restoreTo(other);
+        await Backup.read((await Backup.write(db)).data).restoreTo(other);
         final back = (await Ledger(other).watchPlans().first).single;
         expect(back.row.kind, PlanKind.personal);
         final came = (await Ledger(

@@ -129,6 +129,30 @@ void main() {
     );
   });
 
+  test('files are found and moved in, also over the same ones', () async {
+    final temp = await Directory.systemTemp.createTemp('attachments');
+    addTearDown(() => temp.delete(recursive: true));
+    final from = await Directory('${temp.path}/from').create();
+    final files = _Files(Directory('${temp.path}/not there yet'));
+    expect(await files.among({'a', 'b'}), isEmpty);
+    await File('${from.path}/a').writeAsString('first');
+    await files.take(from, {'a'});
+    await File('${from.path}/a').writeAsString('second');
+    await files.take(from, {'a'});
+    final file = File('${files.at.path}/a');
+    await file.setLastModified(DateTime(2020));
+    expect(await files.among({'a', 'b'}), {'a'});
+    // Tidying up must not take it before it is used.
+    await files.tidy(ledger);
+    expect(file.existsSync(), isTrue);
+    expect(File('${files.at.path}/a').readAsStringSync(), 'second');
+    expect(from.listSync(), isEmpty);
+    await expectLater(
+      files.take(from, {'b'}),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
+
   test('tidying up without a folder is no problem', () async {
     await const AttachmentFiles().tidy(ledger);
     await _Files(Directory('/nowhere/at all')).tidy(ledger);

@@ -6,11 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import kotlin.concurrent.thread
 
 /**
@@ -20,7 +23,7 @@ import kotlin.concurrent.thread
  */
 class MainActivity : FlutterActivity() {
     private var waiting: MethodChannel.Result? = null
-    private var toSave: ByteArray? = null
+    private var toSave: ((OutputStream) -> Unit)? = null
     private var reminders: MethodChannel? = null
     private var asking: MethodChannel.Result? = null
     private var adding: MethodChannel? = null
@@ -28,6 +31,12 @@ class MainActivity : FlutterActivity() {
     /** The button of the widget that was tapped, until the app asks for it. */
     private var toAdd: String? = null
     private val lock = DeviceLock(this)
+
+    /**
+     * The pictures of a backup until they are used. Not in the cache: files
+     * from there count as cache for Android wherever they are moved.
+     */
+    private val unpacked by lazy { File(filesDir, "restore") }
     private val attachments = Attachments(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +49,8 @@ class MainActivity : FlutterActivity() {
             else -> intent.getStringExtra(AddWidget.KIND)
         }
         super.onCreate(savedInstanceState)
+        // Left behind if the app was closed in the middle of restoring.
+        if (unpacked.exists()) unpacked.deleteRecursively()
     }
 
     /** Android may start the app again while it asks for the PIN, see DeviceLock.kt. */
@@ -58,7 +69,12 @@ class MainActivity : FlutterActivity() {
                 }
                 when (call.method) {
                     "save" -> {
-                        toSave = call.argument<ByteArray>("bytes")
+                        val bytes = call.argument<ByteArray>("bytes")!!
+                        val folder = call.argument<String>("folder")?.let(::File)
+                        val files = call.argument<List<String>>("files")
+                        toSave = { out ->
+                            if (files == null) out.write(bytes) else BackupFile.write(out, bytes, folder, files)
+                        }
                         pick(SAVE, result, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             type = call.argument<String>("type")
                             putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
@@ -170,7 +186,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         val result = waiting ?: return
-        val bytes = toSave
+        val save = toSave
         waiting = null
         toSave = null
         val uri = data?.data
@@ -180,28 +196,38 @@ class MainActivity : FlutterActivity() {
         }
         thread {
             try {
-                val answer: Any = if (requestCode == SAVE) write(uri, bytes!!) else read(uri)
+                val answer: Any = if (requestCode == SAVE) write(uri, save!!) else read(uri)
                 runOnUiThread { result.success(answer) }
+            } catch (e: BackupFile.NoRoom) {
+                runOnUiThread { result.error("space", e.message, null) }
             } catch (e: Exception) {
                 runOnUiThread { result.error("file", e.message, null) }
             }
         }
     }
 
-    private fun write(uri: Uri, bytes: ByteArray): Boolean {
-        // "wt" empties a file that is being replaced by a shorter one.
-        val out = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No file")
-        out.use { it.write(bytes) }
+    private fun write(uri: Uri, save: (OutputStream) -> Unit): Boolean {
+        try {
+            // "wt" empties a file that is being replaced by a shorter one.
+            val out = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No file")
+            out.use(save)
+        } catch (e: Exception) {
+            // Half a file would look like a good one.
+            try {
+                DocumentsContract.deleteDocument(contentResolver, uri)
+            } catch (_: Exception) {
+                // Not every place lets the app delete it.
+            }
+            throw e
+        }
         return true
     }
 
-    private fun read(uri: Uri): ByteArray {
+    /** The data of a backup, and where its pictures are until they are used. */
+    private fun read(uri: Uri): Map<String, Any> {
         val input = contentResolver.openInputStream(uri) ?: throw IOException("No file")
-        return input.use { stream ->
-            val bytes = stream.readUpTo(LARGEST + 1)
-            if (bytes.size > LARGEST) throw IOException("File is too large")
-            bytes
-        }
+        val opened = input.use { BackupFile.read(it, unpacked, LARGEST) }
+        return mapOf("data" to opened.data, "folder" to unpacked.path, "files" to opened.files)
     }
 
     private companion object {

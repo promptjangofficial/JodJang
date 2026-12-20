@@ -20,6 +20,34 @@ class AttachmentFiles {
   /// Where they are. Null for nowhere.
   Future<Directory?> folder() async => null;
 
+  /// Which of [files] are here. They are as good as new afterwards, so that
+  /// [tidy] leaves them alone until they are used.
+  Future<Set<String>> among(Set<String> files) async {
+    final folder = await this.folder();
+    final here = <String>{};
+    for (final f in files) {
+      if (folder == null) break;
+      try {
+        await File('${folder.path}/$f').setLastModified(DateTime.now());
+        here.add(f);
+      } on FileSystemException {
+        continue;
+      }
+    }
+    return here;
+  }
+
+  /// Moves [files] here from another folder of the app.
+  Future<void> take(Directory from, Set<String> files) async {
+    final folder = await this.folder();
+    if (folder == null || files.isEmpty) return;
+    await folder.create(recursive: true);
+    for (final f in files) {
+      // Also over the same one, which makes it new again for [tidy].
+      await File('${from.path}/$f').rename('${folder.path}/$f');
+    }
+  }
+
   /// How long a file nobody needs is left alone: its entry may not be saved
   /// yet, or deleting it may still be taken back.
   static const grace = Duration(days: 1);

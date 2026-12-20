@@ -88,7 +88,7 @@ void main() {
   ];
 
   test('a backup brings everything back on another device', () async {
-    final bytes = await Backup.write(db);
+    final bytes = (await Backup.write(db)).data;
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     await Ledger(other).addEntry(
@@ -106,8 +106,71 @@ void main() {
     expect(await summary(Ledger(other)), await summary(ledger));
   });
 
+  group('pictures', () {
+    Future<String> entry(List<String> files) => ledger.addEntry(
+      EntryDraft(
+        kind: EntryKind.expense,
+        amount: const Money.baht(35),
+        walletId: 'seed-cash',
+        happenedAt: DateTime(2026, 12, 20),
+        attachments: [for (final f in files) (file: f, hash: 'hash of $f')],
+      ),
+    );
+
+    test('come back with their entry, in their order', () async {
+      final id = await entry(['c.webp', 'a.webp', 'b.webp']);
+      final rows = await ledger.watchAttachments(id).first;
+      final gone = await entry(['of-a-deleted-entry.webp']);
+      await ledger.deleteEntry(gone);
+      final taken = await entry(['taken-off.webp']);
+      await ledger.deleteAttachment(
+        (await ledger.watchAttachments(taken).first).single.id,
+      );
+
+      final written = await Backup.write(db);
+      expect(written.files, ['c.webp', 'a.webp', 'b.webp']);
+      final backup = Backup.read(written.data);
+      expect(backup.files, {'c.webp', 'a.webp', 'b.webp'});
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await backup.restoreTo(other);
+      expect(await Ledger(other).watchAttachments(id).first, rows);
+
+      await backup.restoreTo(db, missing: {'a.webp'});
+      expect(
+        [for (final a in await ledger.watchAttachments(id).first) a.file],
+        ['c.webp', 'b.webp'],
+      );
+    });
+
+    test('from before pictures there are none', () async {
+      final id = await entry(['a.webp']);
+      final file =
+          jsonDecode(utf8.decode((await Backup.write(db)).data))
+                as Map<String, Object?>
+            ..['version'] = 14
+            ..remove('attachments');
+      final backup = Backup.read(utf8.encode(jsonEncode(file)));
+      expect(backup.files, isEmpty);
+      await backup.restoreTo(db);
+      expect(await ledger.watchAttachments(id).first, isEmpty);
+    });
+
+    test('with a name that leads somewhere else are refused', () async {
+      await entry(['a.webp']);
+      final text = utf8.decode((await Backup.write(db)).data);
+      for (final name in ['../a.webp', 'b/a.webp', 'a.db', '.webp', '']) {
+        expect(
+          () => Backup.read(utf8.encode(text.replaceFirst('a.webp', name))),
+          throwsA(isA<NotABackup>()),
+          reason: name,
+        );
+      }
+    });
+  });
+
   test('a backup made under the old name Onyx can be restored', () async {
-    final text = utf8.decode(await Backup.write(db));
+    final text = utf8.decode((await Backup.write(db)).data);
     final old = text.replaceFirst('"app": "jodjang"', '"app": "onyx"');
     expect(old, isNot(text));
     final other = AppDatabase(NativeDatabase.memory());
@@ -124,7 +187,7 @@ void main() {
       (5, <String>[]),
     ]) {
       final file = jsonDecode(
-        utf8.decode(await Backup.write(db)),
+        utf8.decode((await Backup.write(db)).data),
       ) as Map<String, Object?>;
       file['version'] = version;
       missing.forEach(file.remove);
@@ -162,8 +225,9 @@ void main() {
   });
 
   test('plans in a backup from before loans are things bought', () async {
-    final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    final file = jsonDecode(
+      utf8.decode((await Backup.write(db)).data),
+    ) as Map<String, Object?>;
     expect([
       for (final p in file['plans']! as List<Object?>) (p! as Map)['kind'],
     ], containsAll(['purchase', 'vehicle', 'student']));
@@ -187,7 +251,7 @@ void main() {
       ('remindDays', -1),
     ]) {
       final file = jsonDecode(
-        utf8.decode(await Backup.write(db)),
+        utf8.decode((await Backup.write(db)).data),
       ) as Map<String, Object?>;
       ((file['wallets']! as List<Object?>).last! as Map)[key] = value;
       expect(
@@ -221,7 +285,8 @@ void main() {
 
   test('a backup from before things were kept has none', () async {
     final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
+        jsonDecode(utf8.decode((await Backup.write(db)).data))
+              as Map<String, Object?>
           ..['version'] = 10
           ..remove('assets')
           ..remove('goals');
@@ -239,7 +304,7 @@ void main() {
       ('value', 0),
     ]) {
       final file = jsonDecode(
-        utf8.decode(await Backup.write(db)),
+        utf8.decode((await Backup.write(db)).data),
       ) as Map<String, Object?>;
       ((file['assets']! as List<Object?>).first! as Map<String, Object?>)[key] =
           value;
@@ -253,7 +318,8 @@ void main() {
 
   test('a backup from before tax marks the ready-made categories', () async {
     final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>
+        jsonDecode(utf8.decode((await Backup.write(db)).data))
+              as Map<String, Object?>
           ..['version'] = 12
           ..remove('taxItems')
           ..remove('taxProfiles');
@@ -282,7 +348,7 @@ void main() {
       (g) => g.walletId != null,
     );
     await ledger.mergeWallet(goal.walletId!, 'seed-cash');
-    await Backup.read(await Backup.write(db)).restoreTo(db);
+    await Backup.read((await Backup.write(db)).data).restoreTo(db);
     final back = (await ledger.watchGoals().first).firstWhere(
       (g) => g.id == goal.id,
     );
@@ -292,8 +358,9 @@ void main() {
 
   test('a damaged backup changes nothing', () async {
     final before = await summary(ledger);
-    final file =
-        jsonDecode(utf8.decode(await Backup.write(db))) as Map<String, Object?>;
+    final file = jsonDecode(
+      utf8.decode((await Backup.write(db)).data),
+    ) as Map<String, Object?>;
     ((file['entries']! as List<Object?>).last!
             as Map<String, Object?>)['walletId'] =
         'missing';

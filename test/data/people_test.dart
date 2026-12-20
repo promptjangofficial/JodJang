@@ -172,7 +172,7 @@ void main() {
     await move(gone, PersonMove.borrow, const Money.baht(50));
     await ledger.deletePerson(gone);
 
-    final bytes = await Backup.write(db);
+    final bytes = (await Backup.write(db)).data;
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     await Backup.read(bytes).restoreTo(other);

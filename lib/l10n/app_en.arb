@@ -83,7 +83,7 @@
   "licenses": "Licenses",
   "licensesBody": "© 2026 PromptJang. All rights reserved. The fonts and open source code in the app are listed here too.",
   "backupSave": "Save a backup",
-  "backupSaveBody": "Everything in one file. Keep a copy somewhere other than this device. Anyone who opens it can read it.",
+  "backupSaveBody": "Everything in one file, pictures too. Keep a copy somewhere other than this device. Anyone who opens it can read it.",
   "backupRestore": "Restore a backup",
   "backupRestoreBody": "Replaces everything in the app with what is in the file.",
   "csvSave": "Export to a spreadsheet",
@@ -1569,5 +1569,31 @@
   "removePicture": "Remove picture",
   "pictureRemoved": "Picture removed",
   "pictureFailed": "A picture could not be read.",
-  "withPictures": "With pictures"
+  "withPictures": "With pictures",
+  "restoreBodyPictures": "The file has {entries} entries, {wallets} wallets and {pictures, plural, =1{1 picture} other{{pictures} pictures}}. What is in the app now will be gone.",
+  "@restoreBodyPictures": {
+    "placeholders": {
+      "entries": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "wallets": {
+        "type": "int"
+      },
+      "pictures": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "restoreMissing": "{missing, plural, =1{1 picture is} other{{missing} pictures are}} missing from the file or damaged. The entries themselves are complete.",
+  "@restoreMissing": {
+    "placeholders": {
+      "missing": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "restoreNoRoom": "There is not enough space on this device for the pictures. Nothing was changed."
 }

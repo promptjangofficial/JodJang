@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show DatabaseConnection, Value;
@@ -192,8 +193,20 @@ class FakeAttachments extends AttachmentFiles {
       (file: '${_made + i}.webp', hash: 'hash ${_made++ + i}'),
   ];
 
+  /// The files that are there, and those that were moved in.
+  final Set<String> here = {};
+  final List<String> taken = [];
+
   @override
   Future<Picked> pick() async => waiting?.future ?? next;
+
+  @override
+  Future<Set<String>> among(Set<String> files) async =>
+      files.intersection(here);
+
+  @override
+  Future<void> take(Directory from, Set<String> files) async =>
+      taken.addAll(files);
 }
 
 /// A home screen with the widget on it.
@@ -3338,6 +3351,109 @@ void main() {
         expect(find.byType(AttachmentPage), findsOneWidget);
       });
     }
+  });
+
+  group('a backup', () {
+    const channel = MethodChannel('jodjang/files');
+    late List<MethodCall> calls;
+
+    /// Answers instead of Android.
+    void answer(WidgetTester tester, Future<Object?> Function(MethodCall) how) {
+      calls = [];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) {
+        calls.add(call);
+        return how(call);
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+    }
+
+    Future<Ledger> start(WidgetTester tester, FakeAttachments files) async {
+      final ledger = await open(
+        tester,
+        phone,
+        samples: true,
+        attachments: files,
+      );
+      final id = (await entries(tester, ledger)).first.id;
+      await read(
+        tester,
+        ledger.addAttachments(id, [
+          for (final f in ['a', 'b', 'c']) (file: '$f.webp', hash: f),
+        ]),
+      );
+      await tap(tester, find.text('Settings').last);
+      await tap(tester, find.text('Backup').first);
+      return ledger;
+    }
+
+    Future<int> count(WidgetTester tester, Ledger ledger) async => (await read(
+      tester,
+      ledger.db.select(ledger.db.attachments).get(),
+    )).length;
+
+    /// Lets the database work, which takes real time.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('is saved with its pictures and brings them back', (
+      tester,
+    ) async {
+      final files = FakeAttachments()..here.add('b.webp');
+      answer(tester, (_) async => true);
+      final ledger = await start(tester, files);
+      await tap(tester, find.text('Save a backup'));
+      await settle(tester);
+      expect(find.text('File saved'), findsWidgets);
+      final saved = calls.single.arguments as Map;
+      expect(saved['name'], endsWith('.zip'));
+      expect(saved['files'], ['a.webp', 'b.webp', 'c.webp']);
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+
+      // One is in the file, one only here, and one is nowhere.
+      answer(
+        tester,
+        (_) async => {
+          'data': saved['bytes'],
+          'folder': '/nowhere/restore',
+          'files': ['a.webp', 'other.webp'],
+        },
+      );
+      await tap(tester, find.text('Restore a backup'));
+      await settle(tester);
+      expect(find.textContaining('and 2 pictures.'), findsOneWidget);
+      expect(find.textContaining('1 picture is missing'), findsOneWidget);
+      expect(files.taken, isEmpty);
+      await tap(tester, find.text('Replace'));
+      await settle(tester);
+      expect(find.text('Backup restored'), findsWidgets);
+      expect(files.taken, ['a.webp']);
+      expect(await count(tester, ledger), 2);
+    });
+
+    testWidgets('that does not fit on the device changes nothing', (
+      tester,
+    ) async {
+      answer(tester, (_) => throw PlatformException(code: 'space'));
+      final ledger = await start(tester, FakeAttachments());
+      await tap(tester, find.text('Restore a backup'));
+      await settle(tester);
+      expect(find.textContaining('not enough space'), findsWidgets);
+      expect(await count(tester, ledger), 3);
+    });
   });
 
   testWidgets('everything works with animation off', (tester) async {

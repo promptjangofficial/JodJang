@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import '../../ui/card.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
 import '../../ui/toast.dart';
+import '../attachments/attachment_files.dart';
 import 'files.dart';
 
 class BackupTab extends ConsumerStatefulWidget {
@@ -36,19 +39,9 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     }
   }
 
-  Future<void> _save(
-    Strings s,
-    String name,
-    String type,
-    Future<Uint8List> Function() make,
-  ) async {
+  Future<void> _save(Strings s, Future<bool> Function() save) async {
     try {
-      final saved = await Files.save(
-        name: name,
-        type: type,
-        bytes: await make(),
-      );
-      if (saved) showToast(s.fileSaved);
+      if (await save()) showToast(s.fileSaved);
     } on Object {
       showToast(s.fileFailed);
     }
@@ -62,51 +55,76 @@ class _BackupTabState extends ConsumerState<BackupTab> {
 
   Future<void> _saveBackup(Strings s) {
     final db = ref.read(ledgerProvider).db;
-    return _save(
-      s,
-      'jodjang-backup-$_date.json',
-      'application/json',
-      () => Backup.write(db),
-    );
+    final attachments = ref.read(attachmentFilesProvider);
+    return _save(s, () async {
+      final backup = await Backup.write(db);
+      return Files.saveBackup(
+        name: 'jodjang-backup-$_date.zip',
+        data: backup.data,
+        folder: await attachments.folder(),
+        files: backup.files,
+      );
+    });
   }
 
   Future<void> _saveCsv(Strings s) {
     final db = ref.read(ledgerProvider).db;
     return _save(
       s,
-      'jodjang-$_date.csv',
-      'text/csv',
-      () => writeCsv(
-        db,
-        header: [
-          s.csvDate,
-          s.csvTime,
-          s.walletType,
-          s.csvAmount,
-          s.csvWallet,
-          s.toWallet,
-          s.csvCategory,
-          s.note,
-        ],
-        kind: s.kind,
-        wallet: s.wallet,
-        category: s.category,
+      () async => Files.save(
+        name: 'jodjang-$_date.csv',
+        type: 'text/csv',
+        bytes: await writeCsv(
+          db,
+          header: [
+            s.csvDate,
+            s.csvTime,
+            s.walletType,
+            s.csvAmount,
+            s.csvWallet,
+            s.toWallet,
+            s.csvCategory,
+            s.note,
+          ],
+          kind: s.kind,
+          wallet: s.wallet,
+          category: s.category,
+        ),
       ),
     );
   }
 
   Future<void> _restore(Strings s) async {
     final db = ref.read(ledgerProvider).db;
+    final attachments = ref.read(attachmentFilesProvider);
+    OpenedBackup? opened;
     try {
-      final bytes = await Files.open();
-      if (bytes == null) return;
-      final backup = Backup.read(bytes);
+      opened = await Files.openBackup();
+      if (opened == null) return;
+      final backup = Backup.read(opened.data);
+      final inside = backup.files.intersection(opened.files);
+      final outside = backup.files.difference(inside);
+      // What the file lacks may still be on this device.
+      final missing = outside.difference(await attachments.among(outside));
+      final pictures = backup.files.length - missing.length;
       if (!mounted) return;
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(s.restoreTitle),
-          content: Text(s.restoreBody(backup.entryCount, backup.walletCount)),
+          content: Text(
+            [
+              if (pictures == 0)
+                s.restoreBody(backup.entryCount, backup.walletCount)
+              else
+                s.restoreBodyPictures(
+                  backup.entryCount,
+                  backup.walletCount,
+                  pictures,
+                ),
+              if (missing.isNotEmpty) s.restoreMissing(missing.length),
+            ].join('\n\n'),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -123,12 +141,19 @@ class _BackupTabState extends ConsumerState<BackupTab> {
         ),
       );
       if (sure != true) return;
-      await backup.restoreTo(db);
+      await attachments.take(opened.folder, inside);
+      await backup.restoreTo(db, missing: missing);
       showToast(s.restored);
     } on BackupTooNew {
       showToast(s.restoreTooNew);
+    } on PlatformException catch (e) {
+      showToast(e.code == 'space' ? s.restoreNoRoom : s.restoreNotBackup);
+    } on FileSystemException {
+      showToast(s.restoreNoRoom);
     } on Object {
       showToast(s.restoreNotBackup);
+    } finally {
+      opened?.folder.delete(recursive: true).ignore();
     }
   }
 

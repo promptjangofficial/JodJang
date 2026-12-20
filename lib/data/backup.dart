@@ -43,6 +43,7 @@ class Backup {
     this._goals,
     this._taxItems,
     this._taxProfiles,
+    this._attachments,
   );
 
   final List<WalletRow> _wallets;
@@ -57,6 +58,7 @@ class Backup {
   final List<GoalRow> _goals;
   final List<TaxItemRow> _taxItems;
   final List<TaxProfileRow> _taxProfiles;
+  final List<AttachmentRow> _attachments;
 
   static const _app = 'jodjang';
 
@@ -68,14 +70,20 @@ class Backup {
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
   /// 11 things the user owns, 12 goals, 13 what counts for tax,
-  /// 14 what the user said about themselves for it.
-  static const _version = 14;
+  /// 14 what the user said about themselves for it, 15 pictures.
+  static const _version = 15;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
 
-  /// Everything the user has entered. Deleted entries are left out.
-  static Future<Uint8List> write(AppDatabase db) => db.transaction(() async {
+  /// The files of the pictures that belong to it.
+  Set<String> get files => {for (final a in _attachments) a.file};
+
+  /// Everything the user has entered. Deleted entries are left out. Of the
+  /// pictures it only says which files they are: those have to be kept with it.
+  static Future<({Uint8List data, List<String> files})> write(
+    AppDatabase db,
+  ) => db.transaction(() async {
     final wallets = await (db.select(
       db.wallets,
     )..where((w) => w.deletedAt.isNull())).get();
@@ -110,6 +118,15 @@ class Backup {
       db.taxItems,
     )..where((i) => i.deletedAt.isNull())).get();
     final taxProfiles = await db.select(db.taxProfiles).get();
+    final entryIds = {for (final e in entries) e.id};
+    final attachments = [
+      for (final a
+          in await (db.select(db.attachments)
+                ..where((a) => a.deletedAt.isNull())
+                ..orderBy([(a) => OrderingTerm.asc(a.rowId)]))
+              .get())
+        if (entryIds.contains(a.entryId)) a,
+    ];
     final walletIds = {for (final w in wallets) w.id};
     // What was paid for a deleted plan is still money that went out, and the
     // same for a person.
@@ -284,8 +301,21 @@ class Backup {
             'updatedAt': p.updatedAt.millisecondsSinceEpoch,
           },
       ],
+      'attachments': [
+        for (final a in attachments)
+          {
+            'id': a.id,
+            'entryId': a.entryId,
+            'file': a.file,
+            'hash': a.hash,
+            ..._times(a.createdAt, a.updatedAt),
+          },
+      ],
     });
-    return utf8.encode(text);
+    return (
+      data: utf8.encode(text),
+      files: {for (final a in attachments) a.file}.toList(),
+    );
   });
 
   static Map<String, int> _times(DateTime created, DateTime updated) => {
@@ -513,6 +543,22 @@ class Backup {
                   updatedAt: _time(m['updatedAt']),
                 ),
               ),
+        version < 15
+            ? const []
+            : list(
+                'attachments',
+                (m) => AttachmentRow(
+                  id: m['id']! as String,
+                  entryId: m['entryId']! as String,
+                  file: switch (m['file']! as String) {
+                    final file when _file.hasMatch(file) => file,
+                    _ => throw const NotABackup(),
+                  },
+                  hash: m['hash']! as String,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
       );
     } on BackupTooNew {
       rethrow;
@@ -521,6 +567,9 @@ class Backup {
       throw const NotABackup();
     }
   }
+
+  /// The names the app gives to pictures. Nothing that leads out of a folder.
+  static final _file = RegExp(r'^[0-9A-Za-z-]+\.webp$');
 
   /// The terms a plan had before, which end where its terms now begin.
   static String _earlier(Object? json, int fromPiece) {
@@ -552,9 +601,12 @@ class Backup {
   static DateTime _time(Object? ms) =>
       DateTime.fromMillisecondsSinceEpoch(ms! as int);
 
-  /// Replaces what is in [db]. When anything does not fit, nothing changes
-  /// and [NotABackup] is thrown.
-  Future<void> restoreTo(AppDatabase db) async {
+  /// Replaces what is in [db], without the pictures whose files are [missing].
+  /// When anything does not fit, nothing changes and [NotABackup] is thrown.
+  Future<void> restoreTo(
+    AppDatabase db, {
+    Set<String> missing = const {},
+  }) async {
     if (_wallets.isEmpty) throw const NotABackup();
     try {
       await db.transaction(() async {
@@ -581,6 +633,10 @@ class Backup {
           b.insertAll(db.taxItems, _taxItems);
           b.insertAll(db.taxProfiles, _taxProfiles);
           b.insertAll(db.entries, _entries);
+          b.insertAll(db.attachments, [
+            for (final a in _attachments)
+              if (!missing.contains(a.file)) a,
+          ]);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);
           b.insertAll(db.listItems, _items);

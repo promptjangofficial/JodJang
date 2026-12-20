@@ -646,7 +646,7 @@ void main() {
       final before = await everything();
       final other = AppDatabase(NativeDatabase.memory());
       addTearDown(other.close);
-      await Backup.read(await Backup.write(ledger.db)).restoreTo(other);
+      await Backup.read((await Backup.write(ledger.db)).data).restoreTo(other);
       ledger = Ledger(other);
       expect(await everything(), before);
     });
@@ -811,7 +811,7 @@ void main() {
       final before = await everything();
       final other = AppDatabase(NativeDatabase.memory());
       addTearDown(other.close);
-      await Backup.read(await Backup.write(ledger.db)).restoreTo(other);
+      await Backup.read((await Backup.write(ledger.db)).data).restoreTo(other);
       ledger = Ledger(other);
       expect(await everything(), before);
     });
