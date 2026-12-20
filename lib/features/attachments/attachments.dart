@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -95,11 +96,15 @@ class AttachmentStrip extends StatelessWidget {
   const AttachmentStrip({
     super.key,
     required this.files,
+    this.note,
     this.onRemove,
     this.edge = Space.m,
   });
 
   final List<String> files;
+
+  /// Something to say beside one of them.
+  final ({String of, Widget text})? note;
 
   /// Gets the file. Not its place, which can change while it is looked at.
   /// Null when they can only be looked at.
@@ -119,31 +124,53 @@ class AttachmentStrip extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Space.s),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: ChipLine(
-          edge: edge,
-          children: [
-            for (final (i, file) in files.indexed)
-              Press(
-                key: ValueKey(file),
-                label: s.pictureOf(i + 1, files.length),
-                style: PressStyle.marks,
-                radius: Corner.s,
-                color: context.colors.surface,
-                onTap: () => showAttachments(
-                  context,
-                  files: files,
-                  at: i,
-                  onRemove: onRemove,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Corner.s),
-                  child: SizedBox.square(
-                    dimension: _size,
-                    child: _Picture(file, width: _size),
+        child: LayoutBuilder(
+          builder: (context, box) => ChipLine(
+            edge: edge,
+            children: [
+              for (final (i, file) in files.indexed) ...[
+                Press(
+                  key: ValueKey(file),
+                  label: s.pictureOf(i + 1, files.length),
+                  style: PressStyle.marks,
+                  radius: Corner.s,
+                  color: context.colors.surface,
+                  onTap: () => showAttachments(
+                    context,
+                    files: files,
+                    at: i,
+                    onRemove: onRemove,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Corner.s),
+                    child: SizedBox.square(
+                      dimension: _size,
+                      child: _Picture(file, width: _size),
+                    ),
                   ),
                 ),
-              ),
-          ],
+                if (note case (:final of, :final text) when of == file)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: _size,
+                      // The rest of the line, up to the next picture.
+                      maxWidth: math.max(
+                        0,
+                        box.maxWidth -
+                            2 * edge -
+                            (_size + Space.s) * math.min(files.length, 2),
+                      ),
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: text,
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
       ),
     );

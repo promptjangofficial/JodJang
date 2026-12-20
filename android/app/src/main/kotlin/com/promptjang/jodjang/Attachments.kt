@@ -25,6 +25,7 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import zxingcpp.BarcodeReader
 
 /**
  * Lets the user pick pictures and keeps a smaller copy of each in the app's
@@ -39,6 +40,20 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
 
     /** One after another: a large photo takes a lot of memory. */
     private val worker = Executors.newSingleThreadExecutor()
+
+    private val reader by lazy {
+        BarcodeReader(
+            BarcodeReader.Options(
+                formats = setOf(BarcodeReader.Format.QR_CODE),
+                tryHarder = true,
+                tryRotate = true,
+                tryInvert = true,
+                tryDownscale = true,
+                // As it is, not made nicer to read.
+                textMode = BarcodeReader.TextMode.PLAIN,
+            ),
+        )
+    }
 
     /** Slips that were shared or picked, until the app asks for them. */
     private val slips = ArrayDeque<Uri>()
@@ -58,6 +73,7 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
             "pick" -> pick(folder, result, slips = false)
             "pickSlips" -> pick(folder, result, slips = true)
             "nextSlip" -> nextSlip(folder, result)
+            "codes" -> codes(File(folder, File(call.argument<String>("file")!!).name), result)
             else -> result.notImplemented()
         }
     }
@@ -112,6 +128,26 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
         // Other apps answer as they like.
         null
     } ?: emptyMap()
+
+    /** What the QR codes on a picture say. A damaged or missing picture has none. */
+    private fun codes(file: File, result: MethodChannel.Result) = worker.execute {
+        val texts = try {
+            val picture = BitmapFactory.decodeFile(file.path) ?: throw IOException("No picture")
+            try {
+                reader.read(picture).mapNotNull { it.text }
+            } finally {
+                picture.recycle()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        } catch (_: OutOfMemoryError) {
+            emptyList()
+        } catch (_: LinkageError) {
+            // A kind of processor the library was not built for.
+            emptyList()
+        }
+        answer { result.success(texts) }
+    }
 
     private fun answer(then: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed) then() }
 

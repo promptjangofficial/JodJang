@@ -40,6 +40,7 @@ import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/repeats/repeats.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/slips/slip_note.dart';
 import 'package:jodjang/features/slips/slips.dart';
 import 'package:jodjang/features/tax/tax_profile_editor.dart';
 import 'package:jodjang/features/tax/tax_tag.dart';
@@ -198,6 +199,13 @@ class FakeAttachments extends AttachmentFiles {
   final List<String?> shared = [];
   List<String?> picks = const [];
   VoidCallback? _onSlips;
+
+  /// What the QR codes say, by the name of the slip.
+  final Map<String, List<String>> qr = {};
+
+  @override
+  Future<List<String>> codes(String file) async =>
+      qr[file.replaceAll('.webp', '')] ?? const [];
 
   Future<void> share(WidgetTester tester, List<String?> names) async {
     shared.addAll(names);
@@ -3507,6 +3515,91 @@ void main() {
       lock.answer = LockAnswer.yes;
       await tap(tester, find.text('Unlock'));
       expect(find.byType(SlipQueue), findsOneWidget);
+    });
+
+    for (final (name, size) in [
+      ('phone', phone),
+      ('small phone', const Size(320, 600)),
+      ('tablet', tablet),
+    ]) {
+      testWidgets('say who sent them, or that they are none, on a $name', (
+        tester,
+      ) async {
+        final files = FakeAttachments()
+          ..qr.addAll({
+            'bank': [
+              '0041000600000101030060220C20261220123456789015102TH91043029',
+            ],
+            'changed': [
+              '0041000600000101030060220C20251220123456789015102TH91043029',
+            ],
+            'asks': [
+              '00020101021129370016A000000677010111011300668000000005303764'
+                  '5802TH63046547',
+            ],
+            'true': [
+              '00490002010102010203P2P03141234567890123404082012202691042B20',
+            ],
+            'new bank': ['0023000600000101030990202X15102TH91040D7C'],
+            'link': ['https://example.com'],
+          });
+        await open(tester, size, attachments: files);
+        await files.share(tester, [
+          'bank',
+          'changed',
+          'asks',
+          'true',
+          'new bank',
+          'link',
+          'none',
+        ]);
+        Future<void> next() => tap(tester, find.byTooltip('Later'));
+        expect(find.text('Krungthai'), findsOneWidget);
+        expect(find.text('Ref. C2026122012345678901'), findsOneWidget);
+        await next();
+        expect(find.textContaining('may not be a real slip'), findsOneWidget);
+        await next();
+        expect(find.textContaining('asks for money'), findsOneWidget);
+        await next();
+        expect(find.text('Ref. 12345678901234'), findsOneWidget);
+        await next();
+        expect(find.text('Bank 099'), findsOneWidget);
+        await next();
+        expect(find.textContaining('not that of a slip'), findsOneWidget);
+        await next();
+        // True App and PaoTang have none, and that is fine.
+        expect(find.text('Slip 7/7'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(SlipNote),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
+      });
+    }
+
+    testWidgets('say it beside their own picture, also with large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final files = FakeAttachments()
+        ..qr['a'] = [
+          '0041000600000101030060220C20261220123456789015102TH91043029',
+        ];
+      await open(tester, const Size(320, 900), attachments: files);
+      await files.share(tester, ['a']);
+      files.give(2);
+      await tester.ensureVisible(find.byType(AttachButton));
+      await tap(tester, find.byType(AttachButton));
+      final note = tester.getRect(find.byType(SlipNote));
+      final own = find.bySemanticsLabel('Picture 1 of 3');
+      final next = find.bySemanticsLabel('Picture 2 of 3');
+      expect(tester.getRect(own).right, lessThan(note.left));
+      expect(note.right, lessThan(tester.getRect(next).left));
+      // Adding one can be seen.
+      expect(tester.getRect(next).right, lessThanOrEqualTo(320));
     });
 
     testWidgets('are not skipped by tapping twice', (tester) async {

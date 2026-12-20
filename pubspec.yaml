@@ -33,6 +33,7 @@ flutter:
     - assets/fonts/Mitr-OFL.txt
     - assets/fonts/Prompt-OFL.txt
     - assets/fonts/MaterialIcons-LICENSE.txt
+    - assets/licenses/zxing-cpp-LICENSE.txt
   fonts:
     - family: Mitr
       fonts:

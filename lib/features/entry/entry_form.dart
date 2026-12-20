@@ -29,6 +29,7 @@ import '../list/list.dart';
 import '../people/split_form.dart';
 import '../repeats/confirm.dart';
 import '../settings/settings.dart';
+import '../slips/slip_note.dart';
 import '../tax/tax_tag.dart';
 import 'amount_input.dart';
 import 'entry_parts.dart';
@@ -608,7 +609,14 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       null => [for (final a in _attached) a.file],
     };
     final strip = widget.entry == null
-        ? AttachmentStrip(files: attached, onRemove: _detach)
+        ? AttachmentStrip(
+            files: attached,
+            note: switch (widget.slip?.file) {
+              final file? => (of: file, text: SlipNote(file)),
+              null => null,
+            },
+            onRemove: _detach,
+          )
         : EntryAttachments(widget.entry!.row.id);
     final keypad = Keypad(
       keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),

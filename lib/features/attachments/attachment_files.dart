@@ -26,6 +26,10 @@ class AttachmentFiles {
   /// could not be read.
   Future<({NewSlip? slip})?> nextSlip() async => null;
 
+  /// What the QR codes on [file] say. Empty when there are none, or when it
+  /// could not be read.
+  Future<List<String>> codes(String file) async => const [];
+
   /// [then] is called when slips are shared while the app is open.
   void onSlips(VoidCallback? then) {}
 
@@ -111,6 +115,19 @@ class AndroidAttachmentFiles extends AttachmentFiles {
   @override
   Future<bool> pickSlips() async =>
       await _channel.invokeMethod<bool>('pickSlips', {'folder': name}) ?? false;
+
+  @override
+  Future<List<String>> codes(String file) async {
+    try {
+      return await _channel.invokeListMethod<String>('codes', {
+            'folder': name,
+            'file': file,
+          }) ??
+          const [];
+    } on PlatformException {
+      return const [];
+    }
+  }
 
   @override
   Future<({NewSlip? slip})?> nextSlip() async {

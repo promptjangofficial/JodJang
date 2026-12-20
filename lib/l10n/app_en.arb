@@ -1619,5 +1619,29 @@
       }
     }
   },
-  "slipsWaitingBody": "Tap to go on."
+  "slipsWaitingBody": "Tap to go on.",
+  "bankName": "{code, select, b002{Bangkok Bank} b004{KBank} b006{Krungthai} b011{ttb} b014{SCB} b020{Standard Chartered} b022{CIMB Thai} b024{UOB} b025{Krungsri} b030{GSB} b033{GH Bank} b034{BAAC} b066{Islamic Bank} b067{TISCO} b069{Kiatnakin Phatra} b070{ICBC} b071{Thai Credit} b073{LH Bank} b076{ttb} other{Bank {number}}}",
+  "@bankName": {
+    "description": "The code is b and the three digits of the bank, the number only the digits.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "trueMoney": "TrueMoney",
+  "slipReference": "Ref. {reference}",
+  "@slipReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "slipAsks": "This QR asks for money. It is not a slip.",
+  "slipBroken": "The code in this QR is wrong. It may not be a real slip.",
+  "slipOther": "The QR here is not that of a slip."
 }

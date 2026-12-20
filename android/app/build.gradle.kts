@@ -72,6 +72,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // Reads the QR of slips. Only the library itself (@aar): what it brings in
+    // is for reading from a camera. From 3.2.0 on it wants compileSdk 37.
+    implementation("io.github.zxing-cpp:android:3.1.1@aar")
+}
+
 flutter {
     source = "../.."
 }

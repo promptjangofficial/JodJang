@@ -21,11 +21,15 @@ K PLUS was tried with one slip only. PaoTang was looked at later and works diffe
 It is made of parts: two digits for which part, two for its length, then the value. `00` holds more parts, `51` is the country and `91` the checksum, CRC-16 with 0x1021 and 0xFFFF at the start, over everything up to and including `9104`. All 117 were right. The letters in it can be small or large.
 
 - **Bank slip:** `00` has `00` = `000001`, `01` = the bank that sent it, `02` = the reference. BAAC is 034, Krungthai 006, Kasikorn 004.
-- **TrueMoney to a person:** `00` has `00` = `01`, `01` = `01`, `02` = `P2P`, `03` = the reference, `04` = the date. There is no `51`.
-- **TrueMoney to a shop:** like a bank slip, with bank **025, Krungsri**. So the bank in the QR does not say which wallet paid.
+- **TrueMoney to a person:** `00` has `00` = `01`, `01` = `01`, `02` = `P2P`, `03` = the reference, `04` = the date as ddmmyyyy, not Buddhist. There is no `51`.
+- **TrueMoney to a shop:** like a bank slip, with bank **025, Krungsri**. So the bank in the QR does not say which wallet paid. All 18 references began with `APF`, which the app takes for TrueMoney; there was no slip of Krungsri's own app to compare.
 - **No slip:** a QR to receive money starts with `00` = `01` on its own and ends with `63`. Two such pictures lay among the slips.
 
 The QR **never has the amount**. That comes from the text.
+
+A right checksum means the QR was read well, not that the money was sent: only the bank can say that, and the app asks nobody.
+
+The copy the app keeps (WebP, quality 80, at most 1280 wide) reads the same as the original, on all 174 pictures. So a slip is read again whenever it is shown.
 
 ## The text
 
@@ -67,7 +71,7 @@ A bill paid in True App with TrueMoney can have a slip in both. The True App num
 
 | | License | Adds | Checked |
 |---|---|---|---|
-| [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) 3.2.2, Maven Central | Apache 2.0 | 0.8 MB for arm64 | no permissions, 16 KB pages. Brings in `camera-core`, which has to be left out |
+| [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) 3.1.1, Maven Central | Apache 2.0 | 1.7 MB for arm64 | no permissions, 16 KB pages. Brings in `camera-core`, which is left out. From 3.2.0 on it is half as large but wants compileSdk 37 |
 | [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) 4.9.0, JitPack | Apache 2.0 | 7.5 MB for arm64 | no permissions, 16 KB pages |
 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), Thai and English | Apache 2.0 | 5.2 MB | |
 
