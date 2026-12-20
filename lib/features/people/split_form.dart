@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/parrot_stage.dart';
+import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../data/split.dart';
@@ -23,6 +24,7 @@ import '../../ui/toast.dart';
 import '../attachments/attachments.dart';
 import '../entry/entry_parts.dart';
 import '../settings/settings.dart';
+import '../slips/slip_reading.dart';
 import 'person_editor.dart';
 
 /// Shares a bill with people. What is filled in already comes from the entry
@@ -35,7 +37,7 @@ Future<void> showSplit(
   String? walletId,
   DateTime? at,
   List<NewAttachment> attachments = const [],
-  String? slipId,
+  SlipRow? slip,
   String? personId,
   VoidCallback? onSaved,
 }) => showPanel<void>(
@@ -47,7 +49,7 @@ Future<void> showSplit(
     walletId: walletId,
     at: at,
     attachments: attachments,
-    slipId: slipId,
+    slip: slip,
     personId: personId,
     onSaved: onSaved,
   ),
@@ -62,7 +64,7 @@ class SplitForm extends ConsumerStatefulWidget {
     this.walletId,
     this.at,
     this.attachments = const [],
-    this.slipId,
+    this.slip,
     this.personId,
     this.onSaved,
   });
@@ -77,7 +79,7 @@ class SplitForm extends ConsumerStatefulWidget {
   final List<NewAttachment> attachments;
 
   /// The slip the bill is from.
-  final String? slipId;
+  final SlipRow? slip;
   final String? personId;
   final VoidCallback? onSaved;
 
@@ -202,7 +204,8 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     final stage = ParrotStage.maybeOf(context);
     final names = _names;
     final what = _note.text.trim();
-    final slip = widget.slipId;
+    final slip = widget.slip?.id;
+    final source = sourceOf(ref, widget.slip, widget.attachments);
     String name(String id) => names[id] ?? '';
     final drafts = split.drafts(
       walletId: walletId,
@@ -228,7 +231,11 @@ class _SplitFormState extends ConsumerState<SplitForm> {
       showToast(s.saveFailed);
       return;
     }
-    if (split.paidBy == null) unawaited(settings.setLastWallet(walletId));
+    VoidCallback? forget;
+    if (split.paidBy == null) {
+      unawaited(settings.setLastWallet(walletId));
+      forget = settings.rememberSlipWallet(source, walletId);
+    }
     if (!mounted) return;
     Navigator.pop(context);
     widget.onSaved?.call();
@@ -236,9 +243,13 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     showToast(
       '${s.saved}  ${baht(context, split.total)}',
       action: s.undo,
-      onAction: () => slip == null
-          ? ledger.deleteEntries(ids)
-          : ledger.unfileSlip(slip, ids),
+      onAction: () {
+        forget?.call();
+        (slip == null
+                ? ledger.deleteEntries(ids)
+                : ledger.unfileSlip(slip, ids))
+            .ignore();
+      },
     );
   }
 

@@ -3692,8 +3692,17 @@ void main() {
             '0041000600000101030060220C20261220123456789015102TH91043029',
           ]
           ..words['a'] = {ReadingWay.lines: slipText('1.00', fee: '5.00')};
-        await open(tester, Size(320, height), attachments: files);
+        final ledger = await open(
+          tester,
+          Size(320, height),
+          attachments: files,
+        );
+        await read(
+          tester,
+          ledger.addWallet(name: 'Other', type: WalletType.bank),
+        );
         await files.share(tester, ['a']);
+        expect(find.textContaining('Check the wallet'), findsOneWidget);
         expect(find.text('With a fee of ฿5'), findsOneWidget);
         expect(saveKey.hitTestable(), findsOneWidget, reason: '$height');
         await tester.pumpWidget(const SizedBox());
@@ -3713,6 +3722,236 @@ void main() {
       await tap(tester, saveKey.last);
       final made = await entries(tester, ledger);
       expect(made.single.happenedAt.year, lessThan(2050));
+    });
+
+    const krungthai =
+        '0041000600000101030060220C20261220123456789015102TH91043029';
+    const hint = 'Check the wallet. Next time it is picked for you.';
+    Finder chosenWallet(String name) => find.byWidgetPredicate(
+      (w) => w is ChoiceTile && w.label == name && w.selected,
+    );
+    Future<List<String>> walletsOf(WidgetTester tester, Ledger ledger) async =>
+        [for (final e in (await entries(tester, ledger)).reversed) e.walletId];
+    Future<List<String>> addWallets(WidgetTester tester, Ledger ledger) async {
+      final ids = <String>[];
+      for (var i = 1; i < 8; i++) {
+        ids.add(
+          (await read(
+            tester,
+            ledger.addWallet(name: 'Pocket $i', type: WalletType.bank),
+          )),
+        );
+      }
+      await tester.pumpAndSettle();
+      return ids;
+    }
+
+    testWidgets('remember the wallet for each kind of slip', (tester) async {
+      final files = FakeAttachments()
+        ..qr.addAll({
+          for (final name in ['a', 'c', 'd']) name: [krungthai],
+        })
+        ..words['PaoTang_b'] = {ReadingWay.lines: slipText('20.00')}
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')}
+        ..words['c'] = {ReadingWay.lines: slipText('30.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      final ids = await addWallets(tester, ledger);
+      await files.share(tester, ['a', 'PaoTang_b', 'c', 'none']);
+      expect(find.text(hint), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Pocket 7').last);
+      await tap(tester, saveKey.last);
+      // Of another kind, so it is asked again.
+      expect(find.text(hint), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Cash').last);
+      await tap(tester, saveKey.last);
+      expect(find.text(hint), findsNothing);
+      expect(chosenWallet('Pocket 7'), findsOneWidget);
+      // It is at the far end, and has to be seen.
+      expect(chosenWallet('Pocket 7').hitTestable(), findsOneWidget);
+      await tap(tester, saveKey.last);
+      // Nothing tells where the last one is from.
+      expect(find.text(hint), findsNothing);
+      await type(tester, '4');
+      await tap(tester, saveKey.last);
+      expect(await walletsOf(tester, ledger), [
+        ids.last,
+        'seed-cash',
+        ids.last,
+        ids.last,
+      ]);
+
+      // Once it is hidden, it is asked again.
+      await read(tester, ledger.setWalletHidden(ids.last, hidden: true));
+      await files.share(tester, ['d']);
+      expect(find.text(hint), findsOneWidget);
+      expect(chosenWallet('Pocket 7'), findsNothing);
+    });
+
+    testWidgets('leave a wallet alone that was picked meanwhile', (
+      tester,
+    ) async {
+      final slow = Completer<void>();
+      final files = FakeAttachments()
+        ..slow['a'] = slow
+        ..words['a'] = {ReadingWay.lines: 'truemoney\n${slipText('10.00')}'};
+      final ledger = await open(
+        tester,
+        phone,
+        attachments: files,
+        saved: {'slipWallet.trueMoney': 'seed-cash'},
+      );
+      final ids = await addWallets(tester, ledger);
+      await files.share(tester, ['a']);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Pocket 2').last);
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(chosenWallet('Pocket 2'), findsOneWidget);
+      await tap(tester, saveKey.last);
+      expect(await walletsOf(tester, ledger), [ids[1]]);
+      expect(
+        (await read(tester, ledger.preferences()))['slipWallet.trueMoney'],
+        ids[1],
+      );
+    });
+
+    testWidgets('show the wallet once it is known', (tester) async {
+      final slow = Completer<void>();
+      final files = FakeAttachments()
+        ..slow['a'] = slow
+        ..words['a'] = {ReadingWay.lines: 'truemoney\n${slipText('10.00')}'};
+      final ledger = await open(tester, phone, attachments: files);
+      final ids = await addWallets(tester, ledger);
+      await read(tester, ledger.setPreference('x', 'y'));
+      await files.share(tester, ['a']);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Pocket 7').last);
+      slow.complete();
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey.last);
+      final again = Completer<void>();
+      files
+        ..slow['b'] = again
+        ..words['b'] = files.words['a']!;
+      // The last entry was in another one.
+      await tap(tester, addButton.first);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Cash').last);
+      await type(tester, '1');
+      await tap(tester, saveKey.last);
+      await files.share(tester, ['b']);
+      expect(chosenWallet('Cash'), findsWidgets);
+      again.complete();
+      await tester.pumpAndSettle();
+      expect(chosenWallet('Pocket 7').hitTestable(), findsOneWidget);
+      await tap(tester, saveKey.last);
+      expect(
+        (await walletsOf(tester, ledger)).where((w) => w == ids.last),
+        hasLength(2),
+      );
+    });
+
+    testWidgets('forget the wallet again with undo', (tester) async {
+      final files = FakeAttachments()
+        ..qr['a'] = [krungthai]
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')};
+      final ledger = await open(
+        tester,
+        phone,
+        attachments: files,
+        saved: {'slipWallet.006': 'seed-cash'},
+      );
+      await addWallets(tester, ledger);
+      await files.share(tester, ['a']);
+      expect(chosenWallet('Cash').hitTestable(), findsOneWidget);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Pocket 1').last);
+      await tap(tester, saveKey.last);
+      Future<String?> remembered() async =>
+          (await read(tester, ledger.preferences()))['slipWallet.006'];
+      expect(await remembered(), isNot('seed-cash'));
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await remembered(), 'seed-cash');
+      expect(await waiting(tester, ledger), ['a']);
+    });
+
+    testWidgets('remember the wallet of a bill shared before it was read', (
+      tester,
+    ) async {
+      final slow = Completer<void>();
+      final files = FakeAttachments()
+        ..slow['a'] = slow
+        ..words['a'] = {ReadingWay.lines: 'truemoney\n${slipText('10.00')}'};
+      final ledger = await open(tester, phone, attachments: files);
+      await read(tester, ledger.addPerson('Ann'));
+      await files.share(tester, ['a']);
+      await type(tester, '90');
+      await tap(tester, find.byTooltip('Split'));
+      slow.complete();
+      await tester.pumpAndSettle();
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, find.text('Save').last);
+      Future<String?> remembered() async =>
+          (await read(tester, ledger.preferences()))['slipWallet.trueMoney'];
+      expect(await remembered(), 'seed-cash');
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await remembered(), isNull);
+    });
+
+    testWidgets('do not say where an income went', (tester) async {
+      final files = FakeAttachments()..qr['b'] = [krungthai];
+      final ledger = await open(tester, phone, attachments: files);
+      final ids = await addWallets(tester, ledger);
+      await files.share(tester, ['b']);
+      expect(find.text(hint), findsOneWidget);
+      await tap(tester, find.text('Income').last);
+      expect(find.text(hint), findsNothing);
+      await tap(tester, find.text('Expense').last);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Pocket 1').last);
+      await type(tester, '5');
+      await tap(tester, saveKey.last);
+      // The last entry was in another one.
+      await tap(tester, addButton.first);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'Cash').last);
+      await type(tester, '1');
+      await tap(tester, saveKey.last);
+      files.qr['c'] = [krungthai];
+      await files.share(tester, ['c']);
+      expect(chosenWallet('Pocket 1'), findsOneWidget);
+      await tap(tester, find.text('Income').last);
+      expect(chosenWallet('Pocket 1'), findsNothing);
+      await tap(tester, find.text('Transfer').last);
+      expect(chosenWallet('Pocket 1'), findsOneWidget);
+      await type(tester, '2');
+      await tap(tester, saveKey.last);
+      final made = await entries(tester, ledger);
+      expect(made.first.walletId, ids.first);
+      expect(made.first.toWalletId, 'seed-cash');
+    });
+
+    testWidgets('do not remember where an income went', (tester) async {
+      final files = FakeAttachments()..qr['a'] = [krungthai];
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a']);
+      await tap(tester, find.text('Income').last);
+      await type(tester, '5');
+      await tap(tester, saveKey.last);
+      expect(await entries(tester, ledger), hasLength(1));
+      expect(
+        (await read(tester, ledger.preferences())).keys,
+        isNot(contains('slipWallet.006')),
+      );
+    });
+
+    testWidgets('remember the wallet of a shared bill', (tester) async {
+      final files = FakeAttachments()..qr['a'] = [krungthai];
+      final ledger = await open(tester, phone, attachments: files);
+      await read(tester, ledger.addPerson('Ann'));
+      await files.share(tester, ['a']);
+      await type(tester, '90');
+      await tap(tester, find.byTooltip('Split'));
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, find.text('Save').last);
+      expect(
+        (await read(tester, ledger.preferences()))['slipWallet.006'],
+        'seed-cash',
+      );
     });
 
     testWidgets('are not skipped by tapping twice', (tester) async {

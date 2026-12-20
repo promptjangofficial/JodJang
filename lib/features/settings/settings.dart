@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/slip_source.dart';
 import '../../state/providers.dart';
 import '../home/home_layout.dart';
 
@@ -20,6 +21,7 @@ class Settings {
   static const _lock = 'lock';
   static const _hideAmounts = 'hideAmounts';
   static const _home = 'home';
+  static const _slipWallet = 'slipWallet.';
 
   /// Null follows the device.
   Locale? get locale => switch (saved[_language]) {
@@ -40,6 +42,10 @@ class Settings {
 
   /// The wallet of the last new entry, offered first for the next one.
   String? get lastWallet => saved[_lastWallet];
+
+  /// The wallet that the last slip from [source] was paid from. It may be gone
+  /// by now.
+  String? slipWallet(SlipSource source) => saved['$_slipWallet${source.key}'];
 
   /// Whether the app asks for the screen lock of the device.
   bool get lock => saved[_lock] == 'yes';
@@ -78,6 +84,20 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setStarted() => _set(Settings._started, 'yes');
 
   Future<void> setLastWallet(String id) => _set(Settings._lastWallet, id);
+
+  /// Remembers where a slip was paid from. Returns what takes that back, or
+  /// null when nothing changed.
+  VoidCallback? rememberSlipWallet(SlipSource? source, String id) {
+    if (source == null) return null;
+    final before = state.slipWallet(source);
+    if (before == id) return null;
+    final key = '${Settings._slipWallet}${source.key}';
+    _set(key, id).ignore();
+    return () {
+      // Not what a later slip said.
+      if (state.slipWallet(source) == id) _set(key, before).ignore();
+    };
+  }
 
   Future<void> setLock(bool on) => _set(Settings._lock, on ? 'yes' : null);
 

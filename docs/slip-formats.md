@@ -69,6 +69,17 @@ Looked at the same day with 40 more real pictures, of payments where the governm
 - **Three amounts**, often without decimals: the price (ค่าสินค้า/บริการ), the share of the government (สิทธิ…, with a minus) and what was paid (จำนวนเงินที่ชำระ). **Only what was paid is an expense.**
 - Price − share = paid, so the three check each other. They fitted on 30 of 40 as long as บาท had to be readable behind the number, which is often read as `un` or `บยาท`. Going by the label alone they fit on all 40. An amount that does not fit is left to the user.
 
+## Which wallet it was paid from
+
+`lib/data/slip_source.dart` tells only the bank or app, and the user's wallet for it is remembered from the last such slip. In this order:
+
+1. a name that starts with `PaoTang_`
+2. the QR: TrueMoney as above, else the number of the bank
+3. a name that starts with `TMN_`, which is TrueMoney
+4. the words. TrueMoney and Krungthai have their name in the first two lines. Further down it can be who got the money. True App says `Payment Method`, which was TrueMoney on all 9. PaoTang has `G-Wallet` together with a share or a price.
+
+It was right on all 172 slips, and the two QRs to receive money give nothing. A bank slip without a QR gives nothing either, other than one of Krungthai. Two accounts at the same bank cannot be told apart.
+
 ## One payment, two slips
 
 A bill paid in True App with TrueMoney can have a slip in both. The True App number is `20` and 18 digits; the TrueMoney order number (หมายเลขการสั่งซื้อ) is `T0` and the same 18. Seen on the one payment that had both.

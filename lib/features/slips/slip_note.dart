@@ -11,9 +11,12 @@ import 'slip_reading.dart';
 /// Beside the picture of a slip: who sent the money and the reference, or that
 /// it is no slip. Then how far reading it is.
 class SlipNote extends ConsumerWidget {
-  const SlipNote(this.slip, {super.key});
+  const SlipNote(this.slip, {super.key, this.first = false});
 
   final SlipRow slip;
+
+  /// Whether it is the first one of its kind, see `Settings.slipWallet`.
+  final bool first;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -78,6 +81,8 @@ class SlipNote extends ConsumerWidget {
             liveRegion: true,
             child: Text(s.slipFee(baht(context, fee)), style: small),
           ),
+        if (first)
+          Semantics(liveRegion: true, child: Text(s.slipWallet, style: small)),
         if (!reading.done) Text(s.slipReading, style: small),
       ],
     );

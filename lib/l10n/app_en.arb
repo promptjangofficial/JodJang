@@ -1646,6 +1646,7 @@
   "slipOther": "The QR here is not that of a slip.",
   "slipReading": "Reading the amount…",
   "slipNoAmount": "The amount could not be read.",
+  "slipWallet": "Check the wallet. Next time it is picked for you.",
   "slipFee": "With a fee of {amount}",
   "@slipFee": {
     "placeholders": {

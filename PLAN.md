@@ -125,7 +125,7 @@ Started on 2026-12-20 with real slips from BAAC Mobile, Krungthai NEXT, K PLUS, 
 - [x] P3-4 Receive slips, one or several, from the share sheet and the photo picker; they wait behind the app lock
 - [x] P3-5 Read the slip QR: bank, reference, checksum, and say so when it is no slip
 - [x] P3-6 Read amount, fee and date offline, and fill them in. On PaoTang, which has no QR, the amount is what was paid after the share of the government, and price, share and paid must fit together
-- [ ] P3-7 Confirm screen: the entry form filled in with the slip attached, one after another when there are several. It remembers which wallet each kind of slip was paid from
+- [x] P3-7 Confirm screen: the entry form filled in with the slip attached, one after another when there are several. It remembers which wallet each kind of slip was paid from
 - [ ] P3-8 Warn about duplicates: the same picture, the same reference, a True App bill that is also in TrueMoney, or the same amount at the same time
 
 ## Phase 4: Credit and debt

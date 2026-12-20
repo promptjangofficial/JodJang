@@ -11,7 +11,7 @@ import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/goal.dart';
 import '../../data/ledger.dart';
-import '../../data/slip_text.dart';
+import '../../data/slip_source.dart';
 import '../../data/tax.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
@@ -134,6 +134,14 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   bool _typed = false;
   bool _picked = false;
 
+  /// The wallet that slips like this one are paid from. Only offered: what the
+  /// user picks is in [_wallet].
+  String? _paidFrom;
+
+  /// Whether it is the first slip of its kind, so that the wallet has to be
+  /// picked.
+  bool _firstOfKind = false;
+
   /// The pictures of a new entry. One that is saved already has its own, and
   /// those change at once.
   late List<NewAttachment> _attached = [
@@ -198,7 +206,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     if (widget.slip case final slip?) {
       ref.listenManual(
         slipReadingProvider(slip),
-        (_, reading) => _fill(reading.value?.text),
+        (_, reading) => _fill(reading.value),
         fireImmediately: true,
       );
     }
@@ -215,20 +223,28 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   }
 
   /// Writes down what the slip says.
-  void _fill(SlipText? text) {
-    if (text == null || _saving) return;
+  void _fill(SlipReading? reading) {
+    if (reading == null || _saving) return;
     // The picture was taken off meanwhile.
     if (!_attached.any((a) => a.file == widget.slip?.file)) return;
+    final text = reading.text;
     final amount = _typed ? null : text.amount;
     final at = _picked ? null : text.at;
-    if (amount == null && at == null) return;
     setState(() {
+      if (reading.source case final source?) {
+        final wallets = ref.read(walletsProvider);
+        final last = ref.read(settingsProvider).slipWallet(source);
+        _paidFrom = wallets.any((w) => w.id == last) ? last : null;
+        _firstOfKind = reading.done && _paidFrom == null && wallets.length > 1;
+      }
       if (amount != null) {
         _amount = AmountInput.of(amount).plusFee(text.fee);
       }
       if (at != null) _when = at;
     });
   }
+
+  SlipSource? get _source => sourceOf(ref, widget.slip, _attached);
 
   void _type(AmountInput amount) => setState(() {
     _typed = true;
@@ -319,12 +335,18 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         ];
         final wish = _buys ? widget.goal : null;
         final slip = widget.slip;
+        final source = _source;
         final id = wish != null
             ? await ledger.buyGoal(wish.id, draft)
             : bought.isEmpty
             ? await ledger.addEntry(draft)
             : await ledger.buyItems(bought, draft);
         unawaited(settings.setLastWallet(from));
+        // With an income it is where the money went, and the slip says where
+        // it came from.
+        final forget = _kind == EntryKind.income
+            ? null
+            : settings.rememberSlipWallet(source, from);
         // The money is written down already; the parrot only shows it.
         stage?.carry(
           from: _kind == EntryKind.income ? null : from,
@@ -338,13 +360,17 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         showToast(
           '${s.saved}  $amount',
           action: s.undo,
-          onAction: () => slip != null
-              ? ledger.unfileSlip(slip.id, [id])
-              : wish != null
-              ? ledger.unbuyGoal(wish.id, id)
-              : bought.isEmpty
-              ? ledger.deleteEntry(id)
-              : ledger.unbuyItems(bought, id),
+          onAction: () {
+            forget?.call();
+            (slip != null
+                    ? ledger.unfileSlip(slip.id, [id])
+                    : wish != null
+                    ? ledger.unbuyGoal(wish.id, id)
+                    : bought.isEmpty
+                    ? ledger.deleteEntry(id)
+                    : ledger.unbuyItems(bought, id))
+                .ignore();
+          },
         );
       }
     } on Object {
@@ -450,7 +476,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       walletId: wallet,
       at: _when,
       attachments: _attached,
-      slipId: widget.slip?.id,
+      slip: widget.slip,
       onSaved: () {
         if (!mounted) return;
         if (widget.slip != null) return widget.onDone?.call();
@@ -540,7 +566,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final wallets = _wallets;
     final (:from, :to) = pickWallets(
       wallets,
-      from: _wallet,
+      from:
+          _wallet ??
+          // With an income the slip is that of whoever sent it. And where a
+          // transfer goes may be picked already.
+          (_kind == EntryKind.income || _paidFrom == _toWallet
+              ? null
+              : _paidFrom),
       to: _toWallet,
       otherwise: ref.read(settingsProvider).lastWallet,
     );
@@ -659,7 +691,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         ? AttachmentStrip(
             files: attached,
             note: switch (widget.slip) {
-              final slip? => (of: slip.file, text: SlipNote(slip)),
+              final slip? => (
+                of: slip.file,
+                text: SlipNote(
+                  slip,
+                  first: _firstOfKind && _kind != EntryKind.income,
+                ),
+              ),
               null => null,
             },
             onRemove: _detach,

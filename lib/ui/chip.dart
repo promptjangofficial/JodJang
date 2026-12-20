@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../art/pictures.dart';
 import '../theme/tokens.dart';
+import 'effects.dart';
 import 'press.dart';
 
 /// One choice out of a few. The chosen one is filled with the main colour.
@@ -67,7 +69,7 @@ class ChoiceTile extends StatelessWidget {
 }
 
 /// Chips in one line that scrolls sideways when they do not fit. Opens with
-/// the chosen one in sight.
+/// the chosen one in sight, and brings another one there when it is chosen.
 class ChipLine extends StatefulWidget {
   const ChipLine({super.key, required this.children, this.edge = Space.m});
 
@@ -82,22 +84,55 @@ class ChipLine extends StatefulWidget {
 
 class _ChipLineState extends State<ChipLine> {
   final _line = ScrollController();
-  final _chosen = GlobalKey();
 
-  /// The one chosen at first. The key stays there, or what a chip is in the
-  /// middle of would move to another one.
-  late final int _first;
+  /// One for each place, not for each chip, so that all keep what they are in
+  /// the middle of when another one is chosen.
+  final _places = <GlobalKey>[];
+
+  static int _chosen(ChipLine line) =>
+      line.children.indexWhere((c) => c is ChoiceTile && c.selected);
 
   @override
   void initState() {
     super.initState();
-    _first = widget.children.indexWhere((c) => c is ChoiceTile && c.selected);
+    _show(_chosen(widget), always: true);
+  }
+
+  @override
+  void didUpdateWidget(ChipLine old) {
+    super.didUpdateWidget(old);
+    final now = _chosen(widget);
+    if (now != _chosen(old)) _show(now);
+  }
+
+  /// Scrolls to chip [i] when it is not all in sight.
+  void _show(int i, {bool always = false}) {
+    if (i < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chip = _chosen.currentContext?.findRenderObject();
+      if (!mounted || !_line.hasClients || i != _chosen(widget)) return;
+      final chip = _places[i].currentContext?.findRenderObject();
+      if (chip == null) return;
       // Only this line: the page around it stays where it is.
-      if (chip != null && _line.hasClients) {
-        _line.position.ensureVisible(chip, alignment: 0.5).ignore();
+      final at = _line.position;
+      if (always) {
+        at.ensureVisible(chip, alignment: 0.5).ignore();
+        return;
       }
+      final view = RenderAbstractViewport.of(chip);
+      if (view.getOffsetToReveal(chip, 1).offset <= at.pixels &&
+          view.getOffsetToReveal(chip, 0).offset >= at.pixels) {
+        // It may still be on the way to the one before.
+        if (at.isScrollingNotifier.value) at.jumpTo(at.pixels);
+        return;
+      }
+      at
+          .ensureVisible(
+            chip,
+            alignment: 0.5,
+            duration: Effects.span(context, Motion.move),
+            curve: Motion.curve,
+          )
+          .ignore();
     });
   }
 
@@ -109,6 +144,9 @@ class _ChipLineState extends State<ChipLine> {
 
   @override
   Widget build(BuildContext context) {
+    while (_places.length < widget.children.length) {
+      _places.add(GlobalKey());
+    }
     return SingleChildScrollView(
       controller: _line,
       scrollDirection: Axis.horizontal,
@@ -117,9 +155,8 @@ class _ChipLineState extends State<ChipLine> {
         children: [
           for (final (i, child) in widget.children.indexed)
             Padding(
-              key: i == _first ? _chosen : null,
               padding: EdgeInsets.only(left: i == 0 ? 0 : Space.s),
-              child: child,
+              child: KeyedSubtree(key: _places[i], child: child),
             ),
         ],
       ),
