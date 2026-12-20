@@ -76,6 +76,9 @@ dependencies {
     // Reads the QR of slips. Only the library itself (@aar): what it brings in
     // is for reading from a camera. From 3.2.0 on it wants compileSdk 37.
     implementation("io.github.zxing-cpp:android:3.1.1@aar")
+
+    // Reads the text of slips, with the models in assets/tessdata.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0@aar")
 }
 
 flutter {

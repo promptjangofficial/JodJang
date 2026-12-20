@@ -8,6 +8,19 @@ import '../../data/ledger.dart';
 /// Null for a picture that could not be read.
 typedef Picked = List<NewAttachment?>;
 
+/// How to look at the words of a picture. No way finds everything on every
+/// slip, so they are tried in this order.
+enum ReadingWay {
+  /// Lines from left to right, which keeps a label and its amount together.
+  lines,
+
+  /// Every bit of text wherever it is.
+  scattered,
+
+  /// Lines again, after a drawing behind the text was made lighter.
+  contrast,
+}
+
 /// The pictures that belong to entries, as files. There are none here, which
 /// is what most tests need.
 class AttachmentFiles {
@@ -29,6 +42,10 @@ class AttachmentFiles {
   /// What the QR codes on [file] say. Empty when there are none, or when it
   /// could not be read.
   Future<List<String>> codes(String file) async => const [];
+
+  /// The words on [file], line by line. Takes seconds. Empty when nothing
+  /// could be read.
+  Future<String> text(String file, ReadingWay way) async => '';
 
   /// [then] is called when slips are shared while the app is open.
   void onSlips(VoidCallback? then) {}
@@ -126,6 +143,20 @@ class AndroidAttachmentFiles extends AttachmentFiles {
           const [];
     } on PlatformException {
       return const [];
+    }
+  }
+
+  @override
+  Future<String> text(String file, ReadingWay way) async {
+    try {
+      return await _channel.invokeMethod<String>('text', {
+            'folder': name,
+            'file': file,
+            'way': way.name,
+          }) ??
+          '';
+    } on PlatformException {
+      return '';
     }
   }
 

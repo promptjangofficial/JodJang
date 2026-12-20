@@ -1286,7 +1286,7 @@ class Ledger {
       : db.transaction(() async {
           final id = await _addEntry(draft);
           await addAttachments(id, draft.attachments);
-          if (draft.slipId case final slip?) await deleteSlip(slip);
+          if (draft.slipId case final slip?) await _fileSlip(slip);
           return id;
         });
 
@@ -1336,7 +1336,7 @@ class Ledger {
   }) => db.transaction(() async {
     final ids = [for (final d in drafts) await addEntry(d)];
     if (ids.isNotEmpty) await addAttachments(ids.first, attachments);
-    if (slipId != null) await deleteSlip(slipId);
+    if (slipId != null) await _fileSlip(slipId);
     return ids;
   });
 
@@ -2408,6 +2408,19 @@ class Ledger {
   });
 
   Future<void> deleteSlip(String id) => _setSlipDeleted(id, _now());
+
+  /// Takes a slip out of those that wait, because an entry is made from it.
+  /// Fails when it does not wait any more, or it would count twice.
+  Future<void> _fileSlip(String id) async {
+    final now = _now();
+    final filed =
+        await (db.update(
+          db.slips,
+        )..where((s) => s.id.equals(id) & s.deletedAt.isNull())).write(
+          SlipsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+        );
+    if (filed == 0) throw StateError('This slip does not wait any more');
+  }
 
   Future<void> restoreSlip(String id) => _setSlipDeleted(id, null);
 

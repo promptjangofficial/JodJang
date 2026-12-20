@@ -34,6 +34,11 @@ flutter:
     - assets/fonts/Prompt-OFL.txt
     - assets/fonts/MaterialIcons-LICENSE.txt
     - assets/licenses/zxing-cpp-LICENSE.txt
+    - assets/licenses/tesseract4android-LICENSE.txt
+    - assets/licenses/tesseract-LICENSE.txt
+    - assets/licenses/leptonica-LICENSE.txt
+    - assets/licenses/libpng-LICENSE.txt
+    - assets/licenses/libjpeg-LICENSE.txt
   fonts:
     - family: Mitr
       fonts:

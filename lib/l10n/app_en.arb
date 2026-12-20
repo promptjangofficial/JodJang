@@ -1643,5 +1643,15 @@
   },
   "slipAsks": "This QR asks for money. It is not a slip.",
   "slipBroken": "The code in this QR is wrong. It may not be a real slip.",
-  "slipOther": "The QR here is not that of a slip."
+  "slipOther": "The QR here is not that of a slip.",
+  "slipReading": "Reading the amount…",
+  "slipNoAmount": "The amount could not be read.",
+  "slipFee": "With a fee of {amount}",
+  "@slipFee": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

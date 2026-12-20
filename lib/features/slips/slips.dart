@@ -12,6 +12,7 @@ import '../../ui/panel.dart';
 import '../../ui/toast.dart';
 import '../attachments/attachment_files.dart';
 import '../entry/entry_form.dart';
+import 'slip_reading.dart';
 
 /// The slips that wait to become entries, oldest first.
 final slipsProvider = StreamProvider<List<SlipRow>>(
@@ -176,6 +177,9 @@ class _SlipQueueState extends ConsumerState<SlipQueue> {
   /// Those of them that do not wait any more.
   final Set<String> _gone = {};
   late SlipRow? _now = widget.first;
+
+  /// Those that waited before the first one. Null until that is in line.
+  Set<String>? _older;
   bool _closed = false;
 
   List<SlipRow> _ahead(List<SlipRow> waiting) {
@@ -183,15 +187,17 @@ class _SlipQueueState extends ConsumerState<SlipQueue> {
       for (final slip in waiting)
         if (!_passed.contains(slip.id) && slip.id != _now?.id) slip,
     ];
-    // Ids go up with time.
-    final first = widget.first?.id ?? '';
-    bool older(SlipRow slip) => slip.id.compareTo(first) < 0;
+    bool older(SlipRow slip) => _older?.contains(slip.id) ?? false;
     return [...left.where((s) => !older(s)), ...left.where(older)];
   }
 
-  /// Puts those back in line that wait again because of Undo.
-  void _takeBack(List<SlipRow> waiting) {
+  /// Finds out who waited before, and puts those back in line that wait again
+  /// because of Undo.
+  void _sort(List<SlipRow> waiting) {
     final ids = {for (final slip in waiting) slip.id};
+    if (_older == null && ids.contains(widget.first?.id)) {
+      _older = ids.takeWhile((id) => id != widget.first!.id).toSet();
+    }
     _passed.removeWhere((id) => ids.contains(id) && _gone.remove(id));
     _gone.addAll(_passed.difference(ids));
   }
@@ -233,7 +239,7 @@ class _SlipQueueState extends ConsumerState<SlipQueue> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final waiting = ref.watch(slipsProvider).value;
-    if (waiting != null) _takeBack(waiting);
+    if (waiting != null) _sort(waiting);
     final now = _now ??= _ahead(waiting ?? const []).firstOrNull;
     if (now == null) {
       // The last one went while this was opening.
@@ -242,7 +248,15 @@ class _SlipQueueState extends ConsumerState<SlipQueue> {
       }
       return const SizedBox.shrink();
     }
-    final ahead = _ahead(waiting ?? const []).length;
+    final others = _ahead(waiting ?? const []);
+    final ahead = others.length;
+    final read = ref.watch(
+      slipReadingProvider(now).select((r) => r.value?.done ?? false),
+    );
+    if (others.firstOrNull case final next? when read) {
+      // Ready when this one is written down.
+      ref.listen(slipReadingProvider(next), (_, _) {});
+    }
     final at = _passed.length + 1;
     return ToastsOnTop(
       on: ahead > 0,

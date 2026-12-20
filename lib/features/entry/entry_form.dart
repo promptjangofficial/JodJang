@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/goal.dart';
 import '../../data/ledger.dart';
+import '../../data/slip_text.dart';
 import '../../data/tax.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
@@ -30,6 +32,7 @@ import '../people/split_form.dart';
 import '../repeats/confirm.dart';
 import '../settings/settings.dart';
 import '../slips/slip_note.dart';
+import '../slips/slip_reading.dart';
 import '../tax/tax_tag.dart';
 import 'amount_input.dart';
 import 'entry_parts.dart';
@@ -126,6 +129,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   DateTime? _when;
   bool _saving = false;
 
+  /// Whether the user did it, so that what is read from the slip leaves it
+  /// alone.
+  bool _typed = false;
+  bool _picked = false;
+
   /// The pictures of a new entry. One that is saved already has its own, and
   /// those change at once.
   late List<NewAttachment> _attached = [
@@ -187,6 +195,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         _wallet = _payFrom(_toWallet);
       }
     }
+    if (widget.slip case final slip?) {
+      ref.listenManual(
+        slipReadingProvider(slip),
+        (_, reading) => _fill(reading.value?.text),
+        fireImmediately: true,
+      );
+    }
     if (widget.repeat case final r?) {
       _kind = r.row.kind;
       _amount = AmountInput.of(r.amount);
@@ -198,6 +213,27 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       }
     }
   }
+
+  /// Writes down what the slip says.
+  void _fill(SlipText? text) {
+    if (text == null || _saving) return;
+    // The picture was taken off meanwhile.
+    if (!_attached.any((a) => a.file == widget.slip?.file)) return;
+    final amount = _typed ? null : text.amount;
+    final at = _picked ? null : text.at;
+    if (amount == null && at == null) return;
+    setState(() {
+      if (amount != null) {
+        _amount = AmountInput.of(amount).plusFee(text.fee);
+      }
+      if (at != null) _when = at;
+    });
+  }
+
+  void _type(AmountInput amount) => setState(() {
+    _typed = true;
+    _amount = amount;
+  });
 
   /// The wallet used last, or another one with money of its own, to move some
   /// to the wallet [to].
@@ -370,7 +406,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       firstDate: shown.isBefore(first) ? shown : first,
       lastDate: shown.isAfter(last) ? shown : last,
     );
-    if (day == null || !mounted || Day.of(day) == _day) return;
+    if (day == null || !mounted) return;
+    _picked = true;
+    if (Day.of(day) == _day) return;
     // Read the clock again: midnight may have passed in the meantime.
     final at = widget.entry?.row.happenedAt ?? DateTime.now();
     setState(
@@ -566,37 +604,46 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, 0),
       child: KindSwitch(kind: _kind, onChanged: _setKind),
     );
+    final day = s.dayName(_day, ref.watch(todayProvider));
     final details = Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
-      child: Row(
-        children: [
-          ChoiceTile(
-            icon: Icons.calendar_today_rounded,
-            label: s.dayName(_day, ref.watch(todayProvider)),
-            onTap: _pickDay,
-          ),
-          const SizedBox(width: Space.s),
-          TaxButton(
-            counts: taxKindFor(_kind, _tax.kind, _categoryRow) != null,
-            onTap: _tagTax,
-          ),
-          const SizedBox(width: Space.s),
-          Expanded(
-            child: TextField(
-              key: _noteField,
-              controller: _note,
-              maxLength: _noteLength,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                hintText: s.note,
-                isDense: true,
-                counterText: '',
-                suffixIcon: AttachButton(onTap: _attaching ? null : _attach),
-                suffixIconConstraints: const BoxConstraints(),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            ConstrainedBox(
+              // Some room is left for the note.
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, box.maxWidth - 132),
+              ),
+              child: ChoiceTile(
+                icon: Icons.calendar_today_rounded,
+                label: day,
+                onTap: _pickDay,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: Space.s),
+            TaxButton(
+              counts: taxKindFor(_kind, _tax.kind, _categoryRow) != null,
+              onTap: _tagTax,
+            ),
+            const SizedBox(width: Space.s),
+            Expanded(
+              child: TextField(
+                key: _noteField,
+                controller: _note,
+                maxLength: _noteLength,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  hintText: s.note,
+                  isDense: true,
+                  counterText: '',
+                  suffixIcon: AttachButton(onTap: _attaching ? null : _attach),
+                  suffixIconConstraints: const BoxConstraints(),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
     final attached = switch (widget.entry) {
@@ -611,8 +658,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final strip = widget.entry == null
         ? AttachmentStrip(
             files: attached,
-            note: switch (widget.slip?.file) {
-              final file? => (of: file, text: SlipNote(file)),
+            note: switch (widget.slip) {
+              final slip? => (of: slip.file, text: SlipNote(slip)),
               null => null,
             },
             onRemove: _detach,
@@ -620,9 +667,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         : EntryAttachments(widget.entry!.row.id);
     final keypad = Keypad(
       keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),
-      onKey: (k) => setState(() => _amount = _amount.press(k)),
-      onBack: () => setState(() => _amount = _amount.back),
-      onClear: () => setState(() => _amount = const AmountInput()),
+      onKey: (k) => _type(_amount.press(k)),
+      onBack: () => _type(_amount.back),
+      onClear: () => _type(const AmountInput()),
       onSave: ready ? () => _save(from, to) : null,
     );
 
@@ -667,7 +714,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         // the whole form scroll.
         final pictures = typing || attached.isEmpty
             ? 0
-            : AttachmentStrip.height;
+            : AttachmentStrip.height(
+                MediaQuery.textScalerOf(context),
+                noted: widget.slip != null,
+              );
         if (box.maxHeight < (typing ? 340 : 560) + pictures) {
           return SingleChildScrollView(
             padding: EdgeInsets.only(bottom: end),

@@ -113,8 +113,11 @@ class AttachmentStrip extends StatelessWidget {
 
   static const double _size = 60;
 
-  /// With the room below it.
-  static const double height = _size + Space.s;
+  static const double _tallest = 2 * _size;
+
+  /// With the room below it, and with a note in large text beside it.
+  static double height(TextScaler scaler, {required bool noted}) =>
+      Space.s + (noted ? scaler.scale(_size).clamp(_size, _tallest) : _size);
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +168,12 @@ class AttachmentStrip extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       widthFactor: 1,
                       heightFactor: 1,
-                      child: text,
+                      // With very large text it scrolls, or it would push the keypad
+                      // off the screen.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: _tallest),
+                        child: SingleChildScrollView(child: text),
+                      ),
                     ),
                   ),
               ],

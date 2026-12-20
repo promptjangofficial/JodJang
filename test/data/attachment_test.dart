@@ -189,6 +189,15 @@ void main() {
       final ids = await ledger.addEntries([draft(), draft()], slipId: b);
       expect(ids, hasLength(2));
       expect(await waiting(), ['a']);
+      // Not again, and nothing is left of the try.
+      await expectLater(
+        ledger.addEntries([draft()], slipId: b),
+        throwsStateError,
+      );
+      expect(
+        await ledger.watchEntries(const EntryFilter(), limit: 9).first,
+        hasLength(2),
+      );
     });
 
     test('keeps its file while it waits or may come back', () async {

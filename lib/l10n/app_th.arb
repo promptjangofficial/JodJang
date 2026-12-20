@@ -684,5 +684,8 @@
   "slipReference": "อ้างอิง {reference}",
   "slipAsks": "QR นี้ใช้รับเงิน ไม่ใช่สลิป",
   "slipBroken": "รหัสใน QR นี้ไม่ถูกต้อง อาจไม่ใช่สลิปจริง",
-  "slipOther": "QR ในรูปนี้ไม่ใช่ QR ของสลิป"
+  "slipOther": "QR ในรูปนี้ไม่ใช่ QR ของสลิป",
+  "slipReading": "กำลังอ่านยอดเงิน…",
+  "slipNoAmount": "อ่านยอดเงินไม่ได้",
+  "slipFee": "รวมค่าธรรมเนียม {amount}"
 }

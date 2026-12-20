@@ -21,11 +21,11 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import zxingcpp.BarcodeReader
 
 /**
  * Lets the user pick pictures and keeps a smaller copy of each in the app's
@@ -41,19 +41,11 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
     /** One after another: a large photo takes a lot of memory. */
     private val worker = Executors.newSingleThreadExecutor()
 
-    private val reader by lazy {
-        BarcodeReader(
-            BarcodeReader.Options(
-                formats = setOf(BarcodeReader.Format.QR_CODE),
-                tryHarder = true,
-                tryRotate = true,
-                tryInvert = true,
-                tryDownscale = true,
-                // As it is, not made nicer to read.
-                textMode = BarcodeReader.TextMode.PLAIN,
-            ),
-        )
-    }
+    /** Reading text takes seconds. The next slips should not have to wait for it. */
+    private val reader = Executors.newSingleThreadExecutor()
+
+    /** Made when needed: the activity has no context yet when this is made. */
+    private val eyes by lazy { SlipReader(activity.applicationContext) }
 
     /** Slips that were shared or picked, until the app asks for them. */
     private val slips = ArrayDeque<Uri>()
@@ -73,7 +65,8 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
             "pick" -> pick(folder, result, slips = false)
             "pickSlips" -> pick(folder, result, slips = true)
             "nextSlip" -> nextSlip(folder, result)
-            "codes" -> codes(File(folder, File(call.argument<String>("file")!!).name), result)
+            "codes" -> look(worker, call, folder, result, emptyList()) { eyes.codes(it) }
+            "text" -> look(reader, call, folder, result, "") { eyes.text(it, call.argument<String>("way")!!) }
             else -> result.notImplemented()
         }
     }
@@ -98,6 +91,8 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
     fun close() {
         channel?.setMethodCallHandler(null)
         worker.shutdown()
+        // Without those that have not begun.
+        reader.shutdownNow()
     }
 
     private fun nextSlip(folder: File, result: MethodChannel.Result) {
@@ -129,24 +124,29 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
         null
     } ?: emptyMap()
 
-    /** What the QR codes on a picture say. A damaged or missing picture has none. */
-    private fun codes(file: File, result: MethodChannel.Result) = worker.execute {
-        val texts = try {
-            val picture = BitmapFactory.decodeFile(file.path) ?: throw IOException("No picture")
-            try {
-                reader.read(picture).mapNotNull { it.text }
-            } finally {
-                picture.recycle()
+    /** Reads from a picture. One that is damaged or missing has [nothing]. */
+    private fun <T> look(
+        on: Executor,
+        call: MethodCall,
+        folder: File,
+        result: MethodChannel.Result,
+        nothing: T,
+        read: (File) -> T,
+    ) {
+        val file = File(folder, File(call.argument<String>("file")!!).name)
+        on.execute {
+            val found = try {
+                read(file)
+            } catch (_: Exception) {
+                nothing
+            } catch (_: OutOfMemoryError) {
+                nothing
+            } catch (_: LinkageError) {
+                // A kind of processor the libraries were not built for.
+                nothing
             }
-        } catch (_: Exception) {
-            emptyList()
-        } catch (_: OutOfMemoryError) {
-            emptyList()
-        } catch (_: LinkageError) {
-            // A kind of processor the library was not built for.
-            emptyList()
+            answer { result.success(found) }
         }
-        answer { result.success(texts) }
     }
 
     private fun answer(then: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed) then() }

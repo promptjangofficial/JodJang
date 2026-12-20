@@ -207,6 +207,23 @@ class FakeAttachments extends AttachmentFiles {
   Future<List<String>> codes(String file) async =>
       qr[file.replaceAll('.webp', '')] ?? const [];
 
+  /// What is read on a slip, by its name. Ways that are missing find nothing.
+  final Map<String, Map<ReadingWay, String>> words = {};
+
+  /// Keeps the reading of a slip from ending.
+  final Map<String, Completer<void>> slow = {};
+
+  /// Every look that was taken.
+  final List<String> looks = [];
+
+  @override
+  Future<String> text(String file, ReadingWay way) async {
+    final name = file.replaceAll('.webp', '');
+    looks.add('$name ${way.name}');
+    await slow[name]?.future;
+    return words[name]?[way] ?? '';
+  }
+
   Future<void> share(WidgetTester tester, List<String?> names) async {
     shared.addAll(names);
     _onSlips?.call();
@@ -3569,13 +3586,7 @@ void main() {
         await next();
         // True App and PaoTang have none, and that is fine.
         expect(find.text('Slip 7/7'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(SlipNote),
-            matching: find.byType(Text),
-          ),
-          findsNothing,
-        );
+        expect(find.textContaining('QR'), findsNothing);
       });
     }
 
@@ -3600,6 +3611,108 @@ void main() {
       expect(note.right, lessThan(tester.getRect(next).left));
       // Adding one can be seen.
       expect(tester.getRect(next).right, lessThanOrEqualTo(320));
+    });
+
+    String slipText(String amount, {String fee = '0.00', String? at}) =>
+        'โอนเงินสำเร็จ\n${at ?? '1 ธ.ค. 2563 07:31'}\n'
+        'จำนวนเงิน   $amount บาท\nค่าธรรมเนียม   $fee บาท';
+
+    testWidgets('fill in the amount and the day', (tester) async {
+      final files = FakeAttachments()
+        ..words.addAll({
+          'a': {ReadingWay.lines: slipText('1,234.50')},
+          'b': {
+            ReadingWay.lines: '1 ธ.ค. 2563 07:31',
+            ReadingWay.scattered: slipText('100.00', fee: '5.00'),
+          },
+        });
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a', 'b']);
+      // Everything was found at the first look, and the next one is ready.
+      expect(files.looks, ['a lines', 'b lines', 'b scattered']);
+      await tap(tester, saveKey.last);
+      expect(find.text('With a fee of ฿5'), findsOneWidget);
+      await tap(tester, saveKey.last);
+      final made = await entries(tester, ledger);
+      expect([
+        for (final e in made) e.amount,
+      ], unorderedEquals([123450, 10500]));
+      for (final e in made) {
+        expect(e.happenedAt, DateTime(2020, 12, 1, 7, 31));
+        expect(e.day, 20201201);
+      }
+      // Looked at once only.
+      expect(files.looks, hasLength(3));
+    });
+
+    testWidgets('stay where they are when the window changes', (tester) async {
+      final files = FakeAttachments();
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a', 'b']);
+      await type(tester, '35');
+      await tap(tester, saveKey.last);
+      expect(find.text('Slip 2/2'), findsOneWidget);
+      await type(tester, '12');
+      for (final size in [tablet, phone, const Size(852, 393)]) {
+        tester.view.physicalSize = size * tester.view.devicePixelRatio;
+        await tester.pumpAndSettle();
+        expect(find.text('Slip 2/2'), findsOneWidget);
+      }
+      await tester.ensureVisible(saveKey.last);
+      await tap(tester, saveKey.last);
+      final made = await entries(tester, ledger);
+      expect([for (final e in made) e.amount], unorderedEquals([3500, 1200]));
+    });
+
+    testWidgets('leave alone what was typed meanwhile', (tester) async {
+      final slow = Completer<void>();
+      final files = FakeAttachments()
+        ..slow['a'] = slow
+        ..words['a'] = {ReadingWay.lines: slipText('1,234.50')};
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a']);
+      expect(find.text('Reading the amount…'), findsOneWidget);
+      await type(tester, '7');
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Reading the amount…'), findsNothing);
+      await tap(tester, saveKey.last);
+      final made = await entries(tester, ledger);
+      expect(made.single.amount, 700);
+      // The day was not touched.
+      expect(made.single.day, 20201201);
+    });
+
+    testWidgets('leave the keypad in sight, whatever is said beside them', (
+      tester,
+    ) async {
+      for (final height in [628.0, 640.0, 660.0, 700.0, 800.0]) {
+        final files = FakeAttachments()
+          ..qr['a'] = [
+            '0041000600000101030060220C20261220123456789015102TH91043029',
+          ]
+          ..words['a'] = {ReadingWay.lines: slipText('1.00', fee: '5.00')};
+        await open(tester, Size(320, height), attachments: files);
+        await files.share(tester, ['a']);
+        expect(find.text('With a fee of ฿5'), findsOneWidget);
+        expect(saveKey.hitTestable(), findsOneWidget, reason: '$height');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('say when the amount cannot be read', (tester) async {
+      final files = FakeAttachments()
+        // A day that is still to come was misread.
+        ..words['a'] = {ReadingWay.lines: '1 ธ.ค. 2599 07:31'};
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a']);
+      expect(files.looks, ['a lines', 'a scattered', 'a contrast']);
+      expect(find.text('The amount could not be read.'), findsOneWidget);
+      await type(tester, '5');
+      await tap(tester, saveKey.last);
+      final made = await entries(tester, ledger);
+      expect(made.single.happenedAt.year, lessThan(2050));
     });
 
     testWidgets('are not skipped by tapping twice', (tester) async {

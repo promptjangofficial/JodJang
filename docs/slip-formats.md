@@ -53,6 +53,12 @@ Read with Tesseract and its small Thai and English models (`tessdata_fast`, LSTM
 | TrueMoney | 0 | 24 | 19 |
 | True App | 0 | 9 | 0 |
 
+### In the app
+
+The parser in `lib/data/slip_text.dart` was tried on the copies the app keeps of all these pictures, on a PC with Tesseract 5.5.5; the app has 5.5.1. All amounts and dates came out as above, PaoTang included. It reads up to three times, in the order of `ReadingWay`, until amount and date are there. The first was enough for all but three slips: K PLUS, one of TrueMoney, and one of PaoTang without a readable date, which has it in the name of the file.
+
+When a number could belong to more than one label, none is taken. A fee, seen on one slip, is added to the amount as a sum that can be seen.
+
 ## PaoTang
 
 Looked at the same day with 40 more real pictures, of payments where the government pays a share (คนละครึ่งพลัส, ไทยช่วยไทยพลัส 60/40). They are not counted in the numbers above.
@@ -61,7 +67,7 @@ Looked at the same day with 40 more real pictures, of payments where the governm
 - **No QR at all.** The reference is 32 characters, 0 to 9 and a to f, and was read whole on only 11 of 40. It cannot be relied on to find duplicates.
 - **Date:** like `18 พ.ย. 2568 18:04 น.`, right on 39 of 40 and not found on one.
 - **Three amounts**, often without decimals: the price (ค่าสินค้า/บริการ), the share of the government (สิทธิ…, with a minus) and what was paid (จำนวนเงินที่ชำระ). **Only what was paid is an expense.**
-- Price − share = paid, so the three check each other. They fitted on 30 of 40. In 8 pictures no page mode worked: the line of what was paid is not found, and a share such as "-21" became "271". Until that is solved, an amount that does not fit is left to the user.
+- Price − share = paid, so the three check each other. They fitted on 30 of 40 as long as บาท had to be readable behind the number, which is often read as `un` or `บยาท`. Going by the label alone they fit on all 40. An amount that does not fit is left to the user.
 
 ## One payment, two slips
 

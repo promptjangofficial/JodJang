@@ -12,6 +12,9 @@ Future<T?> showPanel<T>(
   double maxHeight = 760,
 }) {
   final still = MediaQuery.disableAnimationsOf(context);
+  // With a key of its own it stays as it is, with all that was typed, when the
+  // window changes from one way of showing it to the other.
+  final inside = Builder(key: GlobalKey(), builder: builder);
   return Navigator.of(context).push(
     PageRouteBuilder<T>(
       opaque: false,
@@ -22,7 +25,7 @@ Future<T?> showPanel<T>(
       pageBuilder: (context, _, _) {
         final size = MediaQuery.sizeOf(context);
         if (size.width < Breakpoints.rail) {
-          return Scaffold(body: Builder(builder: builder));
+          return Scaffold(body: inside);
         }
         return Center(
           child: Padding(
@@ -44,9 +47,7 @@ Future<T?> showPanel<T>(
                     ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(Corner.l),
-                  child: PanelToasts(
-                    child: Scaffold(body: Builder(builder: builder)),
-                  ),
+                  child: PanelToasts(child: Scaffold(body: inside)),
                 ),
               ),
             ),

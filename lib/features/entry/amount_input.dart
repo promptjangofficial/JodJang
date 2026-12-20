@@ -14,6 +14,10 @@ class AmountInput {
   static const plus = '+';
   static const minus = '−';
 
+  /// This and [fee] as a sum, so that both can be seen.
+  AmountInput plusFee(Money? fee) =>
+      fee == null ? this : AmountInput('$text$plus${AmountInput.of(fee).text}');
+
   final String text;
 
   static const _longest = 32;
