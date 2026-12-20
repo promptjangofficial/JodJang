@@ -44,6 +44,7 @@ class Backup {
     this._taxItems,
     this._taxProfiles,
     this._attachments,
+    this._slips,
   );
 
   final List<WalletRow> _wallets;
@@ -59,6 +60,7 @@ class Backup {
   final List<TaxItemRow> _taxItems;
   final List<TaxProfileRow> _taxProfiles;
   final List<AttachmentRow> _attachments;
+  final List<SlipRow> _slips;
 
   static const _app = 'jodjang';
 
@@ -70,14 +72,18 @@ class Backup {
   /// comes back, 5 the list, 6 the days and limit of credit cards, 7 plans,
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
   /// 11 things the user owns, 12 goals, 13 what counts for tax,
-  /// 14 what the user said about themselves for it, 15 pictures.
-  static const _version = 15;
+  /// 14 what the user said about themselves for it, 15 pictures,
+  /// 16 slips that wait.
+  static const _version = 16;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
 
   /// The files of the pictures that belong to it.
-  Set<String> get files => {for (final a in _attachments) a.file};
+  Set<String> get files => {
+    for (final a in _attachments) a.file,
+    for (final s in _slips) s.file,
+  };
 
   /// Everything the user has entered. Deleted entries are left out. Of the
   /// pictures it only says which files they are: those have to be kept with it.
@@ -127,6 +133,11 @@ class Backup {
               .get())
         if (entryIds.contains(a.entryId)) a,
     ];
+    final slips =
+        await (db.select(db.slips)
+              ..where((s) => s.deletedAt.isNull())
+              ..orderBy([(s) => OrderingTerm.asc(s.rowId)]))
+            .get();
     final walletIds = {for (final w in wallets) w.id};
     // What was paid for a deleted plan is still money that went out, and the
     // same for a person.
@@ -311,10 +322,24 @@ class Backup {
             ..._times(a.createdAt, a.updatedAt),
           },
       ],
+      'slips': [
+        for (final s in slips)
+          {
+            'id': s.id,
+            'file': s.file,
+            'hash': s.hash,
+            'name': s.name,
+            'savedAt': s.savedAt?.millisecondsSinceEpoch,
+            ..._times(s.createdAt, s.updatedAt),
+          },
+      ],
     });
     return (
       data: utf8.encode(text),
-      files: {for (final a in attachments) a.file}.toList(),
+      files: {
+        for (final a in attachments) a.file,
+        for (final s in slips) s.file,
+      }.toList(),
     );
   });
 
@@ -550,11 +575,22 @@ class Backup {
                 (m) => AttachmentRow(
                   id: m['id']! as String,
                   entryId: m['entryId']! as String,
-                  file: switch (m['file']! as String) {
-                    final file when _file.hasMatch(file) => file,
-                    _ => throw const NotABackup(),
-                  },
+                  file: _picture(m['file']),
                   hash: m['hash']! as String,
+                  createdAt: _time(m['createdAt']),
+                  updatedAt: _time(m['updatedAt']),
+                ),
+              ),
+        version < 16
+            ? const []
+            : list(
+                'slips',
+                (m) => SlipRow(
+                  id: m['id']! as String,
+                  file: _picture(m['file']),
+                  hash: m['hash']! as String,
+                  name: m['name'] as String?,
+                  savedAt: m['savedAt'] == null ? null : _time(m['savedAt']),
                   createdAt: _time(m['createdAt']),
                   updatedAt: _time(m['updatedAt']),
                 ),
@@ -570,6 +606,10 @@ class Backup {
 
   /// The names the app gives to pictures. Nothing that leads out of a folder.
   static final _file = RegExp(r'^[0-9A-Za-z-]+\.webp$');
+
+  static String _picture(Object? file) => _file.hasMatch(file! as String)
+      ? file as String
+      : throw const NotABackup();
 
   /// The terms a plan had before, which end where its terms now begin.
   static String _earlier(Object? json, int fromPiece) {
@@ -611,6 +651,7 @@ class Backup {
     try {
       await db.transaction(() async {
         await db.delete(db.attachments).go();
+        await db.delete(db.slips).go();
         await db.delete(db.entries).go();
         await db.delete(db.plans).go();
         await db.delete(db.people).go();
@@ -636,6 +677,10 @@ class Backup {
           b.insertAll(db.attachments, [
             for (final a in _attachments)
               if (!missing.contains(a.file)) a,
+          ]);
+          b.insertAll(db.slips, [
+            for (final s in _slips)
+              if (!missing.contains(s.file)) s,
           ]);
           b.insertAll(db.budgets, _budgets);
           b.insertAll(db.repeats, _repeats);

@@ -133,6 +133,23 @@ class Attachments extends Table with Record {
   List<String> get customConstraints => ["CHECK (file <> '')"];
 }
 
+/// A payment slip that was shared with the app and waits to become an entry.
+/// It is deleted once it has.
+@DataClassName('SlipRow')
+class Slips extends Table with Record {
+  /// The picture, kept like one of [Attachments].
+  TextColumn get file => text()();
+  TextColumn get hash => text()();
+
+  /// What the picture was called, and when it was made. Both help to read it.
+  TextColumn get name => text().nullable()();
+  DateTimeColumn get savedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => ["CHECK (file <> '')"];
+}
+
 /// How much the user wants to spend in a month. At most one for each category
 /// and one for everything, so the id is that of the category, or `all`.
 @DataClassName('BudgetRow')
@@ -393,6 +410,7 @@ class Preferences extends Table {
     Categories,
     Entries,
     Attachments,
+    Slips,
     Budgets,
     Repeats,
     ListItems,
@@ -409,7 +427,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -463,6 +481,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.attachments);
         await m.createIndex(schema.attachmentsByEntry);
       },
+      from16To17: (m, schema) => m.createTable(schema.slips),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

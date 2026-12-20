@@ -17,6 +17,18 @@ class AttachmentFiles {
   /// backed out.
   Future<Picked> pick() async => const [];
 
+  /// Lets the user pick slips, which [nextSlip] then gives one by one. False
+  /// when they backed out.
+  Future<bool> pickSlips() async => false;
+
+  /// Keeps a copy of the next slip that was picked or shared with the app.
+  /// Null when there is none left. The slip in it is null when the picture
+  /// could not be read.
+  Future<({NewSlip? slip})?> nextSlip() async => null;
+
+  /// [then] is called when slips are shared while the app is open.
+  void onSlips(VoidCallback? then) {}
+
   /// Where they are. Null for nowhere.
   Future<Directory?> folder() async => null;
 
@@ -57,7 +69,7 @@ class AttachmentFiles {
     final folder = await this.folder();
     if (folder == null || !folder.existsSync()) return;
     final since = DateTime.now().subtract(grace);
-    final needed = await ledger.attachedFiles(since: since);
+    final needed = await ledger.neededFiles(since: since);
     await for (final file in folder.list()) {
       if (file is! File || needed.contains(file.uri.pathSegments.last)) {
         continue;
@@ -95,6 +107,35 @@ class AndroidAttachmentFiles extends AttachmentFiles {
           ? null
           : (file: p['file']! as String, hash: p['hash']! as String),
   ];
+
+  @override
+  Future<bool> pickSlips() async =>
+      await _channel.invokeMethod<bool>('pickSlips', {'folder': name}) ?? false;
+
+  @override
+  Future<({NewSlip? slip})?> nextSlip() async {
+    final next = await _channel.invokeMapMethod<String, Object?>('nextSlip', {
+      'folder': name,
+    });
+    if (next == null) return null;
+    if (next['file'] == null) return (slip: null);
+    final at = next['savedAt'] as int?;
+    return (
+      slip: (
+        file: next['file']! as String,
+        hash: next['hash']! as String,
+        name: next['name'] as String?,
+        // Other apps may say anything, also what no date can be.
+        savedAt: at == null || at < 0 || at > 4102444800000
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(at),
+      ),
+    );
+  }
+
+  @override
+  void onSlips(VoidCallback? then) =>
+      _channel.setMethodCallHandler(then == null ? null : (_) async => then());
 
   @override
   Future<Directory?> folder() async =>

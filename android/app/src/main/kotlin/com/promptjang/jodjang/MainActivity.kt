@@ -48,6 +48,7 @@ class MainActivity : FlutterActivity() {
             again -> null
             else -> intent.getStringExtra(AddWidget.KIND)
         }
+        attachments.receive(intent, savedInstanceState)
         super.onCreate(savedInstanceState)
         // Left behind if the app was closed in the middle of restoring.
         if (unpacked.exists()) unpacked.deleteRecursively()
@@ -57,6 +58,12 @@ class MainActivity : FlutterActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(AddWidget.KIND, toAdd)
+        attachments.save(outState)
+    }
+
+    override fun onDestroy() {
+        attachments.close()
+        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -88,7 +95,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/lock").setMethodCallHandler(lock)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/attachments").setMethodCallHandler(attachments)
+        attachments.channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/attachments")
         adding = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/add").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -160,6 +167,7 @@ class MainActivity : FlutterActivity() {
     /** A reminder or the widget was tapped while the app was open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        attachments.receive(intent)
         if (intent.getBooleanExtra(Reminders.OPENED, false)) reminders?.invokeMethod("opened", null)
         // Without a kind, it also forgets a tap that the lock kept waiting.
         toAdd = intent.getStringExtra(AddWidget.KIND)

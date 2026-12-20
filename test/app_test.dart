@@ -40,6 +40,7 @@ import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/repeats/repeats.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/slips/slips.dart';
 import 'package:jodjang/features/tax/tax_profile_editor.dart';
 import 'package:jodjang/features/tax/tax_tag.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
@@ -192,6 +193,37 @@ class FakeAttachments extends AttachmentFiles {
     for (var i = 0; i < count; i++)
       (file: '${_made + i}.webp', hash: 'hash ${_made++ + i}'),
   ];
+
+  /// Slips that were shared, and what the user picks. Null is a damaged one.
+  final List<String?> shared = [];
+  List<String?> picks = const [];
+  VoidCallback? _onSlips;
+
+  Future<void> share(WidgetTester tester, List<String?> names) async {
+    shared.addAll(names);
+    _onSlips?.call();
+    await tester.pumpAndSettle();
+  }
+
+  @override
+  Future<bool> pickSlips() async {
+    shared.addAll(picks);
+    return picks.isNotEmpty;
+  }
+
+  @override
+  Future<({NewSlip? slip})?> nextSlip() async {
+    if (shared.isEmpty) return null;
+    final name = shared.removeAt(0);
+    return (
+      slip: name == null
+          ? null
+          : (file: '$name.webp', hash: name, name: '$name.png', savedAt: null),
+    );
+  }
+
+  @override
+  void onSlips(VoidCallback? then) => _onSlips = then;
 
   /// The files that are there, and those that were moved in.
   final Set<String> here = {};
@@ -3349,6 +3381,184 @@ void main() {
         await tap(tester, find.bySemanticsLabel('รูปที่ 1 จาก 10'));
         expect(tester.takeException(), isNull);
         expect(find.byType(AttachmentPage), findsOneWidget);
+      });
+    }
+  });
+
+  group('slips', () {
+    Future<List<String>> waiting(WidgetTester tester, Ledger ledger) async => [
+      for (final s in await read(
+        tester,
+        ledger.db.select(ledger.db.slips).get(),
+      ))
+        if (s.deletedAt == null) s.hash,
+    ];
+    Future<void> type(WidgetTester tester, String digits) async {
+      for (final d in digits.split('')) {
+        await tester.tap(find.bySemanticsLabel(d).last);
+        await tester.pump();
+      }
+    }
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('are written down one after another on a $name', (
+        tester,
+      ) async {
+        final files = FakeAttachments();
+        final ledger = await open(tester, size, attachments: files);
+        await files.share(tester, ['a', 'b', 'c']);
+        expect(find.text('Slip 1/3'), findsOneWidget);
+        expect(find.bySemanticsLabel('Picture 1 of 1'), findsOneWidget);
+        await type(tester, '35');
+        await tap(tester, saveKey.last);
+        expect(find.text('Slip 2/3'), findsOneWidget);
+        expect(await waiting(tester, ledger), ['b', 'c']);
+
+        // More may come while the first ones are open.
+        await files.share(tester, ['d']);
+        expect(find.byType(SlipQueue), findsOneWidget);
+        expect(find.text('Slip 2/4'), findsOneWidget);
+        await tap(tester, find.byTooltip('Later'));
+        expect(find.text('Slip 3/4'), findsOneWidget);
+        await tap(tester, find.byTooltip('Remove slip'));
+        expect(find.text('Slip 4/4'), findsOneWidget);
+        expect(find.byTooltip('Later'), findsNothing);
+        await type(tester, '9');
+        await tap(tester, saveKey.last);
+        expect(find.byType(SlipQueue), findsNothing);
+
+        final made = await entries(tester, ledger);
+        expect([for (final e in made) e.amount], unorderedEquals([3500, 900]));
+        expect(
+          [
+            for (final a in await read(
+              tester,
+              ledger.db.select(ledger.db.attachments).get(),
+            ))
+              a.file,
+          ],
+          ['a.webp', 'd.webp'],
+        );
+        // What was left for later is on the home page.
+        expect(await waiting(tester, ledger), ['b']);
+        await tap(tester, find.text('1 slip is waiting'));
+        expect(find.text('Slip'), findsOneWidget);
+      });
+    }
+
+    testWidgets('wait again when the entry is undone', (tester) async {
+      final files = FakeAttachments()..shared.add('a');
+      final ledger = await open(tester, phone, attachments: files);
+      // It was what started the app.
+      await type(tester, '35');
+      await tap(tester, saveKey.last);
+      expect(await waiting(tester, ledger), isEmpty);
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await waiting(tester, ledger), ['a']);
+      expect(find.text('1 slip is waiting'), findsOneWidget);
+    });
+
+    testWidgets('that are new come before those left for later', (
+      tester,
+    ) async {
+      final files = FakeAttachments();
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['old']);
+      await tap(tester, find.byIcon(Icons.close_rounded));
+      await files.share(tester, ['new']);
+      expect(find.text('Slip 1/2'), findsOneWidget);
+      await type(tester, '1');
+      await tap(tester, saveKey.last);
+      expect(await waiting(tester, ledger), ['old']);
+      expect(find.text('Slip 2/2'), findsOneWidget);
+    });
+
+    testWidgets('can be split', (tester) async {
+      final files = FakeAttachments();
+      final ledger = await open(tester, phone, attachments: files);
+      await read(tester, ledger.addPerson('Ann'));
+      await files.share(tester, ['a', 'b']);
+      await type(tester, '90');
+      await tap(tester, find.byTooltip('Split'));
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, find.text('Save').last);
+      expect(await entries(tester, ledger), hasLength(2));
+      expect(await waiting(tester, ledger), ['b']);
+      expect(find.text('Slip 2/2'), findsOneWidget);
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await waiting(tester, ledger), ['a', 'b']);
+      // It is in line again.
+      expect(find.text('Slip 1/2'), findsOneWidget);
+    });
+
+    testWidgets('wait behind the lock', (tester) async {
+      final lock = FakeLock();
+      final files = FakeAttachments()..shared.add('a');
+      final ledger = await open(
+        tester,
+        phone,
+        attachments: files,
+        lock: lock,
+        saved: {'lock': 'yes'},
+      );
+      expect(find.byType(SlipQueue, skipOffstage: false), findsNothing);
+      // It is stored already, or it would be lost without unlocking.
+      expect(await waiting(tester, ledger), ['a']);
+      lock.answer = LockAnswer.yes;
+      await tap(tester, find.text('Unlock'));
+      expect(find.byType(SlipQueue), findsOneWidget);
+    });
+
+    testWidgets('are not skipped by tapping twice', (tester) async {
+      final files = FakeAttachments();
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a', 'b', 'c']);
+      await tester.tap(find.byTooltip('Later'));
+      await tester.tap(find.byTooltip('Later'));
+      await tester.pumpAndSettle();
+      expect(find.text('Slip 2/3'), findsOneWidget);
+      await tap(tester, find.byTooltip('Later'));
+      await tester.tap(find.byTooltip('Remove slip'));
+      await tester.tap(find.byTooltip('Remove slip'));
+      await tester.pumpAndSettle();
+      // The page behind it is still there.
+      expect(find.text('In all wallets'), findsOneWidget);
+      expect(await waiting(tester, ledger), ['a', 'b']);
+      await tester.tap(find.text('2 slips are waiting'));
+      await tester.tap(find.text('2 slips are waiting'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SlipQueue), findsOneWidget);
+    });
+
+    testWidgets('come before the form at the very first start', (tester) async {
+      final files = FakeAttachments()..shared.add('a');
+      await open(tester, phone, started: false, attachments: files);
+      expect(find.byType(SlipQueue), findsOneWidget);
+    });
+
+    testWidgets('are picked with the wheel, and say when one is damaged', (
+      tester,
+    ) async {
+      final files = FakeAttachments()..picks = [null, 'a'];
+      await open(tester, phone, attachments: files);
+      await tester.longPress(addButton.first);
+      await tester.pumpAndSettle();
+      await tap(tester, find.bySemanticsLabel('Slip'));
+      expect(find.byType(SlipQueue), findsOneWidget);
+      expect(find.text('A picture could not be read.'), findsWidgets);
+    });
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('fit with large text on a $name', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final files = FakeAttachments()..shared.addAll(['a', 'b']);
+        await open(tester, size, attachments: files, saved: {'language': 'th'});
+        expect(find.text('สลิป 1/2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.byIcon(Icons.close_rounded));
+        expect(tester.takeException(), isNull);
+        expect(find.text('มีสลิปรออยู่ 2 ใบ'), findsOneWidget);
       });
     }
   });

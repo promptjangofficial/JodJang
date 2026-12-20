@@ -35,6 +35,7 @@ Future<void> showSplit(
   String? walletId,
   DateTime? at,
   List<NewAttachment> attachments = const [],
+  String? slipId,
   String? personId,
   VoidCallback? onSaved,
 }) => showPanel<void>(
@@ -46,6 +47,7 @@ Future<void> showSplit(
     walletId: walletId,
     at: at,
     attachments: attachments,
+    slipId: slipId,
     personId: personId,
     onSaved: onSaved,
   ),
@@ -60,6 +62,7 @@ class SplitForm extends ConsumerStatefulWidget {
     this.walletId,
     this.at,
     this.attachments = const [],
+    this.slipId,
     this.personId,
     this.onSaved,
   });
@@ -72,6 +75,9 @@ class SplitForm extends ConsumerStatefulWidget {
 
   /// Pictures from the entry form. They can be looked at here.
   final List<NewAttachment> attachments;
+
+  /// The slip the bill is from.
+  final String? slipId;
   final String? personId;
   final VoidCallback? onSaved;
 
@@ -196,6 +202,7 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     final stage = ParrotStage.maybeOf(context);
     final names = _names;
     final what = _note.text.trim();
+    final slip = widget.slipId;
     String name(String id) => names[id] ?? '';
     final drafts = split.drafts(
       walletId: walletId,
@@ -211,7 +218,11 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     );
     final List<String> ids;
     try {
-      ids = await ledger.addEntries(drafts, attachments: widget.attachments);
+      ids = await ledger.addEntries(
+        drafts,
+        attachments: widget.attachments,
+        slipId: slip,
+      );
     } on Object {
       if (mounted) setState(() => _saving = false);
       showToast(s.saveFailed);
@@ -225,7 +236,9 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     showToast(
       '${s.saved}  ${baht(context, split.total)}',
       action: s.undo,
-      onAction: () => ledger.deleteEntries(ids),
+      onAction: () => slip == null
+          ? ledger.deleteEntries(ids)
+          : ledger.unfileSlip(slip, ids),
     );
   }
 

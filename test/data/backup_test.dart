@@ -143,13 +143,44 @@ void main() {
       );
     });
 
+    test('of slips that wait come back too', () async {
+      final slip = (
+        file: 's.webp',
+        hash: 's',
+        name: 'slip.png',
+        savedAt: DateTime(2026, 12, 20, 9, 30),
+      );
+      await ledger.addSlip(slip);
+      await ledger.deleteSlip(
+        (await ledger.addSlip((
+          file: 'gone.webp',
+          hash: 'gone',
+          name: null,
+          savedAt: null,
+        ))).id,
+      );
+      await entry(['a.webp']);
+      final rows = await ledger.watchSlips().first;
+      final written = await Backup.write(db);
+      expect(written.files, ['a.webp', 's.webp']);
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await Ledger(other).addSlip(slip);
+      final backup = Backup.read(written.data);
+      await backup.restoreTo(other);
+      expect(await Ledger(other).watchSlips().first, rows);
+      await backup.restoreTo(other, missing: {'s.webp'});
+      expect(await Ledger(other).watchSlips().first, isEmpty);
+    });
+
     test('from before pictures there are none', () async {
       final id = await entry(['a.webp']);
       final file =
           jsonDecode(utf8.decode((await Backup.write(db)).data))
                 as Map<String, Object?>
             ..['version'] = 14
-            ..remove('attachments');
+            ..remove('attachments')
+            ..remove('slips');
       final backup = Backup.read(utf8.encode(jsonEncode(file)));
       expect(backup.files, isEmpty);
       await backup.restoreTo(db);

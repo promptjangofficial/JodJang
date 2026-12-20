@@ -45,6 +45,9 @@ class EntryForm extends ConsumerStatefulWidget {
     this.items,
     this.bill,
     this.goal,
+    this.slip,
+    this.title,
+    this.actions = const [],
     this.onClose,
     this.onDone,
   });
@@ -66,6 +69,15 @@ class EntryForm extends ConsumerStatefulWidget {
   /// The goal this is for: as a transfer it puts money into the goal's wallet,
   /// as an expense it buys what was wished for.
   final Goal? goal;
+
+  /// The slip to write down. Its picture goes with the entry.
+  final SlipRow? slip;
+
+  /// Instead of the usual one.
+  final String? title;
+
+  /// More buttons at the top.
+  final List<Widget> actions;
 
   /// Shows a close button.
   final VoidCallback? onClose;
@@ -115,7 +127,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
   /// The pictures of a new entry. One that is saved already has its own, and
   /// those change at once.
-  List<NewAttachment> _attached = const [];
+  late List<NewAttachment> _attached = [
+    if (widget.slip case final slip?) (file: slip.file, hash: slip.hash),
+  ];
   bool _attaching = false;
 
   static const _noteLength = 200;
@@ -130,7 +144,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         widget.repeat == null &&
         widget.items == null &&
         widget.bill == null &&
-        widget.goal == null) {
+        widget.goal == null &&
+        widget.slip == null) {
       _open.add(this);
     }
     final e = widget.entry;
@@ -241,6 +256,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ? _tax.withheld
           : null,
       attachments: _attached,
+      slipId: widget.slip?.id,
       happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
       day: _when == null && widget.entry != null ? _day : null,
     );
@@ -265,6 +281,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           for (final i in widget.items ?? const <ItemRow>[]) i.id,
         ];
         final wish = _buys ? widget.goal : null;
+        final slip = widget.slip;
         final id = wish != null
             ? await ledger.buyGoal(wish.id, draft)
             : bought.isEmpty
@@ -284,7 +301,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         showToast(
           '${s.saved}  $amount',
           action: s.undo,
-          onAction: () => wish != null
+          onAction: () => slip != null
+              ? ledger.unfileSlip(slip.id, [id])
+              : wish != null
               ? ledger.unbuyGoal(wish.id, id)
               : bought.isEmpty
               ? ledger.deleteEntry(id)
@@ -297,6 +316,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       return;
     }
     if (!mounted) return;
+    // The next slip has a form of its own.
+    if (widget.slip != null) return widget.onDone?.call();
     setState(() {
       _saving = false;
       _amount = const AmountInput();
@@ -390,8 +411,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       walletId: wallet,
       at: _when,
       attachments: _attached,
+      slipId: widget.slip?.id,
       onSaved: () {
         if (!mounted) return;
+        if (widget.slip != null) return widget.onDone?.call();
         setState(() {
           _amount = const AmountInput();
           _note.clear();
@@ -495,7 +518,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         : wallets.where((w) => w.id == widget.bill!.walletId).firstOrNull;
     final header = PanelHeader(
       onClose: widget.onClose,
-      title: widget.repeat != null
+      title: widget.title != null
+          ? widget.title!
+          : widget.repeat != null
           ? s.confirm
           : billed != null
           ? s.cardBillOf(s.wallet(billed.row))
@@ -512,11 +537,22 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             icon: Icons.skip_next_rounded,
           ),
         if (_splits)
-          ChoiceTile(
-            picture: 'split',
-            label: s.splitShort,
-            onTap: () => _split(from),
-          ),
+          // There is no room for the word beside other buttons.
+          widget.actions.isNotEmpty
+              ? RoundButton(
+                  label: s.splitShort,
+                  onTap: () => _split(from),
+                  icon: Icons.call_split_rounded,
+                )
+              : ChoiceTile(
+                  picture: 'split',
+                  label: s.splitShort,
+                  onTap: () => _split(from),
+                ),
+        for (final action in widget.actions) ...[
+          const SizedBox(width: Space.s),
+          action,
+        ],
         if (widget.entry case final e?)
           RoundButton(
             label: s.delete,

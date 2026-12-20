@@ -100,6 +100,7 @@ class EntryDraft {
     this.tax,
     this.withheld,
     this.attachments = const [],
+    this.slipId,
   });
 
   final EntryKind kind;
@@ -126,6 +127,9 @@ class EntryDraft {
   /// own.
   final List<NewAttachment> attachments;
 
+  /// The slip a new entry is made from. It waits no longer then.
+  final String? slipId;
+
   /// Local time.
   final DateTime happenedAt;
 
@@ -136,6 +140,9 @@ class EntryDraft {
 
 /// A picture whose file is there already, but not with any entry yet.
 typedef NewAttachment = ({String file, String hash});
+
+/// A slip that was just received.
+typedef NewSlip = ({String file, String hash, String? name, DateTime? savedAt});
 
 typedef Totals = ({Money income, Money expense});
 
@@ -1273,11 +1280,13 @@ class Ledger {
 
   // ---------------------------------------------------------------- entries
 
-  Future<String> addEntry(EntryDraft draft) => draft.attachments.isEmpty
+  Future<String> addEntry(EntryDraft draft) =>
+      draft.attachments.isEmpty && draft.slipId == null
       ? _addEntry(draft)
       : db.transaction(() async {
           final id = await _addEntry(draft);
           await addAttachments(id, draft.attachments);
+          if (draft.slipId case final slip?) await deleteSlip(slip);
           return id;
         });
 
@@ -1319,13 +1328,15 @@ class Ledger {
   });
 
   /// Saves them all or none. Returns their ids, in the same order. What they
-  /// have in common is pictured with the first.
+  /// have in common is pictured with the first. [slipId] as in [EntryDraft].
   Future<List<String>> addEntries(
     List<EntryDraft> drafts, {
     List<NewAttachment> attachments = const [],
+    String? slipId,
   }) => db.transaction(() async {
     final ids = [for (final d in drafts) await addEntry(d)];
     if (ids.isNotEmpty) await addAttachments(ids.first, attachments);
+    if (slipId != null) await deleteSlip(slipId);
     return ids;
   });
 
@@ -2364,9 +2375,57 @@ class Ledger {
         AttachmentsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
       );
 
-  /// The files that are still needed: those of entries that are there, and
-  /// those deleted after [since], which may still be taken back.
-  Future<Set<String>> attachedFiles({required DateTime since}) async {
+  // ------------------------------------------------------------------ slips
+
+  /// The slips that wait, oldest first.
+  Stream<List<SlipRow>> watchSlips() =>
+      (db.select(db.slips)
+            ..where((s) => s.deletedAt.isNull())
+            ..orderBy([(s) => OrderingTerm.asc(s.rowId)]))
+          .watch();
+
+  /// Lets a slip wait, unless the same picture is waiting already. Returns the
+  /// one that waits.
+  Future<SlipRow> addSlip(NewSlip slip) => db.transaction(() async {
+    final same = await (db.select(
+      db.slips,
+    )..where((s) => s.hash.equals(slip.hash) & s.deletedAt.isNull())).get();
+    if (same.isNotEmpty) return same.first;
+    final now = _now();
+    return db
+        .into(db.slips)
+        .insertReturning(
+          SlipsCompanion.insert(
+            id: _uuid.v7(),
+            file: slip.file,
+            hash: slip.hash,
+            name: Value(slip.name),
+            savedAt: Value(slip.savedAt),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+  });
+
+  Future<void> deleteSlip(String id) => _setSlipDeleted(id, _now());
+
+  Future<void> restoreSlip(String id) => _setSlipDeleted(id, null);
+
+  Future<void> _setSlipDeleted(String id, DateTime? at) =>
+      (db.update(db.slips)..where((s) => s.id.equals(id))).write(
+        SlipsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// Undoes making [entryIds] from a slip, which then waits again.
+  Future<void> unfileSlip(String id, List<String> entryIds) =>
+      db.transaction(() async {
+        await deleteEntries(entryIds);
+        await restoreSlip(id);
+      });
+
+  /// The files that are still needed: those of entries and slips that are
+  /// there, and those deleted after [since], which may still be taken back.
+  Future<Set<String>> neededFiles({required DateTime since}) async {
     final a = db.attachments;
     final e = db.entries;
     final rows =
@@ -2377,7 +2436,16 @@ class Ledger {
                   (e.deletedAt.isNull() | e.deletedAt.isBiggerThanValue(since)),
             ))
             .get();
-    return {for (final r in rows) r.readTable(a).file};
+    final slips =
+        await (db.select(db.slips)..where(
+              (s) =>
+                  s.deletedAt.isNull() | s.deletedAt.isBiggerThanValue(since),
+            ))
+            .get();
+    return {
+      for (final r in rows) r.readTable(a).file,
+      for (final s in slips) s.file,
+    };
   }
 
   // -------------------------------------------------------------------- tax

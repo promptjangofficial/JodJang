@@ -27,6 +27,7 @@ import '../features/repeats/reminders.dart';
 import '../features/repeats/repeats.dart';
 import '../features/settings/general_tab.dart';
 import '../features/settings/settings.dart';
+import '../features/slips/slips.dart';
 import '../features/summary/summary_tab.dart';
 import '../features/tax/tax.dart';
 import '../features/wallets/wallet_editor.dart';
@@ -105,6 +106,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
 
   late final Reminders _reminders;
   late final QuickAdd _quickAdd;
+  late final SlipIntake _slips;
 
   @override
   void initState() {
@@ -112,6 +114,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     _reminders = ref.read(remindersProvider)
       ..onOpened(() => _go(Place.home, 0));
     _quickAdd = ref.read(quickAddProvider)..onTapped(_takeTap);
+    _slips = ref.read(slipIntakeProvider);
     ref.listenManual(
       settingsProvider.select((s) => s.locale?.languageCode),
       (_, code) => _quickAdd.setLanguage(code).ignore(),
@@ -119,6 +122,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     );
     if (ref.read(settingsProvider).started) {
       _takeTap();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showSlips());
       return;
     }
     // The very first time, start with an entry: that is what the app is for.
@@ -127,13 +131,22 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       ref.read(settingsProvider.notifier).setStarted().ignore();
       final kind = await _quickAdd.take() ?? EntryKind.expense;
       if (mounted) _openEntry(kind: kind);
+      // On top, when the app was started with one.
+      _showSlips();
     });
+  }
+
+  /// From now on, slips that come in are shown.
+  void _showSlips() {
+    if (!mounted) return;
+    _slips.onFresh((first) => showSlips(context, first: first));
   }
 
   @override
   void dispose() {
     _reminders.onOpened(null);
     _quickAdd.onTapped(null);
+    _slips.onFresh(null);
     super.dispose();
   }
 
@@ -403,6 +416,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           onChosen: () => _openEntry(kind: EntryKind.income),
         ),
         WheelAction(picture: 'bag', label: s.expense, onChosen: _openEntry),
+        WheelAction(
+          picture: 'receipt',
+          label: s.slip,
+          onChosen: () => _slips.pick(s).ignore(),
+        ),
         WheelAction(
           picture: 'transfer',
           label: s.transfer,

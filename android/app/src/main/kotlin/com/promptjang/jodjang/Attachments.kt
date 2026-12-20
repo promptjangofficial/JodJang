@@ -9,7 +9,10 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayInputStream
@@ -18,7 +21,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.UUID
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -26,30 +29,108 @@ import kotlin.math.roundToInt
 /**
  * Lets the user pick pictures and keeps a smaller copy of each in the app's
  * own storage. Android shows the pictures itself, so the app needs no
- * permission and sees only those that were picked. See attachment_files.dart.
+ * permission and sees only those that were picked, or shared with it through
+ * ShareActivity.kt. See attachment_files.dart.
  */
 class Attachments(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private var waiting: MethodChannel.Result? = null
     private var reading = false
     private var folder: File? = null
 
+    /** One after another: a large photo takes a lot of memory. */
+    private val worker = Executors.newSingleThreadExecutor()
+
+    /** Slips that were shared or picked, until the app asks for them. */
+    private val slips = ArrayDeque<Uri>()
+
+    /** The one the app got last. It is safe once the app asks for another. */
+    private var latest: Uri? = null
+    var channel: MethodChannel? = null
+        set(value) {
+            field = value
+            value?.setMethodCallHandler(this)
+        }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         val folder = File(activity.filesDir, call.argument<String>("folder")!!)
         when (call.method) {
             "folder" -> result.success(folder.path)
-            "pick" -> pick(folder, result)
+            "pick" -> pick(folder, result, slips = false)
+            "pickSlips" -> pick(folder, result, slips = true)
+            "nextSlip" -> nextSlip(folder, result)
             else -> result.notImplemented()
         }
     }
 
-    private fun pick(to: File, result: MethodChannel.Result) {
+    /** Takes what was shared with the app. [saved] is there when Android made the activity anew. */
+    fun receive(intent: Intent, saved: Bundle? = null) {
+        val uris = if (saved != null) {
+            saved.uris(SLIPS)
+        } else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            // Opened again from the list of recent apps: the old intent.
+            emptyList()
+        } else {
+            intent.extras?.uris(SLIPS).orEmpty()
+        }
+        if (uris.isEmpty()) return
+        slips.addAll(uris)
+        channel?.invokeMethod("slips", null)
+    }
+
+    fun save(state: Bundle) = state.putParcelableArrayList(SLIPS, ArrayList(listOfNotNull(latest) + slips))
+
+    fun close() {
+        channel?.setMethodCallHandler(null)
+        worker.shutdown()
+    }
+
+    private fun nextSlip(folder: File, result: MethodChannel.Result) {
+        latest = slips.removeFirstOrNull()
+        val uri = latest ?: return result.success(null)
+        worker.execute {
+            val kept = tryKeep(uri, folder)?.plus(about(uri)) ?: emptyMap()
+            answer { result.success(kept) }
+        }
+    }
+
+    /** What the picture is called and when it was made, as far as anyone says. */
+    private fun about(uri: Uri): Map<String, Any?> = try {
+        activity.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use null
+            fun column(name: String) = c.getColumnIndex(name).takeIf { it >= 0 && !c.isNull(it) }
+            fun time(name: String, unit: Long) = column(name)?.let { c.getLong(it) * unit }?.takeIf { it > 0 }
+            mapOf(
+                "name" to column(OpenableColumns.DISPLAY_NAME)?.let { c.getString(it) },
+                "savedAt" to (
+                    time("datetaken", 1)
+                        ?: time(DocumentsContract.Document.COLUMN_LAST_MODIFIED, 1)
+                        ?: time(MediaStore.MediaColumns.DATE_MODIFIED, 1000)
+                    ),
+            )
+        }
+    } catch (_: Exception) {
+        // Other apps answer as they like.
+        null
+    } ?: emptyMap()
+
+    private fun answer(then: () -> Unit) = activity.runOnUiThread { if (!activity.isDestroyed) then() }
+
+    private fun tryKeep(uri: Uri, to: File): Map<String, String>? = try {
+        keep(uri, to)
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
+    private fun pick(to: File, result: MethodChannel.Result, slips: Boolean) {
         if (waiting != null || reading) return result.error("busy", "The pictures are already open", null)
         waiting = result
         folder = to
         // Not every device with Android 13 has the new picker.
-        for (intent in listOfNotNull(photos(), files())) {
+        for (intent in listOfNotNull(photos(if (slips) MOST_SLIPS else MOST), files())) {
             try {
-                return activity.startActivityForResult(intent, REQUEST)
+                return activity.startActivityForResult(intent, if (slips) REQUEST_SLIPS else REQUEST)
             } catch (_: RuntimeException) {
                 continue
             }
@@ -58,12 +139,12 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
         result.error("picker", "Nothing here can show pictures", null)
     }
 
-    private fun photos(): Intent? = if (Build.VERSION.SDK_INT < 33) {
+    private fun photos(most: Int): Intent? = if (Build.VERSION.SDK_INT < 33) {
         null
     } else {
         Intent(MediaStore.ACTION_PICK_IMAGES)
             .setType("image/*")
-            .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, min(MOST, MediaStore.getPickImagesMaxLimit()))
+            .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, min(most, MediaStore.getPickImagesMaxLimit()))
     }
 
     private fun files(): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -73,9 +154,9 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
 
     /** True when the result was for this. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != REQUEST) return false
-        val result = waiting ?: return true
-        val to = folder!!
+        if (requestCode != REQUEST && requestCode != REQUEST_SLIPS) return false
+        val result = waiting
+        val to = folder
         waiting = null
         val clip = data?.clipData
         val picked = when {
@@ -83,27 +164,31 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
             clip != null -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
             else -> listOfNotNull(data?.data)
         }
-        // One after another: a large photo takes a lot of memory.
-        reading = true
-        thread {
-            val kept = picked.map { uri ->
-                try {
-                    keep(uri, to)
-                } catch (_: Exception) {
-                    null
-                } catch (_: OutOfMemoryError) {
-                    null
-                }
+        if (requestCode == REQUEST_SLIPS) {
+            slips.addAll(picked)
+            // Nobody waits when Android made the activity anew meanwhile.
+            if (result != null) {
+                result.success(picked.isNotEmpty())
+            } else if (picked.isNotEmpty()) {
+                channel?.invokeMethod("slips", null)
             }
-            activity.runOnUiThread {
+            return true
+        }
+        if (result == null || to == null) return true
+        reading = true
+        worker.execute {
+            val kept = picked.map { tryKeep(it, to) }
+            answer {
                 reading = false
-                if (!activity.isDestroyed) result.success(kept)
+                result.success(kept)
             }
         }
         return true
     }
 
     private fun keep(uri: Uri, folder: File): Map<String, String> {
+        // Nothing but what another app gave: a path could be one of this app.
+        if (uri.scheme != "content") throw IOException("Not shared")
         val input = activity.contentResolver.openInputStream(uri) ?: throw IOException("No picture")
         val bytes = input.use { it.readUpTo(LARGEST + 1) }
         if (bytes.size > LARGEST) throw IOException("The picture is too large")
@@ -187,17 +272,21 @@ class Attachments(private val activity: Activity) : MethodChannel.MethodCallHand
     private fun scale(width: Int, height: Int): Float =
         min(1f, min(SHORT / min(width, height), LONG / max(width, height)))
 
-    private companion object {
-        const val REQUEST = 7005
+    companion object {
+        /** The pictures in an intent from ShareActivity.kt. */
+        const val SLIPS = "slips"
+        private const val REQUEST = 7005
+        private const val REQUEST_SLIPS = 7006
 
         /** How many pictures the picker of Android lets through at once. */
-        const val MOST = 10
-        const val LARGEST = 32 * 1024 * 1024
-        const val QUALITY = 80
+        private const val MOST = 10
+        private const val MOST_SLIPS = 50
+        private const val LARGEST = 32 * 1024 * 1024
+        private const val QUALITY = 80
 
         /** The most pixels along each side. A long receipt may be long. */
-        const val SHORT = 1280f
-        const val LONG = 6000f
+        private const val SHORT = 1280f
+        private const val LONG = 6000f
     }
 }
 
@@ -212,3 +301,7 @@ internal fun java.io.InputStream.readUpTo(most: Int): ByteArray {
     }
     return out.toByteArray()
 }
+
+@Suppress("DEPRECATION")
+internal fun Bundle.uris(key: String): List<Uri> =
+    getParcelableArrayList<android.os.Parcelable>(key).orEmpty().filterIsInstance<Uri>()

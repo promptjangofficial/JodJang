@@ -14,6 +14,7 @@ import 'features/lock/lock.dart';
 import 'features/lock/lock_gate.dart';
 import 'features/repeats/reminders.dart';
 import 'features/settings/settings.dart';
+import 'features/slips/slips.dart';
 import 'l10n/gen/strings.dart';
 import 'shell/app_frame.dart';
 import 'state/providers.dart';
@@ -108,7 +109,7 @@ class JodJangApp extends ConsumerWidget {
                 hidden: settings.hideAmounts,
                 child: ParrotHome(
                   stage: ref.watch(parrotStageProvider),
-                  child: LockGate(child: child!),
+                  child: SlipWatch(child: LockGate(child: child!)),
                 ),
               ),
             ),

@@ -153,6 +153,58 @@ void main() {
     );
   });
 
+  group('a slip', () {
+    NewSlip slip(String name) => (
+      file: '$name.webp',
+      hash: name,
+      name: '$name.png',
+      savedAt: DateTime(2026, 12, 20, 9, 30),
+    );
+    Future<List<String>> waiting() async => [
+      for (final s in await ledger.watchSlips().first) s.hash,
+    ];
+
+    test('waits once, until there is an entry from it', () async {
+      final a = (await ledger.addSlip(slip('a'))).id;
+      final b = (await ledger.addSlip(slip('b'))).id;
+      expect((await ledger.addSlip(slip('a'))).id, a);
+      expect(await waiting(), ['a', 'b']);
+      final id = await ledger.addEntry(
+        EntryDraft(
+          kind: EntryKind.expense,
+          amount: const Money.baht(35),
+          walletId: 'seed-cash',
+          happenedAt: now,
+          attachments: [(file: 'a.webp', hash: 'a')],
+          slipId: a,
+        ),
+      );
+      expect(await waiting(), ['b']);
+      await ledger.unfileSlip(a, [id]);
+      expect(await waiting(), ['a', 'b']);
+      expect(
+        await ledger.watchEntries(const EntryFilter(), limit: 9).first,
+        isEmpty,
+      );
+      final ids = await ledger.addEntries([draft(), draft()], slipId: b);
+      expect(ids, hasLength(2));
+      expect(await waiting(), ['a']);
+    });
+
+    test('keeps its file while it waits or may come back', () async {
+      final start = now;
+      now = start.subtract(const Duration(days: 9));
+      await ledger.addSlip(slip('waiting'));
+      await ledger.deleteSlip((await ledger.addSlip(slip('gone'))).id);
+      now = start;
+      await ledger.deleteSlip((await ledger.addSlip(slip('just gone'))).id);
+      expect(
+        await ledger.neededFiles(since: start.subtract(AttachmentFiles.grace)),
+        {'waiting.webp', 'just gone.webp'},
+      );
+    });
+  });
+
   test('tidying up without a folder is no problem', () async {
     await const AttachmentFiles().tidy(ledger);
     await _Files(Directory('/nowhere/at all')).tidy(ledger);

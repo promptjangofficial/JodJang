@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../shell/app_frame.dart';
@@ -13,7 +15,8 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
   final messenger = toastKey.currentState;
   if (messenger == null) return;
   final panel = PanelToasts._top();
-  final width = MediaQuery.sizeOf(messenger.context).width;
+  final Size(:width, :height) = MediaQuery.sizeOf(messenger.context);
+  final high = ToastsOnTop._active;
   final phone = width < Breakpoints.rail;
   void act() {
     // Taking something back once is enough: the other copy goes too.
@@ -38,11 +41,19 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
     ..showSnackBar(
       bar(
         phone
-            ? const EdgeInsets.fromLTRB(
+            ? EdgeInsets.fromLTRB(
                 Space.m,
                 0,
                 Space.m,
-                AppFrame.dockSpace + Space.s,
+                high
+                    ? math.max(
+                        0,
+                        height -
+                            MediaQuery.paddingOf(messenger.context).top -
+                            MediaQuery.viewInsetsOf(messenger.context).bottom -
+                            ToastsOnTop._end,
+                      )
+                    : AppFrame.dockSpace + Space.s,
               )
             // Beside the dock, so it never covers the keypad on the right.
             : EdgeInsets.fromLTRB(
@@ -55,7 +66,62 @@ void showToast(String text, {String? action, VoidCallback? onAction}) {
     );
   panel
     ?..clearSnackBars()
-    ..showSnackBar(bar(const EdgeInsets.all(Space.m)));
+    ..showSnackBar(
+      bar(switch (panel.context.size) {
+        final size? when high => EdgeInsets.fromLTRB(
+          Space.m,
+          0,
+          Space.m,
+          math.max(0, size.height - ToastsOnTop._end),
+        ),
+        _ => const EdgeInsets.all(Space.m),
+      }),
+    );
+}
+
+/// While this is in front and [on], messages come at the top. For a form that
+/// is needed again at once, so that they do not cover its keypad.
+class ToastsOnTop extends StatefulWidget {
+  const ToastsOnTop({super.key, required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  static final _open = <_ToastsOnTopState>[];
+
+  /// Where they end: below the title and the kinds of entry.
+  static const double _end = 124;
+
+  static bool get _active =>
+      _open.any((t) => t.widget.on && (t._route?.isCurrent ?? false));
+
+  @override
+  State<ToastsOnTop> createState() => _ToastsOnTopState();
+}
+
+class _ToastsOnTopState extends State<ToastsOnTop> {
+  ModalRoute<Object?>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    ToastsOnTop._open.add(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void dispose() {
+    ToastsOnTop._open.remove(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A panel's own place for short messages, used when it shows as a card.

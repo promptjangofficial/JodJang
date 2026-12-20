@@ -1595,5 +1595,29 @@
       }
     }
   },
-  "restoreNoRoom": "There is not enough space on this device for the pictures. Nothing was changed."
+  "restoreNoRoom": "There is not enough space on this device for the pictures. Nothing was changed.",
+  "slip": "Slip",
+  "slipOf": "Slip {at}/{count}",
+  "@slipOf": {
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slipLater": "Later",
+  "slipRemoved": "Slip removed",
+  "slipRemove": "Remove slip",
+  "slipsWaiting": "{count, plural, =1{1 slip is waiting} other{{count} slips are waiting}}",
+  "@slipsWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slipsWaitingBody": "Tap to go on."
 }

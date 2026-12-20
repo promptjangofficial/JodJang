@@ -14,6 +14,7 @@ import '../goals/goals.dart';
 import '../list/list.dart';
 import '../repeats/repeats.dart';
 import '../settings/settings.dart';
+import '../slips/slips.dart';
 import '../wallets/card_bills.dart';
 import '../worth/worth.dart';
 import 'arrange_home.dart';
@@ -48,7 +49,11 @@ class OverviewTab extends ConsumerWidget {
     final month = Period.month.around(ref.watch(todayProvider));
     final cards = ref.watch(homeLayoutProvider).shown;
     return CardPage(
-      wide: [if (cards.contains(HomeCard.scene)) const HomeScene()],
+      wide: [
+        if (cards.contains(HomeCard.scene)) const HomeScene(),
+        if (ref.watch(slipsProvider).value?.isNotEmpty ?? false)
+          const SlipsCard(),
+      ],
       end: const _ArrangeButton(),
       cards: [
         for (final card in cards)
