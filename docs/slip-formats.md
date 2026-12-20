@@ -1,0 +1,64 @@
+# What payment slips contain
+
+Looked at on 20 December 2026: 132 real slips from 2025 and 2026, read on a PC with the same QR and text libraries the app will use. No slip, name or number from them is in this repo, and none may be added: tests use made-up ones.
+
+**Seen** means it was in those slips. **Reported** means only a search or other people's code said so.
+
+## The apps
+
+| App | Picture | Name of the file | Checking QR | Reference |
+|---|---|---|---|---|
+| BAAC Mobile | PNG, 728 wide, a picture behind the text | `transaction-slip-`, `transfer-slip-` or `payment-slip-` and the time in milliseconds | on all 39 | 25 characters, see below |
+| Krungthai NEXT | JPEG, 990 wide, text smaller on newer ones | the time in milliseconds | on 39 of 40 | 17 characters, or `C` and 20 digits |
+| K PLUS | JPEG, 830 wide, a dark drawing behind the text | the reference | on the only one | 20 characters |
+| TrueMoney | PNG, 1080 wide; an older kind is JPEG | `invoice_` and the date and time | on 38 of 43 | see below |
+| True App, for bills | JPEG, 1560 wide, in English | the time in milliseconds | never | 20 digits |
+
+K PLUS was tried with one slip only.
+
+## The QR
+
+It is made of parts: two digits for which part, two for its length, then the value. `00` holds more parts, `51` is the country and `91` the checksum, CRC-16 with 0x1021 and 0xFFFF at the start, over everything up to and including `9104`. All 117 were right. The letters in it can be small or large.
+
+- **Bank slip:** `00` has `00` = `000001`, `01` = the bank that sent it, `02` = the reference. BAAC is 034, Krungthai 006, Kasikorn 004.
+- **TrueMoney to a person:** `00` has `00` = `01`, `01` = `01`, `02` = `P2P`, `03` = the reference, `04` = the date. There is no `51`.
+- **TrueMoney to a shop:** like a bank slip, with bank **025, Krungsri**. So the bank in the QR does not say which wallet paid.
+- **No slip:** a QR to receive money starts with `00` = `01` on its own and ends with `63`. Two such pictures lay among the slips.
+
+The QR **never has the amount**. That comes from the text.
+
+## The text
+
+Read with Tesseract and its small Thai and English models (`tessdata_fast`, LSTM), page mode 4.
+
+- **Amount:** right on all 132, compared with the pictures by eye. It stands after จำนวนเงิน or จำนวน, before บาท or THB, or after ฿. On K PLUS the drawing hid it until the contrast was raised; what was found first was the fee, 0.00. So: never take the fee (ค่าธรรมเนียม) or what is left in the wallet (คงเหลือ), never take 0, and try again with more contrast.
+- **Day, year and time:** read on every slip, and they fit the time the file was saved. Years are Buddhist (2569 or 69), on True App not.
+- **Month:** often wrong, as the small Thai letters look like Latin ones. ก.ย. was read as `n.A.` or `ก.ุย.`. Never guess it from what it looks like. In this order:
+  1. from the reference: BAAC has the last digit of the year and the day of the year after `MTI` or `MPI` and 10 digits; Krungthai has `Cyyyymmdd`. Only if the day is the same as the one read, as some other references start with `C` too.
+  2. as it was read, if it is exactly a month
+  3. the last month in which that day and time had come when the file was saved
+  4. the user says it
+- With these, all 132 got a date that fits when the file was saved. They were not compared by eye one by one, as the amounts were. The first never disagreed with a month that was read.
+- **Names** are not read well enough to rely on.
+
+| | From the reference | As read | From when it was saved |
+|---|---|---|---|
+| BAAC | 38 | 1 | 0 |
+| Krungthai NEXT | 16 | 17 | 7 |
+| K PLUS | 0 | 1 | 0 |
+| TrueMoney | 0 | 24 | 19 |
+| True App | 0 | 9 | 0 |
+
+## One payment, two slips
+
+A bill paid in True App with TrueMoney can have a slip in both. The True App number is `20` and 18 digits; the TrueMoney order number (หมายเลขการสั่งซื้อ) is `T0` and the same 18. Seen on the one payment that had both.
+
+## Libraries
+
+| | License | Adds | Checked |
+|---|---|---|---|
+| [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) 3.2.2, Maven Central | Apache 2.0 | 0.8 MB for arm64 | no permissions, 16 KB pages. Brings in `camera-core`, which has to be left out |
+| [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) 4.9.0, JitPack | Apache 2.0 | 7.5 MB for arm64 | no permissions, 16 KB pages |
+| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), Thai and English | Apache 2.0 | 5.2 MB | |
+
+Turned down: ML Kit does not read Thai, its license is not open and it adds the internet permission (reported). PaddleOCR with ONNX Runtime may read Thai better (reported), but is larger, and there was nothing left for it to get right.
