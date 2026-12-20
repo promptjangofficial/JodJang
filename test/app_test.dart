@@ -20,6 +20,8 @@ import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
 import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/features/attachments/attachment_files.dart';
+import 'package:jodjang/features/attachments/attachments.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
 import 'package:jodjang/features/entry/entry_form.dart';
 import 'package:jodjang/features/entry/entry_parts.dart';
@@ -62,6 +64,7 @@ Future<Ledger> open(
   Reminders reminders = const Reminders(),
   DeviceLock lock = const DeviceLock(),
   QuickAdd quickAdd = const QuickAdd(),
+  AttachmentFiles attachments = const AttachmentFiles(),
   DateTime Function()? clock,
   Map<String, String> saved = const {},
 }) async {
@@ -91,6 +94,7 @@ Future<Ledger> open(
         remindersProvider.overrideWithValue(reminders),
         deviceLockProvider.overrideWithValue(lock),
         quickAddProvider.overrideWithValue(quickAdd),
+        attachmentFilesProvider.overrideWithValue(attachments),
         if (clock != null) clockProvider.overrideWithValue(clock),
       ],
       child: const JodJangApp(),
@@ -174,6 +178,22 @@ class FakeLock extends DeviceLock {
 
   @override
   Future<void> cover({required bool on}) async => covered = on;
+}
+
+/// A user who picks pictures. There are no files behind them.
+class FakeAttachments extends AttachmentFiles {
+  Picked next = const [];
+  Completer<Picked>? waiting;
+  int _made = 0;
+
+  /// Picks [count] new ones the next time.
+  void give(int count) => next = [
+    for (var i = 0; i < count; i++)
+      (file: '${_made + i}.webp', hash: 'hash ${_made++ + i}'),
+  ];
+
+  @override
+  Future<Picked> pick() async => waiting?.future ?? next;
 }
 
 /// A home screen with the widget on it.
@@ -3114,6 +3134,210 @@ void main() {
       await tap(tester, find.byTooltip('เพิ่มเอง'));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('pictures', () {
+    Finder add() => find.bySemanticsLabel('Add pictures');
+    Finder picture(int at, int count) =>
+        find.bySemanticsLabel('Picture $at of $count');
+    Future<List<String>> files(WidgetTester tester, Ledger ledger) async => [
+      for (final a in await read(
+        tester,
+        ledger.db.select(ledger.db.attachments).get(),
+      ))
+        if (a.deletedAt == null) a.file,
+    ];
+    Future<void> type(WidgetTester tester, String digits) async {
+      for (final d in digits.split('')) {
+        await tester.tap(find.bySemanticsLabel(d).last);
+        await tester.pump();
+      }
+    }
+
+    for (final size in [phone, tablet]) {
+      testWidgets('go with a new entry, ${size.width.round()} wide', (
+        tester,
+      ) async {
+        final picker = FakeAttachments()..give(2);
+        final ledger = await open(tester, size, attachments: picker);
+        if (size == phone) await tap(tester, addButton.first);
+        await tap(tester, add());
+        expect(picture(2, 2), findsOneWidget);
+        // Nothing is written before the entry is.
+        expect(await files(tester, ledger), isEmpty);
+
+        // One is taken off, put back, and taken off again.
+        await tap(tester, picture(1, 2));
+        expect(find.text('Picture 1 of 2'), findsOneWidget);
+        await tap(tester, find.byTooltip('Remove picture'));
+        expect(picture(1, 1), findsOneWidget);
+        await tap(tester, find.text('Undo').hitTestable());
+        expect(picture(2, 2), findsOneWidget);
+        await tap(tester, picture(2, 2));
+        await tap(tester, find.byTooltip('Remove picture'));
+        // The message covers the keys for a while.
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pumpAndSettle();
+
+        await type(tester, '35');
+        await tap(tester, saveKey.last);
+        expect((await entries(tester, ledger)).single.amount, 3500);
+        expect(await files(tester, ledger), ['0.webp']);
+        // The list says so, and the next entry starts without any.
+        expect(find.byIcon(Icons.attach_file_rounded), findsWidgets);
+        if (size == phone) await tap(tester, addButton.first);
+        expect(picture(1, 1), findsNothing);
+      });
+    }
+
+    testWidgets('change at once with an entry that is saved', (tester) async {
+      final picker = FakeAttachments()..give(1);
+      final ledger = await open(
+        tester,
+        phone,
+        samples: true,
+        attachments: picker,
+      );
+      await tap(tester, find.text('ข้าวกะเพราไก่ไข่ดาว').first);
+      await tap(tester, add());
+      expect(await files(tester, ledger), ['0.webp']);
+      await tap(tester, picture(1, 1));
+      await tap(tester, find.byTooltip('Remove picture'));
+      expect(await files(tester, ledger), isEmpty);
+      await tap(tester, find.text('Undo').hitTestable());
+      expect(await files(tester, ledger), ['0.webp']);
+      expect(picture(1, 1), findsOneWidget);
+    });
+
+    testWidgets('go with money lent, which has no form', (tester) async {
+      final picker = FakeAttachments()..give(1);
+      final ledger = await open(
+        tester,
+        phone,
+        samples: true,
+        attachments: picker,
+      );
+      await tester.tap(find.text('History').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('แอน คืนเงิน'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tap(tester, find.text('แอน คืนเงิน'));
+      await tap(tester, find.byTooltip('Add pictures'));
+      expect(picture(1, 1), findsOneWidget);
+      expect(await files(tester, ledger), ['0.webp']);
+    });
+
+    testWidgets('only the one in sight is removed, whatever came back', (
+      tester,
+    ) async {
+      final picker = FakeAttachments()..give(2);
+      final ledger = await open(tester, phone, attachments: picker);
+      await tap(tester, addButton.first);
+      await type(tester, '7');
+      await tap(tester, add());
+      await tap(tester, picture(1, 2));
+      await tap(tester, find.byTooltip('Remove picture'));
+      // The second is looked at while the first is put back before it.
+      await tap(tester, picture(1, 1));
+      await tap(tester, find.text('Undo').hitTestable());
+      await tap(tester, find.byTooltip('Remove picture'));
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey.last);
+      expect(await files(tester, ledger), ['0.webp']);
+    });
+
+    testWidgets('go along when the bill is split', (tester) async {
+      final picker = FakeAttachments()..give(1);
+      final ledger = await open(tester, phone, attachments: picker);
+      await read(tester, ledger.addPerson('Ann'));
+      await tap(tester, addButton.first);
+      await type(tester, '90');
+      await tap(tester, add());
+      await tap(tester, find.text('Split'));
+      await tap(tester, inSplit('Ann').at(1));
+      await tap(tester, find.text('Save').last);
+      expect(await entries(tester, ledger), hasLength(2));
+      expect(await files(tester, ledger), ['0.webp']);
+    });
+
+    testWidgets('are waited for, and say when one is damaged', (tester) async {
+      final waiting = Completer<Picked>();
+      final picker = FakeAttachments()..waiting = waiting;
+      final ledger = await open(tester, phone, attachments: picker);
+      await tap(tester, addButton.first);
+      await type(tester, '5');
+      await tap(tester, add());
+      await tap(tester, saveKey.last);
+      expect(await entries(tester, ledger), isEmpty);
+      waiting.complete([(file: 'a', hash: 'x'), null]);
+      await tester.pumpAndSettle();
+      expect(find.text('A picture could not be read.'), findsWidgets);
+      expect(picture(1, 1), findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+      await tap(tester, saveKey.last);
+      expect(await files(tester, ledger), ['a']);
+    });
+
+    testWidgets('get larger with a double tap, then do not turn over', (
+      tester,
+    ) async {
+      final picker = FakeAttachments()..give(2);
+      await open(tester, phone, attachments: picker);
+      await tap(tester, addButton.first);
+      await tap(tester, add());
+      await tap(tester, picture(1, 2));
+      double scale() => tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer).first)
+          .transformationController!
+          .value
+          .getMaxScaleOnAxis();
+      final middle = tester.getCenter(find.byType(PageView));
+      Future<void> twice() async {
+        await tester.tapAt(middle);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tapAt(middle);
+        await tester.pumpAndSettle();
+      }
+
+      await twice();
+      expect(scale(), 2.5);
+      await tester.dragFrom(middle, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Picture 1 of 2'), findsOneWidget);
+      await twice();
+      expect(scale(), 1);
+      await tester.dragFrom(middle, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Picture 2 of 2'), findsOneWidget);
+    });
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('fit in the form with large text on a $name', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final picker = FakeAttachments()..give(10);
+        await open(
+          tester,
+          size,
+          attachments: picker,
+          saved: {'language': 'th'},
+        );
+        if (find.byType(EntryForm).evaluate().isEmpty) {
+          await tap(tester, find.bySemanticsLabel('เพิ่มรายการ').first);
+        }
+        await tap(tester, find.bySemanticsLabel('เพิ่มรูป'));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(AttachmentStrip), findsOneWidget);
+        await tap(tester, find.bySemanticsLabel('รูปที่ 1 จาก 10'));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(AttachmentPage), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('everything works with animation off', (tester) async {

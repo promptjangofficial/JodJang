@@ -20,6 +20,7 @@ import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../attachments/attachments.dart';
 import '../entry/entry_parts.dart';
 import '../settings/settings.dart';
 import 'person_editor.dart';
@@ -33,6 +34,7 @@ Future<void> showSplit(
   String? categoryId,
   String? walletId,
   DateTime? at,
+  List<NewAttachment> attachments = const [],
   String? personId,
   VoidCallback? onSaved,
 }) => showPanel<void>(
@@ -43,6 +45,7 @@ Future<void> showSplit(
     categoryId: categoryId,
     walletId: walletId,
     at: at,
+    attachments: attachments,
     personId: personId,
     onSaved: onSaved,
   ),
@@ -56,6 +59,7 @@ class SplitForm extends ConsumerStatefulWidget {
     this.categoryId,
     this.walletId,
     this.at,
+    this.attachments = const [],
     this.personId,
     this.onSaved,
   });
@@ -65,6 +69,9 @@ class SplitForm extends ConsumerStatefulWidget {
   final String? categoryId;
   final String? walletId;
   final DateTime? at;
+
+  /// Pictures from the entry form. They can be looked at here.
+  final List<NewAttachment> attachments;
   final String? personId;
   final VoidCallback? onSaved;
 
@@ -204,7 +211,7 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     );
     final List<String> ids;
     try {
-      ids = await ledger.addEntries(drafts);
+      ids = await ledger.addEntries(drafts, attachments: widget.attachments);
     } on Object {
       if (mounted) setState(() => _saving = false);
       showToast(s.saveFailed);
@@ -424,6 +431,10 @@ class _SplitFormState extends ConsumerState<SplitForm> {
                       onTap: _pickDay,
                     ),
                   ),
+                ),
+                const SizedBox(height: Space.m),
+                AttachmentStrip(
+                  files: [for (final a in widget.attachments) a.file],
                 ),
               ],
             ),

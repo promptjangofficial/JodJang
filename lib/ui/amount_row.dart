@@ -12,11 +12,15 @@ class AmountRow extends StatelessWidget {
     required this.title,
     required this.amount,
     this.detail,
+    this.badge,
   });
 
   final Widget mark;
   final String title;
   final String? detail;
+
+  /// A small sign before the detail.
+  final Widget? badge;
   final Amount amount;
 
   @override
@@ -38,11 +42,18 @@ class AmountRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (detail case final detail?)
-                  Text(
-                    detail,
-                    style: context.type.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      ?badge,
+                      Flexible(
+                        child: Text(
+                          detail,
+                          style: context.type.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),

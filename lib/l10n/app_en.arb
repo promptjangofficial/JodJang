@@ -1553,5 +1553,21 @@
   "arrangeHint": "Drag a card by its handle to move it, or switch it off. Nothing is deleted. Some cards only come up while they have something to show.",
   "arrangeScene": "Total and wallets",
   "arrangeSceneBody": "Always at the top.",
-  "arrangeReset": "Back to the first order"
+  "arrangeReset": "Back to the first order",
+  "addPictures": "Add pictures",
+  "pictureOf": "Picture {at} of {count}",
+  "@pictureOf": {
+    "placeholders": {
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removePicture": "Remove picture",
+  "pictureRemoved": "Picture removed",
+  "pictureFailed": "A picture could not be read.",
+  "withPictures": "With pictures"
 }

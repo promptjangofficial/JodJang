@@ -48,12 +48,16 @@ class Entry {
     required this.wallet,
     this.toWallet,
     this.category,
+    this.attached = false,
   });
 
   final EntryRow row;
   final WalletRow wallet;
   final WalletRow? toWallet;
   final CategoryRow? category;
+
+  /// Whether there are pictures with it.
+  final bool attached;
 
   Money get amount => Money(row.amount);
 }
@@ -95,6 +99,7 @@ class EntryDraft {
     this.personId,
     this.tax,
     this.withheld,
+    this.attachments = const [],
   });
 
   final EntryKind kind;
@@ -117,6 +122,10 @@ class EntryDraft {
   /// entry that is changed keeps its own.
   final String? personId;
 
+  /// Pictures a new entry is saved with. An entry that is changed keeps its
+  /// own.
+  final List<NewAttachment> attachments;
+
   /// Local time.
   final DateTime happenedAt;
 
@@ -124,6 +133,9 @@ class EntryDraft {
   /// corrected keeps the day it had, even in another time zone.
   final Day? day;
 }
+
+/// A picture whose file is there already, but not with any entry yet.
+typedef NewAttachment = ({String file, String hash});
 
 typedef Totals = ({Money income, Money expense});
 
@@ -1261,7 +1273,15 @@ class Ledger {
 
   // ---------------------------------------------------------------- entries
 
-  Future<String> addEntry(EntryDraft draft) async {
+  Future<String> addEntry(EntryDraft draft) => draft.attachments.isEmpty
+      ? _addEntry(draft)
+      : db.transaction(() async {
+          final id = await _addEntry(draft);
+          await addAttachments(id, draft.attachments);
+          return id;
+        });
+
+  Future<String> _addEntry(EntryDraft draft) async {
     final id = _uuid.v7();
     await db
         .into(db.entries)
@@ -1298,9 +1318,16 @@ class Ledger {
     return (id: id, change: change);
   });
 
-  /// Saves them all or none. Returns their ids, in the same order.
-  Future<List<String>> addEntries(List<EntryDraft> drafts) =>
-      db.transaction(() async => [for (final d in drafts) await addEntry(d)]);
+  /// Saves them all or none. Returns their ids, in the same order. What they
+  /// have in common is pictured with the first.
+  Future<List<String>> addEntries(
+    List<EntryDraft> drafts, {
+    List<NewAttachment> attachments = const [],
+  }) => db.transaction(() async {
+    final ids = [for (final d in drafts) await addEntry(d)];
+    if (ids.isNotEmpty) await addAttachments(ids.first, attachments);
+    return ids;
+  });
 
   Future<void> changeEntry(String id, EntryDraft draft) => (db.update(
     db.entries,
@@ -1429,6 +1456,11 @@ class Ledger {
   }) {
     final from = db.alias(db.wallets, 'f');
     final to = db.alias(db.wallets, 't');
+    final attached = existsQuery(
+      db.select(db.attachments)..where(
+        (a) => a.entryId.equalsExp(db.entries.id) & a.deletedAt.isNull(),
+      ),
+    );
     final query =
         db.select(db.entries).join([
             innerJoin(from, from.id.equalsExp(db.entries.walletId)),
@@ -1451,7 +1483,8 @@ class Ledger {
             OrderingTerm.desc(db.entries.happenedAt),
             OrderingTerm.desc(db.entries.id),
           ])
-          ..limit(limit);
+          ..limit(limit)
+          ..addColumns([attached]);
     return query.watch().map(
       (rows) => [
         for (final r in rows)
@@ -1460,6 +1493,7 @@ class Ledger {
             wallet: r.readTable(from),
             toWallet: r.readTableOrNull(to),
             category: r.readTableOrNull(db.categories),
+            attached: r.read(attached) ?? false,
           ),
       ],
     );
@@ -2292,6 +2326,59 @@ class Ledger {
         await deleteEntry(entryId);
         await restoreItems(ids);
       });
+
+  // ------------------------------------------------------------ attachments
+
+  /// The pictures of one entry, in the order they were added.
+  Stream<List<AttachmentRow>> watchAttachments(String entryId) =>
+      (db.select(db.attachments)
+            ..where((a) => a.entryId.equals(entryId) & a.deletedAt.isNull())
+            ..orderBy([(a) => OrderingTerm.asc(a.rowId)]))
+          .watch();
+
+  Future<void> addAttachments(String entryId, List<NewAttachment> added) =>
+      db.transaction(() async {
+        for (final a in added) {
+          final now = _now();
+          await db
+              .into(db.attachments)
+              .insert(
+                AttachmentsCompanion.insert(
+                  id: _uuid.v7(),
+                  entryId: entryId,
+                  file: a.file,
+                  hash: a.hash,
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      });
+
+  Future<void> deleteAttachment(String id) => _setAttachmentDeleted(id, _now());
+
+  Future<void> restoreAttachment(String id) => _setAttachmentDeleted(id, null);
+
+  Future<void> _setAttachmentDeleted(String id, DateTime? at) =>
+      (db.update(db.attachments)..where((a) => a.id.equals(id))).write(
+        AttachmentsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
+      );
+
+  /// The files that are still needed: those of entries that are there, and
+  /// those deleted after [since], which may still be taken back.
+  Future<Set<String>> attachedFiles({required DateTime since}) async {
+    final a = db.attachments;
+    final e = db.entries;
+    final rows =
+        await (db.select(a).join([
+              innerJoin(e, e.id.equalsExp(a.entryId)),
+            ])..where(
+              (a.deletedAt.isNull() | a.deletedAt.isBiggerThanValue(since)) &
+                  (e.deletedAt.isNull() | e.deletedAt.isBiggerThanValue(since)),
+            ))
+            .get();
+    return {for (final r in rows) r.readTable(a).file};
+  }
 
   // -------------------------------------------------------------------- tax
 

@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 /**
  * Saves and opens files through Android's file picker, see files.dart, and
  * passes on reminders and the widget's buttons, see reminders.dart and
- * quick_add.dart. The lock is in DeviceLock.kt.
+ * quick_add.dart. The lock is in DeviceLock.kt, pictures are in Attachments.kt.
  */
 class MainActivity : FlutterActivity() {
     private var waiting: MethodChannel.Result? = null
@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
     /** The button of the widget that was tapped, until the app asks for it. */
     private var toAdd: String? = null
     private val lock = DeviceLock(this)
+    private val attachments = Attachments(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Android brings the old intent back when the app is opened again from
@@ -71,6 +72,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/lock").setMethodCallHandler(lock)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/attachments").setMethodCallHandler(attachments)
         adding = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/add").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -162,6 +164,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (lock.onActivityResult(requestCode, resultCode)) return
+        if (attachments.onActivityResult(requestCode, resultCode, data)) return
         if (requestCode != SAVE && requestCode != OPEN) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -195,21 +198,10 @@ class MainActivity : FlutterActivity() {
     private fun read(uri: Uri): ByteArray {
         val input = contentResolver.openInputStream(uri) ?: throw IOException("No file")
         return input.use { stream ->
-            val bytes = stream.readNBytesUpTo(LARGEST + 1)
+            val bytes = stream.readUpTo(LARGEST + 1)
             if (bytes.size > LARGEST) throw IOException("File is too large")
             bytes
         }
-    }
-
-    private fun java.io.InputStream.readNBytesUpTo(most: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val part = ByteArray(64 * 1024)
-        while (out.size() < most) {
-            val n = read(part, 0, minOf(part.size, most - out.size()))
-            if (n < 0) break
-            out.write(part, 0, n)
-        }
-        return out.toByteArray()
     }
 
     private companion object {

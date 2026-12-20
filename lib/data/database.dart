@@ -114,6 +114,25 @@ class Entries extends Table with Record {
   ];
 }
 
+/// A picture kept with an entry, such as a slip or a receipt. The picture is a
+/// file of its own in the storage of the app; this only says whose it is.
+@DataClassName('AttachmentRow')
+@TableIndex(name: 'attachments_by_entry', columns: {#entryId})
+class Attachments extends Table with Record {
+  TextColumn get entryId => text().references(Entries, #id)();
+
+  /// The name of the file, without a folder.
+  TextColumn get file => text()();
+
+  /// SHA-256 of the picture as it was picked, before it was made smaller. The
+  /// same picture has the same one again.
+  TextColumn get hash => text()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  List<String> get customConstraints => ["CHECK (file <> '')"];
+}
+
 /// How much the user wants to spend in a month. At most one for each category
 /// and one for everything, so the id is that of the category, or `all`.
 @DataClassName('BudgetRow')
@@ -373,6 +392,7 @@ class Preferences extends Table {
     Wallets,
     Categories,
     Entries,
+    Attachments,
     Budgets,
     Repeats,
     ListItems,
@@ -389,7 +409,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -439,6 +459,10 @@ class AppDatabase extends _$AppDatabase {
         }
       },
       from14To15: (m, schema) => m.createTable(schema.taxProfiles),
+      from15To16: (m, schema) async {
+        await m.createTable(schema.attachments);
+        await m.createIndex(schema.attachmentsByEntry);
+      },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

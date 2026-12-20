@@ -23,6 +23,8 @@ import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/toast.dart';
+import '../attachments/attachment_files.dart';
+import '../attachments/attachments.dart';
 import '../list/list.dart';
 import '../people/split_form.dart';
 import '../repeats/confirm.dart';
@@ -110,6 +112,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   /// an existing one keeps its time.
   DateTime? _when;
   bool _saving = false;
+
+  /// The pictures of a new entry. One that is saved already has its own, and
+  /// those change at once.
+  List<NewAttachment> _attached = const [];
+  bool _attaching = false;
 
   static const _noteLength = 200;
 
@@ -233,6 +240,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
               taxKindFor(_kind, _tax.kind, _categoryRow) != null
           ? _tax.withheld
           : null,
+      attachments: _attached,
       happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
       day: _when == null && widget.entry != null ? _day : null,
     );
@@ -296,6 +304,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       _category = null;
       _tax = _noTax;
       _when = null;
+      _attached = const [];
     });
     widget.onDone?.call();
   }
@@ -370,25 +379,31 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
   /// Takes what was typed to a bill shared with people. Once that is saved,
   /// this form is done too.
-  void _split(String? wallet) => showSplit(
-    context,
-    total: _amount.value,
-    note: _note.text.trim(),
-    categoryId: _category,
-    walletId: wallet,
-    at: _when,
-    onSaved: () {
-      if (!mounted) return;
-      setState(() {
-        _amount = const AmountInput();
-        _note.clear();
-        _category = null;
-        _tax = _noTax;
-        _when = null;
-      });
-      widget.onDone?.call();
-    },
-  ).ignore();
+  void _split(String? wallet) {
+    // The pictures would go to the next entry.
+    if (_attaching) return;
+    showSplit(
+      context,
+      total: _amount.value,
+      note: _note.text.trim(),
+      categoryId: _category,
+      walletId: wallet,
+      at: _when,
+      attachments: _attached,
+      onSaved: () {
+        if (!mounted) return;
+        setState(() {
+          _amount = const AmountInput();
+          _note.clear();
+          _category = null;
+          _tax = _noTax;
+          _when = null;
+          _attached = const [];
+        });
+        widget.onDone?.call();
+      },
+    ).ignore();
+  }
 
   void _setKind(EntryKind kind) => setState(() {
     if (kind == _kind) return;
@@ -404,6 +419,39 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             .value
             ?.where((c) => c.id == _category)
             .firstOrNull;
+
+  Future<void> _attach() async {
+    final s = Strings.of(context);
+    // Or the keyboard comes back and hides what was added.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _attaching = true);
+    if (widget.entry case final e?) {
+      await attachTo(e.row.id, ref, s);
+    } else {
+      final added = await pickAttachments(ref.read(attachmentFilesProvider), s);
+      if (mounted) setState(() => _attached = [..._attached, ...added]);
+    }
+    if (mounted) setState(() => _attaching = false);
+  }
+
+  void _detach(String file) {
+    final s = Strings.of(context);
+    final i = _attached.indexWhere((a) => a.file == file);
+    if (i < 0) return;
+    final gone = _attached[i];
+    final left = [..._attached]..removeAt(i);
+    setState(() => _attached = left);
+    showToast(
+      s.pictureRemoved,
+      action: s.undo,
+      onAction: () {
+        // Not into the next entry, if this one was saved meanwhile.
+        if (mounted && identical(_attached, left)) {
+          setState(() => _attached = [...left]..insert(i, gone));
+        }
+      },
+    );
+  }
 
   Future<void> _tagTax() async {
     final kind = _kind;
@@ -437,6 +485,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final transfer = _kind == EntryKind.transfer;
     final ready =
         !_saving &&
+        !_attaching &&
         _amount.value.satang > 0 &&
         from != null &&
         (!transfer || to != null);
@@ -505,12 +554,26 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                 hintText: s.note,
                 isDense: true,
                 counterText: '',
+                suffixIcon: AttachButton(onTap: _attaching ? null : _attach),
+                suffixIconConstraints: const BoxConstraints(),
               ),
             ),
           ),
         ],
       ),
     );
+    final attached = switch (widget.entry) {
+      final e? => [
+        for (final a
+            in ref.watch(attachmentsProvider(e.row.id)).value ??
+                const <AttachmentRow>[])
+          a.file,
+      ],
+      null => [for (final a in _attached) a.file],
+    };
+    final strip = widget.entry == null
+        ? AttachmentStrip(files: attached, onRemove: _detach)
+        : EntryAttachments(widget.entry!.row.id);
     final keypad = Keypad(
       keyHeight: (MediaQuery.sizeOf(context).height * 0.07).clamp(46, 62),
       onKey: (k) => setState(() => _amount = _amount.press(k)),
@@ -558,7 +621,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         final typing = View.of(context).viewInsets.bottom > 0;
         // Too low for everything at once, such as a phone on its side: let
         // the whole form scroll.
-        if (box.maxHeight < (typing ? 340 : 560)) {
+        final pictures = typing || attached.isEmpty
+            ? 0
+            : AttachmentStrip.height;
+        if (box.maxHeight < (typing ? 340 : 560) + pictures) {
           return SingleChildScrollView(
             padding: EdgeInsets.only(bottom: end),
             child: Column(
@@ -572,6 +638,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                 ),
                 choices,
                 details,
+                if (!typing) strip,
                 if (!typing) keypad,
               ],
             ),
@@ -588,6 +655,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             ),
             Expanded(child: SingleChildScrollView(child: choices)),
             details,
+            if (!typing) strip,
             if (!typing) keypad,
             SizedBox(height: typing ? 0 : end),
           ],

@@ -23,6 +23,7 @@ import 'data/seed.dart';
 import 'data/tax_kind.dart';
 import 'data/tax_profile.dart';
 import 'data/wallet_type.dart';
+import 'features/attachments/attachment_files.dart';
 import 'money/entry_kind.dart';
 import 'money/money.dart';
 
@@ -38,7 +39,7 @@ Future<void> main() async {
     await _fillWithThousands(ledger);
     _logFrames();
   }
-  await startApp(db);
+  await startApp(db, attachments: const AndroidAttachmentFiles.preview());
 }
 
 /// A credit card with an open bill.

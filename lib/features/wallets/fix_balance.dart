@@ -16,6 +16,7 @@ import '../../ui/names.dart';
 import '../../ui/panel.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
+import '../attachments/attachments.dart';
 import '../people/people.dart';
 import '../plans/plans.dart';
 
@@ -216,6 +217,12 @@ class _Correction extends ConsumerWidget {
           onClose: () => Navigator.pop(context),
           actions: [
             RoundButton(
+              label: s.addPictures,
+              onTap: () => attachTo(entry.row.id, ref, s).ignore(),
+              icon: Icons.attach_file_rounded,
+            ),
+            const SizedBox(width: Space.s),
+            RoundButton(
               label: s.delete,
               onTap: delete,
               icon: Icons.delete_outline_rounded,
@@ -252,6 +259,7 @@ class _Correction extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Space.m),
+              EntryAttachments(entry.row.id, edge: 0),
               if (debt && entry.row.note.isNotEmpty) ...[
                 Text(entry.row.note, style: context.type.titleMedium),
                 const SizedBox(height: Space.xs),

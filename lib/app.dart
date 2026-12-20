@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
+import 'features/attachments/attachment_files.dart';
 import 'features/entry/quick_add.dart';
 import 'features/lock/device_lock.dart';
 import 'features/lock/lock.dart';
@@ -26,6 +29,7 @@ Future<void> startApp(
   Reminders reminders = const Reminders(),
   DeviceLock lock = const AndroidDeviceLock(),
   QuickAdd quickAdd = const AndroidQuickAdd(),
+  AttachmentFiles attachments = const AndroidAttachmentFiles(),
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
@@ -39,10 +43,13 @@ Future<void> startApp(
         remindersProvider.overrideWithValue(reminders),
         deviceLockProvider.overrideWithValue(lock),
         quickAddProvider.overrideWithValue(quickAdd),
+        attachmentFilesProvider.overrideWithValue(attachments),
       ],
       child: const JodJangApp(),
     ),
   );
+  // Long after the start, so that it slows nothing down.
+  Timer(const Duration(seconds: 20), () => attachments.tidy(ledger).ignore());
 }
 
 class JodJangApp extends ConsumerWidget {

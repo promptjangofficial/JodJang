@@ -396,6 +396,17 @@ class EntryRowTile extends StatelessWidget {
             : Art(entryPicture(entry), size: 42, tinted: true),
         title: s.entryTitle(entry),
         detail: day ?? s.entryDetail(entry),
+        badge: entry.attached
+            ? Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Icon(
+                  Icons.attach_file_rounded,
+                  size: 15,
+                  color: context.colors.textSoft,
+                  semanticLabel: s.withPictures,
+                ),
+              )
+            : null,
         amount: Amount(entry.amount, kind: entry.row.kind, sign: sign),
       ),
     );

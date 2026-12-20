@@ -558,6 +558,7 @@ class Backup {
     if (_wallets.isEmpty) throw const NotABackup();
     try {
       await db.transaction(() async {
+        await db.delete(db.attachments).go();
         await db.delete(db.entries).go();
         await db.delete(db.plans).go();
         await db.delete(db.people).go();

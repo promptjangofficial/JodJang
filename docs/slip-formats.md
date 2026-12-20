@@ -14,7 +14,7 @@ Looked at on 20 December 2026: 132 real slips from 2025 and 2026, read on a PC w
 | TrueMoney | PNG, 1080 wide; an older kind is JPEG | `invoice_` and the date and time | on 38 of 43 | see below |
 | True App, for bills | JPEG, 1560 wide, in English | the time in milliseconds | never | 20 digits |
 
-K PLUS was tried with one slip only.
+K PLUS was tried with one slip only. PaoTang was looked at later and works differently, see [below](#paotang).
 
 ## The QR
 
@@ -48,6 +48,16 @@ Read with Tesseract and its small Thai and English models (`tessdata_fast`, LSTM
 | K PLUS | 0 | 1 | 0 |
 | TrueMoney | 0 | 24 | 19 |
 | True App | 0 | 9 | 0 |
+
+## PaoTang
+
+Looked at the same day with 40 more real pictures, of payments where the government pays a share (คนละครึ่งพลัส, ไทยช่วยไทยพลัส 60/40). They are not counted in the numbers above.
+
+- **Picture:** PNG, 1080 × 2400, named `PaoTang_yyyy_MM_dd HH_mm_ss.png`, so the name has the day and time too.
+- **No QR at all.** The reference is 32 characters, 0 to 9 and a to f, and was read whole on only 11 of 40. It cannot be relied on to find duplicates.
+- **Date:** like `18 พ.ย. 2568 18:04 น.`, right on 39 of 40 and not found on one.
+- **Three amounts**, often without decimals: the price (ค่าสินค้า/บริการ), the share of the government (สิทธิ…, with a minus) and what was paid (จำนวนเงินที่ชำระ). **Only what was paid is an expense.**
+- Price − share = paid, so the three check each other. They fitted on 30 of 40. In 8 pictures no page mode worked: the line of what was paid is not found, and a share such as "-21" became "271". Until that is solved, an amount that does not fit is left to the user.
 
 ## One payment, two slips
 

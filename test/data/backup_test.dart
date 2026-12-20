@@ -97,6 +97,7 @@ void main() {
         amount: const Money.baht(1),
         walletId: 'seed-cash',
         happenedAt: DateTime(2026),
+        attachments: const [(file: 'a.webp', hash: 'x')],
       ),
     );
     final backup = Backup.read(bytes);

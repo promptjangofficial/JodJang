@@ -46,7 +46,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-19 | Tax shows totals and limits, and estimates no tax: income by type, what was withheld, and what was paid for each deduction next to the most that counts, to copy into the Revenue Department's return. An estimate would need questions about the family and would look more certain than it is. A category can count as a type of income or a deduction, and one entry can say otherwise. What was taken off pay before it arrived is added by hand and counts as earned. The rules and their sources are in [docs/thai-tax-rules.md](docs/thai-tax-rules.md) and have to be looked up again each year (`taxRulesYear`). |
 | 2026-12-19 | The owner wants the tax worked out after all, so it is, from the income down in the order of the ภ.ง.ด.90 form, with every step shown: that is what makes it possible to check. The user only says what no entry can tell: family, age, which share of expenses, tax paid half-yearly. Until then it is for one person without family, and says so. Dividends stay out as finally taxed, because their tax credit depends on each company; interest goes in if the user wants. It gives no advice on paying less. |
 | 2026-12-20 | Slips are read on the phone with zxing-cpp and Tesseract, which need no permission and no network. They were tried on 132 real slips first: every amount was right and every date fitted the time the slip was saved, while the QR never has the amount. It makes the app about 13 MB larger. What could not be read is left empty for the user, never guessed. |
-| 2026-12-20 | Any entry can have pictures, and an imported slip is always attached to its entry. They are files in the app's own storage, made smaller as WebP where that helps, and go into the backup, which becomes a zip. They stay when the original is deleted from the phone. |
+| 2026-12-20 | Any entry can have pictures, and an imported slip is always attached to its entry. They are files in the app's own storage, kept as WebP of at most 1280 pixels on the short side and without the place and other details a photo carries, and go into the backup, which becomes a zip. They stay when the original is deleted from the phone. |
 
 ## Phase 0: Foundation
 
@@ -117,14 +117,14 @@ Asked for by the owner: most things are still hard to edit or manage.
 
 ## Phase 3: Slip import
 
-Started on 2026-12-20 with real slips from BAAC Mobile, Krungthai NEXT, K PLUS, TrueMoney and True App. What is in them, and how well they can be read, is in [docs/slip-formats.md](docs/slip-formats.md).
+Started on 2026-12-20 with real slips from BAAC Mobile, Krungthai NEXT, K PLUS, TrueMoney, True App and PaoTang. What is in them, and how well they can be read, is in [docs/slip-formats.md](docs/slip-formats.md).
 
 - [x] P3-1 Collect real slips and write down what each contains
-- [ ] P3-2 Pictures on any entry: added from the photo picker, seen large, taken off with undo
+- [x] P3-2 Pictures on any entry: added from the photo picker, seen large, taken off with undo
 - [ ] P3-3 Pictures in the backup: the file becomes a zip, and the old ones can still be restored
 - [ ] P3-4 Receive slips, one or several, from the share sheet and the photo picker; they wait behind the app lock
 - [ ] P3-5 Read the slip QR: bank, reference, checksum, and say so when it is no slip
-- [ ] P3-6 Read amount, fee and date offline
+- [ ] P3-6 Read amount, fee and date offline. On PaoTang, which has no QR, the amount is what was paid after the share of the government, and price, share and paid must fit together
 - [ ] P3-7 Confirm screen: the entry form filled in with the slip attached, one after another when there are several. It remembers which wallet each kind of slip was paid from
 - [ ] P3-8 Warn about duplicates: the same picture, the same reference, a True App bill that is also in TrueMoney, or the same amount at the same time
 

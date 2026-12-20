@@ -1,0 +1,136 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jodjang/data/database.dart';
+import 'package:jodjang/data/entry_filter.dart';
+import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/features/attachments/attachment_files.dart';
+import 'package:jodjang/money/entry_kind.dart';
+import 'package:jodjang/money/money.dart';
+
+class _Files extends AttachmentFiles {
+  const _Files(this.at);
+
+  final Directory at;
+
+  @override
+  Future<Directory?> folder() async => at;
+}
+
+void main() {
+  late Ledger ledger;
+  late DateTime now;
+
+  setUp(() {
+    now = DateTime.now();
+    ledger = Ledger(AppDatabase(NativeDatabase.memory()), clock: () => now);
+  });
+  tearDown(() => ledger.db.close());
+
+  EntryDraft draft([List<String> files = const []]) => EntryDraft(
+    kind: EntryKind.expense,
+    amount: const Money.baht(35),
+    walletId: 'seed-cash',
+    happenedAt: now,
+    attachments: [for (final f in files) (file: f, hash: 'hash of $f')],
+  );
+  Future<List<String>> filesOf(String id) async => [
+    for (final a in await ledger.watchAttachments(id).first) a.file,
+  ];
+
+  test('pictures are saved with their entry, in their order', () async {
+    final names = [for (var i = 0; i < 10; i++) '${9 - i}.webp'];
+    final id = await ledger.addEntry(draft(names));
+    expect(await filesOf(id), names);
+    await ledger.addAttachments(id, [(file: 'last.webp', hash: 'x')]);
+    expect(await filesOf(id), [...names, 'last.webp']);
+    await ledger.changeEntry(id, draft());
+    expect(await filesOf(id), hasLength(11));
+  });
+
+  test('a list knows which entries have pictures', () async {
+    Future<List<bool>> attached() async => [
+      for (final e
+          in await ledger.watchEntries(const EntryFilter(), limit: 9).first)
+        e.attached,
+    ];
+    final id = await ledger.addEntry(draft(['a']));
+    await ledger.addEntry(draft());
+    expect(await attached(), [false, true]);
+    final row = (await ledger.watchAttachments(id).first).single;
+    await ledger.deleteAttachment(row.id);
+    expect(await attached(), [false, false]);
+    expect(await filesOf(id), isEmpty);
+    await ledger.restoreAttachment(row.id);
+    expect(await attached(), [false, true]);
+  });
+
+  test('a list hears of a new picture', () async {
+    final id = await ledger.addEntry(draft());
+    final seen = ledger
+        .watchEntries(const EntryFilter(), limit: 9)
+        .map((l) => l.single.attached);
+    final done = expectLater(seen, emitsInOrder([false, true]));
+    await pumpEventQueue();
+    await ledger.addAttachments(id, [(file: 'a', hash: 'x')]);
+    await done;
+  });
+
+  test('what several entries share is pictured with the first', () async {
+    final ids = await ledger.addEntries(
+      [draft(), draft()],
+      attachments: [(file: 'a', hash: 'x')],
+    );
+    expect(await filesOf(ids.first), ['a']);
+    expect(await filesOf(ids.last), isEmpty);
+  });
+
+  test('tidying up removes only what nothing needs', () async {
+    final folder = await Directory.systemTemp.createTemp('attachments');
+    addTearDown(() => folder.delete(recursive: true));
+    final start = now;
+    Future<void> file(String name, {int days = 30}) async {
+      final f = File('${folder.path}/$name');
+      await f.writeAsString(name);
+      await f.setLastModified(start.subtract(Duration(days: days)));
+    }
+
+    for (final name in [
+      'kept',
+      'taken off',
+      'just taken off',
+      'of a deleted entry',
+      'of a just deleted entry',
+      'never saved',
+      'half.webp.part',
+    ]) {
+      await file(name);
+    }
+    await file('not saved yet', days: 0);
+
+    now = start.subtract(const Duration(days: 9));
+    final id = await ledger.addEntry(
+      draft(['kept', 'taken off', 'just taken off']),
+    );
+    final gone = await ledger.addEntry(draft(['of a deleted entry']));
+    final going = await ledger.addEntry(draft(['of a just deleted entry']));
+    final rows = await ledger.watchAttachments(id).first;
+    await ledger.deleteAttachment(rows[1].id);
+    await ledger.deleteEntry(gone);
+    now = start;
+    await ledger.deleteAttachment(rows[2].id);
+    await ledger.deleteEntry(going);
+
+    await _Files(folder).tidy(ledger);
+    expect(
+      {for (final f in folder.listSync()) f.uri.pathSegments.last},
+      {'kept', 'just taken off', 'of a just deleted entry', 'not saved yet'},
+    );
+  });
+
+  test('tidying up without a folder is no problem', () async {
+    await const AttachmentFiles().tidy(ledger);
+    await _Files(Directory('/nowhere/at all')).tidy(ledger);
+  });
+}
