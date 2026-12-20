@@ -52,41 +52,46 @@ class OverviewTab extends ConsumerWidget {
       end: const _ArrangeButton(),
       cards: [
         for (final card in cards)
-          ?switch (card) {
-            HomeCard.scene => null,
-            HomeCard.due =>
-              ref.watch(dueProvider).isEmpty &&
-                      ref.watch(duePlansProvider).isEmpty
-                  ? null
-                  : const DueCard(),
-            HomeCard.bills =>
-              ref.watch(openBillsProvider).isEmpty ? null : const BillsCard(),
-            HomeCard.month => MonthCard(onTap: onMonth),
-            HomeCard.worth =>
-              ref.watch(worthProvider)?.beyondWallets ?? false
-                  ? WorthCard(onTap: onWorth)
-                  : null,
-            HomeCard.list =>
-              ref.watch(itemsProvider).value?.isNotEmpty ?? false
-                  ? ListCard(onTap: onList)
-                  : null,
-            HomeCard.budgets =>
-              ref.watch(budgetsProvider).value?.isNotEmpty ?? false
-                  ? BudgetsCard(onTap: onBudgets)
-                  : null,
-            HomeCard.goals =>
-              ref.watch(goalsProvider)?.any((g) => !g.done) ?? false
-                  ? GoalsCard(onTap: onGoals)
-                  : null,
-            HomeCard.spending => CategoriesCard(
-              title: s.topSpending,
-              kind: EntryKind.expense,
-              range: month,
-              limit: 4,
-              onTap: onSpending,
-            ),
-            HomeCard.latest => LatestCard(onTap: onHistory),
-          },
+          // Kept by its key when the order changes.
+          if (ValueKey(card) case final key)
+            ?switch (card) {
+              HomeCard.scene => null,
+              HomeCard.due =>
+                ref.watch(dueProvider).isEmpty &&
+                        ref.watch(duePlansProvider).isEmpty
+                    ? null
+                    : DueCard(key: key),
+              HomeCard.bills =>
+                ref.watch(openBillsProvider).isEmpty
+                    ? null
+                    : BillsCard(key: key),
+              HomeCard.month => MonthCard(key: key, onTap: onMonth),
+              HomeCard.worth =>
+                ref.watch(worthProvider)?.beyondWallets ?? false
+                    ? WorthCard(key: key, onTap: onWorth)
+                    : null,
+              HomeCard.list =>
+                ref.watch(itemsProvider).value?.isNotEmpty ?? false
+                    ? ListCard(key: key, onTap: onList)
+                    : null,
+              HomeCard.budgets =>
+                ref.watch(budgetsProvider).value?.isNotEmpty ?? false
+                    ? BudgetsCard(key: key, onTap: onBudgets)
+                    : null,
+              HomeCard.goals =>
+                ref.watch(goalsProvider)?.any((g) => !g.done) ?? false
+                    ? GoalsCard(key: key, onTap: onGoals)
+                    : null,
+              HomeCard.spending => CategoriesCard(
+                key: key,
+                title: s.topSpending,
+                kind: EntryKind.expense,
+                range: month,
+                limit: 4,
+                onTap: onSpending,
+              ),
+              HomeCard.latest => LatestCard(key: key, onTap: onHistory),
+            },
       ],
     );
   }

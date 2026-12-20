@@ -86,7 +86,7 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] R-8 App icon and start screen
 - [ ] R-9 Show JodJang on promptjang.com, when the owner wants it there
 
-Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms. Search results scroll at 3 ms, slowest tenth 4 to 5 ms. The summary scrolls at 2.7 ms and changes months at 4.5 ms, slowest tenth 6 to 8 ms.
+Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms. Search results scroll at 3 ms, slowest tenth 4 to 5 ms. The summary scrolls at 2.7 ms and changes months at 4.5 ms, slowest tenth 6 to 8 ms. Net worth, goals, tax and the tax calculator scroll at 2.2 to 3 ms, slowest tenth 2.5 to 4 ms; changing between them 2 to 4.5 ms, slowest tenth 3 to 5.5 ms. Arranging the home page: dragging 3.3 ms with one frame of 16 to 20 ms when a card is dropped, switching a card 5 to 6 ms, slowest tenth 8.4 ms, at most 12 ms.
 
 ## Before sharing the app
 
@@ -131,17 +131,17 @@ On hold since 2026-12-15 at the owner's wish: it needs real slips first. Phase 4
 - [x] P4-3 Loans: personal, vehicle, student, home; remaining principal and payoff progress. A sub-tab of Debts in Wallets, pieces wait on Home
 - [x] P4-4 People: lent, borrowed, partial paybacks. A People sub-tab of Debts, with what was owed before the app
 - [x] P4-5 Split bills: equally or by amount, paid by the user or by someone else. From the entry form, the People tab or a person's page
-- [~] P4-6 True net worth: a tab in Wallets and a card in Home, with what it is made of and things the user owns. Checked on the tablet in all three sizes; phone speed check left
+- [x] P4-6 True net worth: a tab in Wallets and a card in Home, with what it is made of and things the user owns. Checked on the tablet in all three sizes, and for speed on the phone
 
 ## Phase 5: Goals and tax
 
-- [~] P5-1 Saving goals and wishlist with progress: a Goals tab in Wallets and a card in Home. Set aside by hand or kept in a wallet, with what a month takes to be there in time; a wish is bought as one expense. Checked on the tablet in all three sizes; phone speed check left
-- [~] P5-2 Tax: a Tax tab in Home with this year and last, income and deductions by category or marked on an entry, amounts added by hand, and a CSV file. Limits for tax year 2569. Checked on the tablet in all three sizes; phone speed check left
-- [~] P5-3 Tax calculator: what is still to pay or comes back, with income, expenses, allowances, donations and each step of the rates, and the 0.5% way. Checked against the Revenue Department's own example, and on the tablet in all three sizes; phone speed check left
+- [x] P5-1 Saving goals and wishlist with progress: a Goals tab in Wallets and a card in Home. Set aside by hand or kept in a wallet, with what a month takes to be there in time; a wish is bought as one expense. Checked on the tablet in all three sizes, and for speed on the phone
+- [x] P5-2 Tax: a Tax tab in Home with this year and last, income and deductions by category or marked on an entry, amounts added by hand, and a CSV file. Limits for tax year 2569. Checked on the tablet in all three sizes, and for speed on the phone
+- [x] P5-3 Tax calculator: what is still to pay or comes back, with income, expenses, allowances, donations and each step of the rates, and the 0.5% way. Checked against the Revenue Department's own example, on the tablet in all three sizes, and for speed on the phone
 
 ## Phase 6: Make it yours
 
-- [~] P6-1 Arrange the home page: cards are dragged into another order or switched off, from the end of Home or from Settings, with a way back to the first order. The total with the jars stays on top but can be switched off. Checked on the tablet in all three sizes; phone speed check left
+- [x] P6-1 Arrange the home page: cards are dragged into another order or switched off, from the end of Home or from Settings, with a way back to the first order. The total with the jars stays on top but can be switched off. Checked on the tablet in all three sizes, and for speed on the phone
 - [x] P6-2 Themes: light and dark came with the redesign
 - [x] P6-3 Illustrations: came with the redesign
 

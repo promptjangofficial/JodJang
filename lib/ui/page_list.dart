@@ -36,6 +36,8 @@ class CardPage extends StatelessWidget {
         children: [
           for (final child in children)
             Padding(
+              // A card with a key is kept when it changes places.
+              key: child.key,
               padding: const EdgeInsets.only(bottom: gap),
               child: child,
             ),

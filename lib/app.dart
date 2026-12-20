@@ -53,7 +53,17 @@ class JodJangApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsProvider);
+    // Only what is used here: the app must not build again for the others.
+    final settings = ref.watch(
+      settingsProvider.select(
+        (s) => (
+          theme: s.theme,
+          locale: s.locale,
+          fullEffects: s.fullEffects,
+          hideAmounts: s.hideAmounts,
+        ),
+      ),
+    );
     return LockWatch(
       child: MaterialApp(
         title: 'JodJang',
