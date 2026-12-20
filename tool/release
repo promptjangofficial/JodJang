@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Build the app for everyone and put it on GitHub.
+#   tool/release build            build build/JodJang.apk from the last commit and check it
+#   tool/release publish NOTES    build, then release it with the text in the file NOTES
+# The version is the one in pubspec.yaml. Raise both parts for every release:
+# Android only updates to a higher number after the +.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+REPO=promptjangofficial/JodJang
+die() { echo "$*" >&2; exit 1; }
+VERSION="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+# Always the same name, so that the download link in the README stays right.
+APK=build/JodJang.apk
+
+build() {
+  # From a copy elsewhere: Flutter writes the folder it builds in into the app,
+  # and where this repo is on the computer is nobody's business.
+  local copy; copy="$(mktemp -d)"
+  trap "rm -rf '$copy'" EXIT
+  git archive HEAD | tar -x -C "$copy"
+  (
+    cd "$copy"
+    flutter pub get >/dev/null
+    flutter gen-l10n
+    dart run build_runner build >/dev/null
+    flutter build apk --release --target-platform android-arm,android-arm64
+  )
+  mkdir -p build
+  cp "$copy/build/app/outputs/flutter-apk/app-release.apk" "$APK"
+  ! unzip -p "$APK" 'lib/*/libapp.so' | grep -qaF -e "$PWD" -e "$HOME" || die "The app has a folder of this computer in it."
+  local tools; tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+  "$tools/apksigner" verify --print-certs "$APK" | grep -q 'CN=PromptJang' || die "Not signed with the key of JodJang."
+  "$tools/aapt2" dump badging "$APK" | grep -E '^package|^native-code'
+  ls -lh "$APK"; sha256sum "$APK"
+}
+
+case "${1:-}" in
+  build) build ;;
+  publish)
+    notes="${2:?the file with the notes}"; [ -s "$notes" ] || die "No notes in $notes."
+    [ -z "$(git status --porcelain)" ] || die "Commit everything first."
+    git fetch -q origin
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "HEAD is not what is on main at GitHub."
+    GH_TOKEN="$(gh auth token --user promptjangofficial)"; export GH_TOKEN
+    ! gh release view "v$VERSION" -R $REPO >/dev/null 2>&1 || die "v$VERSION is released already. Raise the version in pubspec.yaml."
+    build
+    # Not marked as a pre-release: GitHub's "latest" link leaves those out.
+    gh release create "v$VERSION" "$APK" -R $REPO --target "$(git rev-parse HEAD)" \
+      --title "JodJang $VERSION beta" --notes-file "$notes" --latest ;;
+  *) sed -n '2,6p' "$0"; exit 1 ;;
+esac

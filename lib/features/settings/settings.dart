@@ -37,7 +37,7 @@ class Settings {
   /// Whether things may move.
   bool get fullEffects => saved[_effects] != 'light';
 
-  /// Whether the app has been opened before.
+  /// Whether the setup of the first start is done.
   bool get started => saved[_started] == 'yes';
 
   /// The wallet of the last new entry, offered first for the next one.
@@ -81,7 +81,16 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setFullEffects(bool full) =>
       _set(Settings._effects, full ? null : 'light');
 
-  Future<void> setStarted() => _set(Settings._started, 'yes');
+  /// Ends the setup of the first start once [work] is written: both or
+  /// neither, so that it can be tried again.
+  Future<void> finishSetup(Future<void> Function() work) async {
+    final ledger = ref.read(ledgerProvider);
+    await ledger.db.transaction(() async {
+      await work();
+      await ledger.setPreference(Settings._started, 'yes');
+    });
+    state = Settings({...state.saved, Settings._started: 'yes'});
+  }
 
   Future<void> setLastWallet(String id) => _set(Settings._lastWallet, id);
 

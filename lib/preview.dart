@@ -1,6 +1,8 @@
 /// The app filled with made-up data, for judging the design:
 /// `tool/tablet run preview`. Keeps nothing and never touches real data.
 ///
+/// `tool/tablet run first` is the very first start, with nothing in it.
+///
 /// `tool/tablet run stress` adds 10,000 entries and writes how long frames
 /// take to the log.
 library;
@@ -31,10 +33,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase(NativeDatabase.memory());
   final ledger = Ledger(db);
-  await fillWithSamples(ledger);
-  await _fillMonthsBefore(ledger);
-  await _addCard(ledger);
-  await _addTax(ledger);
+  if (!_first) {
+    await fillWithSamples(ledger);
+    await _fillMonthsBefore(ledger);
+    await _addCard(ledger);
+    await _addTax(ledger);
+  }
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
@@ -174,6 +178,7 @@ Future<void> _fillMonthsBefore(Ledger ledger) =>
     });
 
 const _stress = bool.fromEnvironment('JODJANG_STRESS');
+const _first = bool.fromEnvironment('JODJANG_FIRST');
 
 Future<void> _fillWithThousands(Ledger ledger) =>
     ledger.db.transaction(() async {

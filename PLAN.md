@@ -47,6 +47,8 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-19 | The owner wants the tax worked out after all, so it is, from the income down in the order of the ภ.ง.ด.90 form, with every step shown: that is what makes it possible to check. The user only says what no entry can tell: family, age, which share of expenses, tax paid half-yearly. Until then it is for one person without family, and says so. Dividends stay out as finally taxed, because their tax credit depends on each company; interest goes in if the user wants. It gives no advice on paying less. |
 | 2026-12-20 | Slips are read on the phone with zxing-cpp and Tesseract, which need no permission and no network. They were tried on 132 real slips first: every amount was right and every date fitted the time the slip was saved, while the QR never has the amount. It makes the app about 13 MB larger. What could not be read is left empty for the user, never guessed. |
 | 2026-12-20 | Any entry can have pictures, and an imported slip is always attached to its entry. They are files in the app's own storage, kept as WebP of at most 1280 pixels on the short side and without the place and other details a photo carries, and go into the backup, which becomes a zip. They stay when the original is deleted from the phone. |
+| 2026-12-21 | The first start asks three short things before the app opens: language, wallets with what is in them, and theme and app lock. Before, it went straight to the first entry. All have an answer already, and nothing is written before the end. An account and online use become steps of it in phase 7. |
+| 2026-12-21 | Versions are released on GitHub as one APK for all ARM devices, always called `JodJang.apk`, so the link in the README gets the newest one. Betas are not marked as pre-releases, because GitHub's link to the latest version leaves those out. Google Play and the App Store come later. |
 
 ## Phase 0: Foundation
 
@@ -94,6 +96,10 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 
 - [x] S-1 License, and a page in Settings with the licenses of fonts and packages
 - [x] S-2 A release signing key of its own, made and checked with `tool/key`. Phone and tablet run the app signed with it
+- [x] S-3 Setup at the first start: language, wallets, theme and lock. Checked on the tablet in all three sizes and on the phone
+- [~] S-4 First beta, 0.1.0, on GitHub with `tool/release`, and a download table in the README
+- [ ] S-5 Google Play
+- [ ] S-6 App Store, which needs an iOS version first
 
 ## Phase 2: Daily comfort
 

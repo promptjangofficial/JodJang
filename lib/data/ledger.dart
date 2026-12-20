@@ -14,6 +14,7 @@ import 'entry_filter.dart';
 import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
+import 'seed.dart';
 import 'slip_reference.dart';
 import 'tax_kind.dart';
 import 'tax_profile.dart';
@@ -818,6 +819,22 @@ class Ledger {
     });
     return id;
   }
+
+  /// Makes the wallets the user has at the very first start, all or none.
+  /// [cash] is what is in the ready-made one, which goes when it is null.
+  Future<void> startWith({
+    required Money? cash,
+    List<({String name, WalletType type, Money opening})> wallets = const [],
+  }) => db.transaction(() async {
+    for (final w in wallets) {
+      await addWallet(name: w.name, type: w.type, opening: w.opening);
+    }
+    if (cash == null) {
+      await deleteWallet(seedWallet);
+    } else {
+      await changeWallet(seedWallet, opening: cash);
+    }
+  });
 
   /// The last bill of every credit card whose days are known.
   Stream<List<CardBill>> watchCardBills(Day today) => db

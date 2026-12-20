@@ -4,16 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/gen/strings.dart';
 import '../../theme/tokens.dart';
 import '../../ui/card.dart';
-import '../../ui/chip.dart';
 import '../../ui/page_list.dart';
 import '../../ui/switch_card.dart';
 import '../../ui/toast.dart';
 import '../entry/quick_add.dart';
 import '../home/arrange_home.dart';
-import '../lock/device_lock.dart';
-import '../lock/lock.dart';
 import 'licenses_page.dart';
 import 'settings.dart';
+import 'settings_cards.dart';
 
 class GeneralTab extends ConsumerWidget {
   const GeneralTab({super.key});
@@ -21,62 +19,13 @@ class GeneralTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
-    final c = context.colors;
     final settings = ref.watch(settingsProvider);
     final change = ref.read(settingsProvider.notifier);
     return CardPage(
       cards: [
-        FlatCard(
-          title: s.language,
-          child: Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              for (final (label, locale) in [
-                (s.languageSystem, null),
-                ('ไทย', const Locale('th')),
-                ('English', const Locale('en')),
-              ])
-                ChoiceTile(
-                  label: label,
-                  color: c.bg,
-                  selected: settings.locale == locale,
-                  onTap: () => change.setLocale(locale),
-                ),
-            ],
-          ),
-        ),
-        FlatCard(
-          title: s.theme,
-          child: Wrap(
-            spacing: Space.s,
-            runSpacing: Space.s,
-            children: [
-              for (final (label, icon, mode) in [
-                (
-                  s.themeSystem,
-                  Icons.brightness_auto_rounded,
-                  ThemeMode.system,
-                ),
-                (s.themeLight, Icons.light_mode_outlined, ThemeMode.light),
-                (s.themeDark, Icons.dark_mode_outlined, ThemeMode.dark),
-              ])
-                ChoiceTile(
-                  label: label,
-                  icon: icon,
-                  color: c.bg,
-                  selected: settings.theme == mode,
-                  onTap: () => change.setTheme(mode),
-                ),
-            ],
-          ),
-        ),
-        SwitchCard(
-          title: s.appLock,
-          body: s.appLockBody,
-          on: settings.lock,
-          onChanged: (on) => _turnLock(context, ref, on),
-        ),
+        const LanguageCard(),
+        const ThemeCard(),
+        const LockCard(),
         SwitchCard(
           title: s.hideAmounts,
           body: s.hideAmountsBody,
@@ -138,13 +87,5 @@ class GeneralTab extends ConsumerWidget {
     if (life != null && life != AppLifecycleState.resumed) return;
     final there = await widget.count() > before;
     showToast(there ? s.homeWidgetDone : s.homeWidgetByHand);
-  }
-
-  Future<void> _turnLock(BuildContext context, WidgetRef ref, bool on) async {
-    final s = Strings.of(context);
-    final answer = await ref
-        .read(lockProvider.notifier)
-        .turn(on: on, title: on ? s.lockOnTitle : s.lockOffTitle);
-    if (on && answer == LockAnswer.none) showToast(s.noScreenLock);
   }
 }

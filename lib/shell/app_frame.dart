@@ -120,20 +120,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       (_, code) => _quickAdd.setLanguage(code).ignore(),
       fireImmediately: true,
     );
-    if (ref.read(settingsProvider).started) {
-      _takeTap();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _showSlips());
-      return;
-    }
-    // The very first time, start with an entry: that is what the app is for.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      ref.read(settingsProvider.notifier).setStarted().ignore();
-      final kind = await _quickAdd.take() ?? EntryKind.expense;
-      if (mounted) _openEntry(kind: kind);
-      // On top, when the app was started with one.
-      _showSlips();
-    });
+    _takeTap();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showSlips());
   }
 
   /// From now on, slips that come in are shown.

@@ -40,6 +40,7 @@ import 'package:jodjang/features/repeats/reminders.dart';
 import 'package:jodjang/features/repeats/repeats.dart';
 import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
+import 'package:jodjang/features/setup/setup_page.dart';
 import 'package:jodjang/features/slips/slip_note.dart';
 import 'package:jodjang/features/slips/slips.dart';
 import 'package:jodjang/features/tax/tax_profile_editor.dart';
@@ -113,6 +114,13 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// Goes straight through the setup of the first start.
+Future<void> finishSetup(WidgetTester tester) async {
+  for (final button in ['Next', 'Next', 'Start']) {
+    await tap(tester, find.text(button));
+  }
 }
 
 final addButton = find.bySemanticsLabel('Add entry');
@@ -649,12 +657,152 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'entry form');
   });
 
-  testWidgets('the first start opens the entry form, later ones do not', (
-    tester,
-  ) async {
-    final ledger = await open(tester, phone, started: false);
-    expect(saveKey, findsOneWidget);
-    expect((await read(tester, ledger.preferences()))['started'], 'yes');
+  group('the first start', () {
+    Future<List<(String?, WalletType, int)>> wallets(
+      WidgetTester tester,
+      Ledger ledger,
+    ) async => [
+      for (final w in await read(tester, ledger.watchWallets().first))
+        (w.row.name, w.row.type, w.balance.satang),
+    ];
+
+    testWidgets('can be gone straight through', (tester) async {
+      final ledger = await open(tester, phone, started: false);
+      expect(find.byType(SetupPage), findsOneWidget);
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('Next'));
+      expect((await read(tester, ledger.preferences()))['started'], isNull);
+      await tap(tester, find.text('Start'));
+      expect(find.byType(SetupPage), findsNothing);
+      expect(find.text('In all wallets'), findsOneWidget);
+      expect((await read(tester, ledger.preferences()))['started'], 'yes');
+      expect(await wallets(tester, ledger), [(null, WalletType.cash, 0)]);
+    });
+
+    testWidgets('makes the chosen wallets with what is in them', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, started: false);
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('KBank').first);
+      await tap(tester, find.text('TrueMoney').first);
+      await tap(tester, find.text('SCB').first);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '500');
+      await tester.enterText(fields.at(1), '12000.50');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('SCB').first);
+
+      // Everything is still there after a look back.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome to JodJang'), findsOneWidget);
+      await tap(tester, find.text('Next'));
+      expect(find.text('12000.50'), findsOneWidget);
+      await tap(tester, find.text('Next'));
+      // Nothing is written before the end.
+      expect(await wallets(tester, ledger), [(null, WalletType.cash, 0)]);
+      await tap(tester, find.text('Start'));
+      expect(await wallets(tester, ledger), [
+        (null, WalletType.cash, 50000),
+        ('KBank', WalletType.bank, 1200050),
+        ('TrueMoney', WalletType.eWallet, 0),
+      ]);
+    });
+
+    testWidgets('can do without cash, but not without a wallet', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, started: false);
+      await tap(tester, find.text('Next'));
+      await tester.enterText(find.byType(TextField), '20');
+      await tap(tester, find.text('Cash').first);
+      expect(find.byType(TextField), findsNothing);
+      await tap(tester, find.text('Next'));
+      expect(find.text('Where is your money?'), findsOneWidget);
+      await tap(tester, find.text('KBank'));
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('Start'));
+      expect(await wallets(tester, ledger), [('KBank', WalletType.bank, 0)]);
+
+      // The first entry goes into it.
+      await tap(tester, addButton);
+      await tap(tester, find.text('6'));
+      await tap(tester, saveKey);
+      expect((await entries(tester, ledger)).single.amount, 600);
+    });
+
+    testWidgets('keeps typing in the same wallet when another one goes', (
+      tester,
+    ) async {
+      await open(tester, phone, started: false);
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('KBank').first);
+      await tap(tester, find.byType(TextField).at(1));
+      tester.testTextInput.enterText('70');
+      await tap(tester, find.text('Cash').first);
+      final left = tester.widget<EditableText>(find.byType(EditableText));
+      expect(left.controller.text, '70');
+      expect(left.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('stays and can be tried again when saving fails', (
+      tester,
+    ) async {
+      final ledger = await open(tester, phone, started: false);
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('KBank').first);
+      await tap(tester, find.text('Next'));
+      const trigger =
+          'CREATE TRIGGER full BEFORE INSERT ON preferences '
+          "BEGIN SELECT RAISE(ABORT, 'full'); END";
+      await read(tester, ledger.db.customStatement(trigger));
+      await tap(tester, find.text('Start'));
+      expect(find.byType(SetupPage), findsOneWidget);
+      expect(await wallets(tester, ledger), hasLength(1));
+      await read(tester, ledger.db.customStatement('DROP TRIGGER full'));
+      await tap(tester, find.text('Start'));
+      expect(find.byType(SetupPage), findsNothing);
+      expect(await wallets(tester, ledger), hasLength(2));
+    });
+
+    testWidgets('changes language, theme and lock', (tester) async {
+      final lock = FakeLock()..answer = LockAnswer.yes;
+      final ledger = await open(tester, phone, started: false, lock: lock);
+      await tap(tester, find.text('ไทย'));
+      expect(find.text('ยินดีต้อนรับสู่จดจัง'), findsOneWidget);
+      await tap(tester, find.text('ต่อไป'));
+      await tap(tester, find.text('ต่อไป'));
+      await tap(tester, find.text('มืด'));
+      await tap(tester, find.byType(Switch));
+      final saved = await read(tester, ledger.preferences());
+      expect(saved['language'], 'th');
+      expect(saved['theme'], 'dark');
+      expect(saved['lock'], 'yes');
+      await tap(tester, find.text('เริ่มใช้งาน'));
+      expect(find.byType(SetupPage), findsNothing);
+    });
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('fits with large text on a $name', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(
+          tester,
+          size,
+          started: false,
+          saved: {'language': 'th', 'effects': 'light'},
+        );
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.text('ต่อไป'));
+        await tap(tester, find.text('Bangkok Bank').first);
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.text('ต่อไป'));
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.text('เริ่มใช้งาน'));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('an expense takes five taps on a phone', (tester) async {
@@ -2194,13 +2342,15 @@ void main() {
       });
     }
 
-    testWidgets('opens one form at the very first start', (tester) async {
+    testWidgets('opens one form after the setup', (tester) async {
       await open(
         tester,
         phone,
         started: false,
         quickAdd: FakeQuickAdd(EntryKind.income),
       );
+      expect(find.byType(EntryForm, skipOffstage: false), findsNothing);
+      await finishSetup(tester);
       expect(find.byType(EntryForm, skipOffstage: false), findsOneWidget);
       expect(shown(tester), EntryKind.income);
     });
@@ -4111,9 +4261,11 @@ void main() {
       expect(find.byType(SlipQueue), findsOneWidget);
     });
 
-    testWidgets('come before the form at the very first start', (tester) async {
+    testWidgets('wait until the setup is done', (tester) async {
       final files = FakeAttachments()..shared.add('a');
       await open(tester, phone, started: false, attachments: files);
+      expect(find.byType(SlipQueue), findsNothing);
+      await finishSetup(tester);
       expect(find.byType(SlipQueue), findsOneWidget);
     });
 

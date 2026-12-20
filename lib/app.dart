@@ -14,6 +14,7 @@ import 'features/lock/lock.dart';
 import 'features/lock/lock_gate.dart';
 import 'features/repeats/reminders.dart';
 import 'features/settings/settings.dart';
+import 'features/setup/setup_page.dart';
 import 'features/slips/slips.dart';
 import 'l10n/gen/strings.dart';
 import 'shell/app_frame.dart';
@@ -21,6 +22,7 @@ import 'state/providers.dart';
 import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
 import 'ui/amount.dart';
+import 'ui/effects.dart';
 import 'ui/toast.dart';
 
 /// Opens the data and starts the app. The saved settings are read first, so
@@ -115,8 +117,22 @@ class JodJangApp extends ConsumerWidget {
             ),
           );
         },
-        home: const AppFrame(),
+        home: const _Start(),
       ),
     );
   }
+}
+
+/// The app, or at the very first start the setup in its place. What was
+/// tapped or shared to open the app waits until that is done.
+class _Start extends ConsumerWidget {
+  const _Start();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AnimatedSwitcher(
+    duration: Effects.span(context, Motion.move),
+    child: ref.watch(settingsProvider.select((s) => s.started))
+        ? const AppFrame()
+        : const SetupPage(),
+  );
 }

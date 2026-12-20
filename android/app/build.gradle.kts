@@ -59,6 +59,14 @@ android {
     }
 }
 
+// Some packages bring code for x86 devices, but Flutter's own is only built
+// for ARM. With half of it such a device would install the app and crash.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**")
+    }
+}
+
 // Never an unsigned release, or one signed with the wrong key.
 gradle.taskGraph.whenReady {
     if (!hasKey && allTasks.any { it.project == project && it.name in setOf("packageRelease", "bundleRelease") }) {

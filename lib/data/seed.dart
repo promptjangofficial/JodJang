@@ -50,6 +50,9 @@ const seedTax = {
   'business': TaxKind.business,
 };
 
+/// The id of the ready-made cash wallet.
+const seedWallet = 'seed-cash';
+
 /// What a new database starts with: a cash wallet, so the first entry can be
 /// made right away, and the ready-made categories. Ids are fixed, so the same
 /// ready-made records match up between devices.
@@ -59,7 +62,7 @@ Future<void> seed(AppDatabase db) async {
     b.insert(
       db.wallets,
       WalletsCompanion.insert(
-        id: 'seed-cash',
+        id: seedWallet,
         seedKey: const Value('cash'),
         type: WalletType.cash,
         position: 0,

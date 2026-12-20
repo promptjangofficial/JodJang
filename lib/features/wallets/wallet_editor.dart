@@ -27,7 +27,7 @@ void showWalletEditor(BuildContext context, {WalletRow? wallet}) {
 }
 
 /// Places many people in Thailand keep money. Choosing one fills in the form.
-const _ready = [
+const readyWallets = [
   ('KBank', WalletType.bank),
   ('NEXT', WalletType.bank),
   ('BAAC', WalletType.bank),
@@ -180,7 +180,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
               if (wallet == null) ...[
                 ChipLine(
                   children: [
-                    for (final (name, type) in _ready)
+                    for (final (name, type) in readyWallets)
                       if (!used.contains(name))
                         ChoiceTile(
                           picture: walletPicture(type),

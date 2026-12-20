@@ -1,5 +1,24 @@
 {
   "@@locale": "en",
+  "setupHello": "Welcome to JodJang",
+  "setupHelloBody": "Write down what you spend and earn. It all stays on this device: no account, no internet.",
+  "setupWallets": "Where is your money?",
+  "setupWalletsBody": "Choose what you use. You can add and change wallets later.",
+  "setupLast": "Almost done",
+  "setupLastBody": "Both can be changed in Settings. Save a backup there now and then, because your data is only on this device.",
+  "setupNext": "Next",
+  "setupStart": "Start",
+  "setupStep": "Step {step} of {count}",
+  "@setupStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "navHome": "Home",
   "navHistory": "History",
   "navWallets": "Wallets",
