@@ -97,7 +97,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] S-1 License, and a page in Settings with the licenses of fonts and packages
 - [x] S-2 A release signing key of its own, made and checked with `tool/key`. Phone and tablet run the app signed with it
 - [x] S-3 Setup at the first start: language, wallets, theme and lock. Checked on the tablet in all three sizes and on the phone
-- [~] S-4 First beta, 0.1.0, on GitHub with `tool/release`, and a download table in the README
+- [x] S-4 First beta, 0.1.0, on GitHub with `tool/release`, and a download table in the README
 - [ ] S-5 Google Play
 - [ ] S-6 App Store, which needs an iOS version first
 
