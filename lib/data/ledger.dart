@@ -14,6 +14,7 @@ import 'entry_filter.dart';
 import 'goal_kind.dart';
 import 'installment.dart';
 import 'rhythm.dart';
+import 'slip_reference.dart';
 import 'tax_kind.dart';
 import 'tax_profile.dart';
 import 'wallet_type.dart';
@@ -101,6 +102,7 @@ class EntryDraft {
     this.withheld,
     this.attachments = const [],
     this.slipId,
+    this.slipReference,
   });
 
   final EntryKind kind;
@@ -129,6 +131,9 @@ class EntryDraft {
 
   /// The slip a new entry is made from. It waits no longer then.
   final String? slipId;
+
+  /// Kept with the picture of that slip, to know it again.
+  final SlipReference? slipReference;
 
   /// Local time.
   final DateTime happenedAt;
@@ -1286,7 +1291,9 @@ class Ledger {
       : db.transaction(() async {
           final id = await _addEntry(draft);
           await addAttachments(id, draft.attachments);
-          if (draft.slipId case final slip?) await _fileSlip(slip);
+          if (draft.slipId case final slip?) {
+            await _fileSlip(slip, id, draft.slipReference);
+          }
           return id;
         });
 
@@ -1328,15 +1335,19 @@ class Ledger {
   });
 
   /// Saves them all or none. Returns their ids, in the same order. What they
-  /// have in common is pictured with the first. [slipId] as in [EntryDraft].
+  /// have in common is pictured with the first. [slipId] and [slipReference]
+  /// as in [EntryDraft].
   Future<List<String>> addEntries(
     List<EntryDraft> drafts, {
     List<NewAttachment> attachments = const [],
     String? slipId,
+    SlipReference? slipReference,
   }) => db.transaction(() async {
     final ids = [for (final d in drafts) await addEntry(d)];
     if (ids.isNotEmpty) await addAttachments(ids.first, attachments);
-    if (slipId != null) await _fileSlip(slipId);
+    if (slipId != null && ids.isNotEmpty) {
+      await _fileSlip(slipId, ids.first, slipReference);
+    }
     return ids;
   });
 
@@ -1464,6 +1475,19 @@ class Ledger {
     required int limit,
     bool largest = false,
     bool taxed = false,
+  }) => _entriesWhere(
+    taxed
+        ? _matches(db.entries, filter) &
+              (db.entries.tax.isNotNull() | db.categories.tax.isNotNull())
+        : _matches(db.entries, filter),
+    limit: limit,
+    largest: largest,
+  ).watch();
+
+  Selectable<Entry> _entriesWhere(
+    Expression<bool> where, {
+    required int limit,
+    bool largest = false,
   }) {
     final from = db.alias(db.wallets, 'f');
     final to = db.alias(db.wallets, 't');
@@ -1481,13 +1505,7 @@ class Ledger {
               db.categories.id.equalsExp(db.entries.categoryId),
             ),
           ])
-          ..where(
-            taxed
-                ? _matches(db.entries, filter) &
-                      (db.entries.tax.isNotNull() |
-                          db.categories.tax.isNotNull())
-                : _matches(db.entries, filter),
-          )
+          ..where(where)
           ..orderBy([
             if (largest) OrderingTerm.desc(db.entries.amount),
             OrderingTerm.desc(db.entries.day),
@@ -1496,17 +1514,14 @@ class Ledger {
           ])
           ..limit(limit)
           ..addColumns([attached]);
-    return query.watch().map(
-      (rows) => [
-        for (final r in rows)
-          Entry(
-            row: r.readTable(db.entries),
-            wallet: r.readTable(from),
-            toWallet: r.readTableOrNull(to),
-            category: r.readTableOrNull(db.categories),
-            attached: r.read(attached) ?? false,
-          ),
-      ],
+    return query.map(
+      (r) => Entry(
+        row: r.readTable(db.entries),
+        wallet: r.readTable(from),
+        toWallet: r.readTableOrNull(to),
+        category: r.readTableOrNull(db.categories),
+        attached: r.read(attached) ?? false,
+      ),
     );
   }
 
@@ -2409,18 +2424,93 @@ class Ledger {
 
   Future<void> deleteSlip(String id) => _setSlipDeleted(id, _now());
 
-  /// Takes a slip out of those that wait, because an entry is made from it.
+  /// Takes a slip out of those that wait, because [entryId] is made from it.
   /// Fails when it does not wait any more, or it would count twice.
-  Future<void> _fileSlip(String id) async {
+  Future<void> _fileSlip(
+    String id,
+    String entryId,
+    SlipReference? reference,
+  ) async {
     final now = _now();
     final filed =
         await (db.update(
           db.slips,
-        )..where((s) => s.id.equals(id) & s.deletedAt.isNull())).write(
+        )..where((s) => s.id.equals(id) & s.deletedAt.isNull())).writeReturning(
           SlipsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
         );
-    if (filed == 0) throw StateError('This slip does not wait any more');
+    if (filed.isEmpty) throw StateError('This slip does not wait any more');
+    if (reference == null) return;
+    await (db.update(db.attachments)..where(
+          (a) => a.entryId.equals(entryId) & a.file.equals(filed.single.file),
+        ))
+        .write(AttachmentsCompanion(reference: Value(reference)));
   }
+
+  /// The last entry made from the same picture.
+  Selectable<Entry> samePicture(String hash) =>
+      _pictured((a) => a.hash.equals(hash));
+
+  /// The last entry made from a slip of the same payment.
+  Selectable<Entry> samePayment(SlipReference reference) =>
+      _pictured((a) => a.reference.equals(reference));
+
+  Selectable<Entry> _pictured(
+    Expression<bool> Function($AttachmentsTable) fit,
+  ) {
+    final a = db.attachments;
+    return _last(
+      (e) => e.id.isInQuery(
+        db.selectOnly(a)
+          ..addColumns([a.entryId])
+          ..where(a.deletedAt.isNull() & fit(a)),
+      ),
+    );
+  }
+
+  /// How far apart two records of one payment can be. Who writes it down by
+  /// hand does that a little later.
+  static const _apart = Duration(minutes: 10);
+
+  /// An entry of the same [amount] at about the same time. Not one whose QR
+  /// had another [reference].
+  Selectable<Entry> similarPayment(
+    Money amount,
+    DateTime at, {
+    SlipReference? reference,
+  }) {
+    final from = at.subtract(_apart);
+    final to = at.add(_apart);
+    return _last(
+      (e) => Expression.and([
+        // Only to find it fast. The day can be that of another time zone.
+        e.day.isBetweenValues(
+          Day.of(from).plusDays(-1).number,
+          Day.of(to).plusDays(1).number,
+        ),
+        e.amount.equals(amount.satang),
+        e.happenedAt.isBetweenValues(from, to),
+        e.kind.isInValues(const [
+          EntryKind.expense,
+          EntryKind.income,
+          EntryKind.transfer,
+        ]),
+        if (reference?.exact ?? false)
+          notExistsQuery(
+            db.select(db.attachments)..where(
+              (a) =>
+                  a.entryId.equalsExp(e.id) &
+                  a.deletedAt.isNull() &
+                  a.reference.isNotNull() &
+                  a.reference.like('${SlipReference.bill}%').not(),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// The last one of the entries that are there and [fit].
+  Selectable<Entry> _last(Expression<bool> Function($EntriesTable) fit) =>
+      _entriesWhere(db.entries.deletedAt.isNull() & fit(db.entries), limit: 1);
 
   Future<void> restoreSlip(String id) => _setSlipDeleted(id, null);
 

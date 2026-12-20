@@ -4,16 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/slip_code.dart';
 import '../../l10n/gen/strings.dart';
+import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
 import 'slip_reading.dart';
+import 'slip_twin.dart';
 
 /// Beside the picture of a slip: who sent the money and the reference, or that
 /// it is no slip. Then how far reading it is.
 class SlipNote extends ConsumerWidget {
-  const SlipNote(this.slip, {super.key, this.first = false});
+  const SlipNote(this.slip, {super.key, this.twin, this.first = false});
 
   final SlipRow slip;
+
+  final SlipTwin? twin;
 
   /// Whether it is the first one of its kind, see `Settings.slipWallet`.
   final bool first;
@@ -37,6 +41,15 @@ class SlipNote extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // First, as there may be no room for everything.
+        if (twin case (:final entry, :final sure))
+          _Notice(
+            key: const ValueKey('twin'),
+            (sure ? s.slipTwice : s.slipMaybeTwice)(
+              twinName(context, entry, ref.watch(todayProvider)),
+            ),
+            strong: true,
+          ),
         if (code is PaidCode)
           MergeSemantics(
             child: Column(
@@ -59,23 +72,7 @@ class SlipNote extends ConsumerWidget {
               ],
             ),
           ),
-        if (warning != null)
-          // It comes a moment after the form, so it has to be said.
-          Semantics(
-            liveRegion: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 20,
-                  color: context.colors.textSoft,
-                ),
-                const SizedBox(width: Space.s),
-                Flexible(child: Text(warning, style: small)),
-              ],
-            ),
-          ),
+        if (warning != null) _Notice(warning, key: const ValueKey('warning')),
         if (text.fee case final fee?)
           Semantics(
             liveRegion: true,
@@ -87,4 +84,35 @@ class SlipNote extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Something to look out for. It comes a moment after the form, so it has to
+/// be said.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text, {super.key, this.strong = false});
+
+  final String text;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.info_outline_rounded,
+          size: 20,
+          color: strong ? context.colors.expense : context.colors.textSoft,
+        ),
+        const SizedBox(width: Space.s),
+        Flexible(
+          child: Text(
+            text,
+            style: strong ? context.type.labelLarge : context.type.bodySmall,
+          ),
+        ),
+      ],
+    ),
+  );
 }

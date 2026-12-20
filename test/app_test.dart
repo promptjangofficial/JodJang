@@ -3749,7 +3749,9 @@ void main() {
     testWidgets('remember the wallet for each kind of slip', (tester) async {
       final files = FakeAttachments()
         ..qr.addAll({
-          for (final name in ['a', 'c', 'd']) name: [krungthai],
+          'a': [krungthai],
+          'c': ['0041000600000101030060220C20261220123456789025102TH910448D3'],
+          'd': ['0041000600000101030060220C20261220123456789035102TH9104909A'],
         })
         ..words['PaoTang_b'] = {ReadingWay.lines: slipText('20.00')}
         ..words['a'] = {ReadingWay.lines: slipText('10.00')}
@@ -3911,7 +3913,9 @@ void main() {
       await tap(tester, find.widgetWithText(ChoiceTile, 'Cash').last);
       await type(tester, '1');
       await tap(tester, saveKey.last);
-      files.qr['c'] = [krungthai];
+      files.qr['c'] = [
+        '0041000600000101030060220C20261220123456789025102TH910448D3',
+      ];
       await files.share(tester, ['c']);
       expect(chosenWallet('Pocket 1'), findsOneWidget);
       await tap(tester, find.text('Income').last);
@@ -3952,6 +3956,138 @@ void main() {
         (await read(tester, ledger.preferences()))['slipWallet.006'],
         'seed-cash',
       );
+    });
+
+    final twice = find.textContaining('Already written down:');
+    final maybe = find.textContaining('Maybe written down already:');
+
+    testWidgets('say when they were written down before', (tester) async {
+      final files = FakeAttachments()
+        ..qr.addAll({
+          for (final name in ['a', 'b']) name: [krungthai],
+        })
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')}
+        ..words['b'] = {ReadingWay.lines: slipText('10.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      // The same payment from two pictures at once.
+      await files.share(tester, ['a', 'b']);
+      expect(twice, findsNothing);
+      await tester.tap(saveKey.last);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        // The one that is on its way out is not its own twin.
+        expect(twice.evaluate().length, lessThan(2));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Slip 2/2'), findsOneWidget);
+      expect(
+        find.text('Already written down: ฿10, Tue 1 Dec 2020, Cash'),
+        findsOneWidget,
+      );
+      await tap(tester, saveKey.last);
+      await tap(tester, find.text('Cancel'));
+      expect(await entries(tester, ledger), hasLength(1));
+      expect(twice, findsOneWidget);
+      // Asked again, however fast.
+      await tester.tap(saveKey.last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.tap(saveKey.last, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      if (find.text('Cancel').evaluate().isEmpty) {
+        await tap(tester, saveKey.last);
+      }
+      await tap(tester, find.text('Write down again'));
+      expect(await entries(tester, ledger), hasLength(2));
+      expect(find.byType(SlipQueue), findsNothing);
+
+      // Not once the picture is taken off: it may be about something else.
+      await files.share(tester, ['a']);
+      expect(twice, findsOneWidget);
+      await tap(tester, find.bySemanticsLabel('Picture 1 of 1'));
+      await tap(tester, find.byTooltip('Remove picture'));
+      expect(find.byType(SlipQueue), findsOneWidget);
+      expect(twice, findsNothing);
+    });
+
+    testWidgets('are asked about when a bill is shared as well', (
+      tester,
+    ) async {
+      final files = FakeAttachments()
+        ..qr.addAll({
+          for (final name in ['a', 'b']) name: [krungthai],
+        })
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')}
+        ..words['b'] = {ReadingWay.lines: slipText('10.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      await read(tester, ledger.addPerson('Ann'));
+      await files.share(tester, ['a', 'b']);
+      Future<void> split() async {
+        await tap(tester, find.byTooltip('Split'));
+        await tap(tester, inSplit('Ann').at(1));
+        await tester.tap(find.text('Save').last);
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+          // The one that is on its way out is not its own twin.
+          expect(twice.evaluate().length, lessThan(3));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await split();
+      expect(await entries(tester, ledger), hasLength(2));
+      expect(find.text('Slip 2/2'), findsOneWidget);
+      expect(twice, findsOneWidget);
+      await split();
+      expect(find.text('Write it down twice?'), findsOneWidget);
+      await tap(tester, find.text('Cancel').last);
+      expect(await entries(tester, ledger), hasLength(2));
+      await tap(tester, find.text('Save').last);
+      await tap(tester, find.text('Write down again'));
+      expect(await entries(tester, ledger), hasLength(4));
+      expect(find.byType(SlipQueue), findsNothing);
+    });
+
+    testWidgets('say when they may have been written down by hand', (
+      tester,
+    ) async {
+      final files = FakeAttachments()
+        ..words['a'] = {ReadingWay.lines: slipText('100.00', fee: '5.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(105),
+            walletId: 'seed-cash',
+            happenedAt: DateTime(2020, 12, 1, 7, 36),
+          ),
+        ),
+      );
+      await files.share(tester, ['a']);
+      expect(maybe, findsOneWidget);
+      // It may well be another one, so nothing is asked.
+      await tap(tester, saveKey.last);
+      expect(await entries(tester, ledger), hasLength(2));
+      expect(find.byType(SlipQueue), findsNothing);
+    });
+
+    testWidgets('are known again in True App and TrueMoney', (tester) async {
+      final files = FakeAttachments()
+        ..words['a'] = {
+          ReadingWay.lines: 'x 20261220101112123456\n${slipText('10.00')}',
+        }
+        ..words['b'] = {
+          ReadingWay.lines:
+              'truemoney\nx 10261220101112123456\n'
+              '${slipText('10.00', at: '3 ธ.ค. 2563 07:31')}',
+        };
+      await open(tester, phone, attachments: files);
+      await files.share(tester, ['a', 'b']);
+      await tap(tester, saveKey.last);
+      expect(twice, findsOneWidget);
     });
 
     testWidgets('are not skipped by tapping twice', (tester) async {

@@ -25,6 +25,7 @@ import '../attachments/attachments.dart';
 import '../entry/entry_parts.dart';
 import '../settings/settings.dart';
 import '../slips/slip_reading.dart';
+import '../slips/slip_twin.dart';
 import 'person_editor.dart';
 
 /// Shares a bill with people. What is filled in already comes from the entry
@@ -198,6 +199,17 @@ class _SplitFormState extends ConsumerState<SplitForm> {
   Future<void> _save(SharedBill split, String walletId) async {
     if (_saving) return;
     setState(() => _saving = true);
+    if (widget.slip case final slip?) {
+      bool sure;
+      try {
+        sure = await confirmSlip(context, ref, slip, widget.attachments);
+      } on Object {
+        // It is only a warning.
+        sure = true;
+      }
+      if (!mounted) return;
+      if (!sure) return setState(() => _saving = false);
+    }
     final s = Strings.of(context);
     final ledger = ref.read(ledgerProvider);
     final settings = ref.read(settingsProvider.notifier);
@@ -205,7 +217,7 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     final names = _names;
     final what = _note.text.trim();
     final slip = widget.slip?.id;
-    final source = sourceOf(ref, widget.slip, widget.attachments);
+    final reading = readingOf(ref, widget.slip, widget.attachments);
     String name(String id) => names[id] ?? '';
     final drafts = split.drafts(
       walletId: walletId,
@@ -225,6 +237,7 @@ class _SplitFormState extends ConsumerState<SplitForm> {
         drafts,
         attachments: widget.attachments,
         slipId: slip,
+        slipReference: reading?.reference,
       );
     } on Object {
       if (mounted) setState(() => _saving = false);
@@ -234,7 +247,7 @@ class _SplitFormState extends ConsumerState<SplitForm> {
     VoidCallback? forget;
     if (split.paidBy == null) {
       unawaited(settings.setLastWallet(walletId));
-      forget = settings.rememberSlipWallet(source, walletId);
+      forget = settings.rememberSlipWallet(reading?.source, walletId);
     }
     if (!mounted) return;
     Navigator.pop(context);

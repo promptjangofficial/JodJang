@@ -82,7 +82,16 @@ It was right on all 172 slips, and the two QRs to receive money give nothing. A 
 
 ## One payment, two slips
 
-A bill paid in True App with TrueMoney can have a slip in both. The True App number is `20` and 18 digits; the TrueMoney order number (หมายเลขการสั่งซื้อ) is `T0` and the same 18. Seen on the one payment that had both.
+A bill paid in True App with TrueMoney can have a slip in both. The True App number is `20` and 18 digits; the TrueMoney order number (หมายเลขการสั่งซื้อ) is `T0` and the same 18. Seen on the one payment that had both. `T0` was read as `10` there.
+
+The 18 digits begin with the time as yymmddhhmmss, so the number can be told from others. It was found on all 9 bills and on that one slip of TrueMoney, and nowhere else.
+
+## Written down twice
+
+- **For sure:** the same picture (SHA-256 of the file as it came), the same reference in the QR, or the same bill number. All 117 references in the QRs were different.
+- **Maybe:** the same amount within 10 minutes. Among the 172 slips that was so for two pairs: the bill above, in the same minute, and two payments through TrueMoney 4 minutes apart. Those have different references in their QRs, which means two payments, so they give no warning.
+
+The reference is saved with the picture of the slip. Entries from before that are only known by their picture, amount and time.
 
 ## Libraries
 

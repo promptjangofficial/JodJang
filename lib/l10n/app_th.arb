@@ -687,6 +687,10 @@
   "slipOther": "QR ในรูปนี้ไม่ใช่ QR ของสลิป",
   "slipReading": "กำลังอ่านยอดเงิน…",
   "slipNoAmount": "อ่านยอดเงินไม่ได้",
+  "slipTwice": "จดไว้แล้ว: {entry}",
+  "slipMaybeTwice": "อาจจดไว้แล้ว: {entry}",
+  "slipTwiceTitle": "จดซ้ำอีกครั้งไหม",
+  "slipTwiceSave": "จดซ้ำ",
   "slipWallet": "เช็กกระเป๋าให้ถูก ครั้งหน้าจะเลือกให้เอง",
   "slipFee": "รวมค่าธรรมเนียม {amount}"
 }

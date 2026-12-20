@@ -9,6 +9,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/slip_reference.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
 import 'package:jodjang/data/wallet_type.dart';
@@ -171,6 +172,38 @@ void main() {
       expect(await Ledger(other).watchSlips().first, rows);
       await backup.restoreTo(other, missing: {'s.webp'});
       expect(await Ledger(other).watchSlips().first, isEmpty);
+    });
+
+    test('keep the reference of a slip, which old files do not have', () async {
+      final slip = await ledger.addSlip((
+        file: 's.webp',
+        hash: 's',
+        name: null,
+        savedAt: null,
+      ));
+      final id = await ledger.addEntry(
+        EntryDraft(
+          kind: EntryKind.expense,
+          amount: const Money.baht(35),
+          walletId: 'seed-cash',
+          happenedAt: DateTime(2026, 12, 20),
+          attachments: const [(file: 's.webp', hash: 's')],
+          slipId: slip.id,
+          slipReference: const SlipReference('A1'),
+        ),
+      );
+      Future<String?> reference() async =>
+          (await ledger.watchAttachments(id).first).single.reference;
+      final data = (await Backup.write(db)).data;
+      await Backup.read(data).restoreTo(db);
+      expect(await reference(), 'A1');
+      final old = jsonDecode(utf8.decode(data)) as Map<String, Object?>
+        ..['version'] = 16;
+      for (final a in old['attachments']! as List) {
+        (a as Map).remove('reference');
+      }
+      await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
+      expect(await reference(), isNull);
     });
 
     test('from before pictures there are none', () async {

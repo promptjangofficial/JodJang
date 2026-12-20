@@ -1646,6 +1646,24 @@
   "slipOther": "The QR here is not that of a slip.",
   "slipReading": "Reading the amount…",
   "slipNoAmount": "The amount could not be read.",
+  "slipTwice": "Already written down: {entry}",
+  "@slipTwice": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "slipMaybeTwice": "Maybe written down already: {entry}",
+  "@slipMaybeTwice": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "slipTwiceTitle": "Write it down twice?",
+  "slipTwiceSave": "Write down again",
   "slipWallet": "Check the wallet. Next time it is picked for you.",
   "slipFee": "With a fee of {amount}",
   "@slipFee": {

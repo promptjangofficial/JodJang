@@ -127,6 +127,9 @@ class Attachments extends Table with Record {
   /// SHA-256 of the picture as it was picked, before it was made smaller. The
   /// same picture has the same one again.
   TextColumn get hash => text()();
+
+  /// For a slip: the `SlipReference` of its payment, if it has one.
+  TextColumn get reference => text().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
@@ -427,7 +430,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -482,6 +485,8 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(schema.attachmentsByEntry);
       },
       from16To17: (m, schema) => m.createTable(schema.slips),
+      from17To18: (m, schema) =>
+          m.addColumn(schema.attachments, schema.attachments.reference),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

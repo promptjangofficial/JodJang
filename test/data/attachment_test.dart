@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/slip_reference.dart';
 import 'package:jodjang/features/attachments/attachment_files.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -198,6 +199,90 @@ void main() {
         await ledger.watchEntries(const EntryFilter(), limit: 9).first,
         hasLength(2),
       );
+    });
+
+    test('is known again by its picture or its reference', () async {
+      Future<String> file(String name, SlipReference? reference) async =>
+          ledger.addEntry(
+            EntryDraft(
+              kind: EntryKind.expense,
+              amount: const Money.baht(35),
+              walletId: 'seed-cash',
+              happenedAt: now,
+              attachments: [
+                (file: 'photo.webp', hash: 'photo'),
+                (file: '$name.webp', hash: name),
+              ],
+              slipId: (await ledger.addSlip(slip(name))).id,
+              slipReference: reference,
+            ),
+          );
+      Future<String?> picture(String hash) async =>
+          (await ledger.samePicture(hash).getSingleOrNull())?.row.id;
+      Future<String?> payment(String reference) async =>
+          (await ledger.samePayment(SlipReference(reference)).getSingleOrNull())
+              ?.row
+              .id;
+      final a = await file('a', const SlipReference('1'));
+      final b = await file('b', null);
+      expect(await picture('a'), a);
+      expect(await picture('b'), b);
+      expect(await payment('1'), a);
+      expect(await payment('2'), isNull);
+      expect(await picture('c'), isNull);
+      // It is the slip that has it, not what else was pictured.
+      final rows = await ledger.watchAttachments(a).first;
+      expect([for (final r in rows) r.reference], [null, '1']);
+      await ledger.deleteAttachment(rows.last.id);
+      expect(await payment('1'), isNull);
+      await ledger.restoreAttachment(rows.last.id);
+      await ledger.deleteEntry(a);
+      expect(await picture('a'), isNull);
+      expect(await payment('1'), isNull);
+    });
+
+    test('is like an entry of the same amount at about that time', () async {
+      const amount = Money.baht(35);
+      Future<bool> like(
+        Duration later, {
+        Money money = amount,
+        String? reference,
+      }) async =>
+          await ledger
+              .similarPayment(
+                money,
+                now.add(later),
+                reference: reference == null ? null : SlipReference(reference),
+              )
+              .getSingleOrNull() !=
+          null;
+      // By hand, without a slip.
+      final id = await ledger.addEntry(draft());
+      for (final minutes in [0, 9, -9]) {
+        expect(await like(Duration(minutes: minutes)), isTrue);
+        expect(await like(Duration(minutes: minutes), reference: '1'), isTrue);
+      }
+      expect(await like(const Duration(minutes: 11)), isFalse);
+      expect(await like(const Duration(minutes: -11)), isFalse);
+      expect(await like(Duration.zero, money: const Money.baht(36)), isFalse);
+      await ledger.deleteEntry(id);
+      expect(await like(Duration.zero), isFalse);
+
+      Future<void> file(String name, String reference) async =>
+          ledger.addEntries(
+            [draft()],
+            attachments: [(file: '$name.webp', hash: name)],
+            slipId: (await ledger.addSlip(slip(name))).id,
+            slipReference: SlipReference(reference),
+          );
+      await file('a', 'A1');
+      // Two QRs that differ are two payments.
+      expect(await like(Duration.zero, reference: 'B2'), isFalse);
+      // A number that was read may be wrong, or it has none.
+      expect(await like(Duration.zero, reference: 'bill:1'), isTrue);
+      expect(await like(Duration.zero), isTrue);
+      await file('b', 'bill:2');
+      expect(await like(Duration.zero, reference: 'B2'), isTrue);
     });
 
     test('keeps its file while it waits or may come back', () async {

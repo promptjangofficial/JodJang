@@ -5,6 +5,7 @@ import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../data/slip_code.dart';
+import '../../data/slip_reference.dart';
 import '../../data/slip_source.dart';
 import '../../data/slip_text.dart';
 import '../../state/providers.dart';
@@ -16,6 +17,7 @@ class SlipReading {
   const SlipReading({
     this.code,
     this.source,
+    this.reference,
     this.text = const SlipText(),
     this.done = false,
   });
@@ -25,6 +27,9 @@ class SlipReading {
 
   /// Null when it is not known, or not yet.
   final SlipSource? source;
+
+  /// Null when it has none, or that is not known yet.
+  final SlipReference? reference;
 
   /// Empty until it is [done], so that nothing changes once it can be seen.
   final SlipText text;
@@ -46,7 +51,8 @@ final slipReadingProvider = StreamProvider.autoDispose
         return;
       }
       var source = SlipSource.of(code: code, name: slip.name);
-      yield SlipReading(code: code, source: source);
+      var reference = SlipReference.of(code: code);
+      yield SlipReading(code: code, source: source, reference: reference);
       final paid = code is PaidCode ? code : null;
       final named = SlipText.timeIn(slip.name);
       var text = const SlipText();
@@ -55,6 +61,7 @@ final slipReadingProvider = StreamProvider.autoDispose
         // Closed meanwhile: that does not stop what is being waited for.
         if (!ref.mounted) return;
         source ??= SlipSource.of(code: code, words: words);
+        reference ??= SlipReference.of(words: words);
         text = text.or(
           SlipText.parse(
             words,
@@ -70,18 +77,24 @@ final slipReadingProvider = StreamProvider.autoDispose
         text = text.or(SlipText(at: named).until(ref.read(todayProvider)));
       }
       ref.keepAlive();
-      yield SlipReading(code: code, source: source, text: text, done: true);
+      yield SlipReading(
+        code: code,
+        source: source,
+        reference: reference,
+        text: text,
+        done: true,
+      );
     });
 
-/// Where [slip] is from, as far as it is known by now. Null when its picture is
-/// not one of [attached] any more, as the entry may be about something else.
-SlipSource? sourceOf(
+/// What is known by now about [slip]. Null when its picture is not one of
+/// [attached] any more, as the entry may be about something else.
+SlipReading? readingOf(
   WidgetRef ref,
   SlipRow? slip,
   List<NewAttachment> attached,
 ) => slip == null || !attached.any((a) => a.file == slip.file)
     ? null
-    : ref.read(slipReadingProvider(slip)).value?.source;
+    : ref.read(slipReadingProvider(slip)).value;
 
 extension on SlipText {
   /// Without a day that is still to come, which must have been misread. One

@@ -74,7 +74,7 @@ class Backup {
   /// 11 things the user owns, 12 goals, 13 what counts for tax,
   /// 14 what the user said about themselves for it, 15 pictures,
   /// 16 slips that wait.
-  static const _version = 16;
+  static const _version = 17;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -319,6 +319,7 @@ class Backup {
             'entryId': a.entryId,
             'file': a.file,
             'hash': a.hash,
+            'reference': a.reference,
             ..._times(a.createdAt, a.updatedAt),
           },
       ],
@@ -577,6 +578,7 @@ class Backup {
                   entryId: m['entryId']! as String,
                   file: _picture(m['file']),
                   hash: m['hash']! as String,
+                  reference: m['reference'] as String?,
                   createdAt: _time(m['createdAt']),
                   updatedAt: _time(m['updatedAt']),
                 ),

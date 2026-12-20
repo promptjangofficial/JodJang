@@ -11,7 +11,6 @@ import '../../data/database.dart';
 import '../../data/day.dart';
 import '../../data/goal.dart';
 import '../../data/ledger.dart';
-import '../../data/slip_source.dart';
 import '../../data/tax.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
@@ -33,6 +32,7 @@ import '../repeats/confirm.dart';
 import '../settings/settings.dart';
 import '../slips/slip_note.dart';
 import '../slips/slip_reading.dart';
+import '../slips/slip_twin.dart';
 import '../tax/tax_tag.dart';
 import 'amount_input.dart';
 import 'entry_parts.dart';
@@ -142,6 +142,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   /// picked.
   bool _firstOfKind = false;
 
+  /// What the slip would write down twice. It stays once this is being saved,
+  /// or it would be the entry that is made here.
+  SlipTwin? _twin;
+  bool _splitting = false;
+
   /// The pictures of a new entry. One that is saved already has its own, and
   /// those change at once.
   late List<NewAttachment> _attached = [
@@ -244,7 +249,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     });
   }
 
-  SlipSource? get _source => sourceOf(ref, widget.slip, _attached);
+  SlipReading? get _reading => readingOf(ref, widget.slip, _attached);
 
   void _type(AmountInput amount) => setState(() {
     _typed = true;
@@ -289,8 +294,20 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   Future<void> _save(String from, String? to) async {
     if (_saving) return;
     setState(() => _saving = true);
+    if (widget.slip case final slip?) {
+      bool sure;
+      try {
+        sure = await confirmSlip(context, ref, slip, _attached);
+      } on Object {
+        // It is only a warning.
+        sure = true;
+      }
+      if (!mounted) return;
+      if (!sure) return setState(() => _saving = false);
+    }
     final s = Strings.of(context);
     final ledger = ref.read(ledgerProvider);
+    final reading = _reading;
     final settings = ref.read(settingsProvider.notifier);
     final stage = ParrotStage.maybeOf(context);
     final amount = baht(context, _amount.value);
@@ -310,6 +327,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           : null,
       attachments: _attached,
       slipId: widget.slip?.id,
+      slipReference: reading?.reference,
       happenedAt: _when ?? widget.entry?.row.happenedAt ?? DateTime.now(),
       day: _when == null && widget.entry != null ? _day : null,
     );
@@ -335,7 +353,6 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         ];
         final wish = _buys ? widget.goal : null;
         final slip = widget.slip;
-        final source = _source;
         final id = wish != null
             ? await ledger.buyGoal(wish.id, draft)
             : bought.isEmpty
@@ -346,7 +363,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         // it came from.
         final forget = _kind == EntryKind.income
             ? null
-            : settings.rememberSlipWallet(source, from);
+            : settings.rememberSlipWallet(reading?.source, from);
         // The money is written down already; the parrot only shows it.
         stage?.carry(
           from: _kind == EntryKind.income ? null : from,
@@ -467,7 +484,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   /// this form is done too.
   void _split(String? wallet) {
     // The pictures would go to the next entry.
-    if (_attaching) return;
+    if (_attaching || _saving) return;
+    _splitting = true;
     showSplit(
       context,
       total: _amount.value,
@@ -479,7 +497,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       slip: widget.slip,
       onSaved: () {
         if (!mounted) return;
-        if (widget.slip != null) return widget.onDone?.call();
+        if (widget.slip != null) {
+          _saving = true;
+          return widget.onDone?.call();
+        }
         setState(() {
           _amount = const AmountInput();
           _note.clear();
@@ -490,7 +511,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         });
         widget.onDone?.call();
       },
-    ).ignore();
+    ).whenComplete(() => _splitting = false).ignore();
   }
 
   void _setKind(EntryKind kind) => setState(() {
@@ -563,6 +584,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         setState(() => _category = null);
       }
     });
+    if (widget.slip case final slip?) {
+      final twin = ref.watch(slipTwinProvider(slip));
+      if (!_saving && !_splitting) {
+        _twin = _attached.any((a) => a.file == slip.file) ? twin : null;
+      }
+    }
     final wallets = _wallets;
     final (:from, :to) = pickWallets(
       wallets,
@@ -695,6 +722,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                 of: slip.file,
                 text: SlipNote(
                   slip,
+                  twin: _twin,
                   first: _firstOfKind && _kind != EntryKind.income,
                 ),
               ),
