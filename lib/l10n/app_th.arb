@@ -707,5 +707,13 @@
   "changeIcon": "เปลี่ยนไอคอน",
   "cameIn": "เข้าเดือนนี้",
   "wentOut": "ออกเดือนนี้",
-  "creditUsed": "ใช้ไป {amount} จาก {limit}"
+  "creditUsed": "ใช้ไป {amount} จาก {limit}",
+  "pictureFood": "อาหารและเครื่องดื่ม",
+  "pictureTravel": "เดินทาง",
+  "pictureHome": "บ้าน",
+  "pictureShopping": "ช้อปปิ้งและความงาม",
+  "pictureHealth": "สุขภาพ",
+  "pictureFun": "บันเทิง",
+  "pictureFamily": "ครอบครัวและงานบุญ",
+  "pictureMoney": "เงินและงาน"
 }

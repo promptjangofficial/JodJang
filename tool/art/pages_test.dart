@@ -122,6 +122,8 @@ void main() {
       await shoot('categories');
       showCategoryEditor(context, kind: EntryKind.expense);
       await shoot('new-category');
+      await tester.drag(find.text(s.icon), const Offset(0, -500));
+      await shoot('new-category-more');
       await back();
       await tester.tap(find.bySemanticsLabel(s.addEntry).last);
       await shoot('entry');

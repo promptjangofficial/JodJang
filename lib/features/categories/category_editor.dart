@@ -153,31 +153,8 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
                 ),
               ),
               const SizedBox(height: Space.m),
-              Text(s.icon, style: context.type.bodySmall),
-              const SizedBox(height: Space.xs),
-              Wrap(
-                spacing: Space.s,
-                runSpacing: Space.s,
-                children: [
-                  for (final key in categoryPictures)
-                    Press(
-                      label: key,
-                      selected: key == _icon,
-                      style: PressStyle.pop,
-                      color: key == _icon ? c.coralSoft : c.surface,
-                      border: key == _icon
-                          ? c.coral
-                          : c.coral.withValues(alpha: 0),
-                      onTap: () => setState(() => _icon = key),
-                      child: SizedBox.square(
-                        dimension: 56,
-                        child: Center(child: Art(key, size: 36)),
-                      ),
-                    ),
-                ],
-              ),
+              // Above the pictures, or they would be far down.
               if (category != null) ...[
-                const SizedBox(height: Space.l),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ChoiceTile(
@@ -204,6 +181,40 @@ class _CategoryEditorState extends ConsumerState<CategoryEditor> {
                       );
                     },
                   ),
+                ),
+                const SizedBox(height: Space.m),
+              ],
+              Text(s.icon, style: context.type.bodySmall),
+              for (final group in PictureGroup.values) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.m, bottom: Space.s),
+                  child: Text(
+                    s.pictureGroup(group),
+                    style: context.type.titleMedium,
+                  ),
+                ),
+                Wrap(
+                  spacing: Space.s,
+                  runSpacing: Space.s,
+                  children: [
+                    for (final key in group.pictures)
+                      Press(
+                        label: key,
+                        selected: key == _icon,
+                        style: PressStyle.pop,
+                        color: key == _icon ? c.coralSoft : c.surface,
+                        border: key == _icon
+                            ? c.coral
+                            : c.coral.withValues(alpha: 0),
+                        onTap: () => setState(() => _icon = key),
+                        child: SizedBox.square(
+                          dimension: 56,
+                          child: Center(
+                            child: Art(key, size: 44, tinted: true),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ],

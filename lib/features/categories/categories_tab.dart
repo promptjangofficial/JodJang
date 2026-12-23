@@ -70,7 +70,14 @@ class CategoriesTab extends ConsumerWidget {
       itemBuilder: (context, i) {
         if (i == 0) {
           return card(
-            Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
+            SizedBox.square(
+              dimension: 42,
+              child: Icon(
+                Icons.add_rounded,
+                color: context.colors.coral,
+                size: 30,
+              ),
+            ),
             s.addCategory,
             () => showCategoryEditor(context, kind: kind),
           );
@@ -82,7 +89,7 @@ class CategoriesTab extends ConsumerWidget {
             key: ValueKey(c.id),
             category: c,
             child: card(
-              Art(c.icon, size: 40),
+              Art(c.icon, size: 42, tinted: true),
               s.category(c),
               () => showCategoryEditor(context, kind: kind, category: c),
             ),

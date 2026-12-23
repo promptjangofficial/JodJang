@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../art/marks.dart';
+import '../art/pictures.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
@@ -25,6 +26,17 @@ extension Names on Strings {
     WalletType.credit => typeCredit,
     WalletType.investment => typeInvestment,
     WalletType.other => typeOther,
+  };
+
+  String pictureGroup(PictureGroup group) => switch (group) {
+    PictureGroup.food => pictureFood,
+    PictureGroup.travel => pictureTravel,
+    PictureGroup.home => pictureHome,
+    PictureGroup.shopping => pictureShopping,
+    PictureGroup.health => pictureHealth,
+    PictureGroup.fun => pictureFun,
+    PictureGroup.family => pictureFamily,
+    PictureGroup.money => pictureMoney,
   };
 
   String category(CategoryRow? c) {

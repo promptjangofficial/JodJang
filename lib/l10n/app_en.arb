@@ -1707,5 +1707,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "pictureFood": "Food and drink",
+  "pictureTravel": "Travel",
+  "pictureHome": "Home",
+  "pictureShopping": "Shopping and looks",
+  "pictureHealth": "Health",
+  "pictureFun": "Fun",
+  "pictureFamily": "Family and occasions",
+  "pictureMoney": "Money and work"
 }

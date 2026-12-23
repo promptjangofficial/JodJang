@@ -43,10 +43,10 @@ class AppColors extends ThemeExtension<AppColors> {
     expense: Color(0xFFC73E22),
     transfer: Color(0xFF5B6B81),
     tints: Tints(
-      coral: Color(0xFFFFE4DC),
-      yellow: Color(0xFFFFF0CC),
-      sky: Color(0xFFDBF0FB),
-      leaf: Color(0xFFDBF2E8),
+      coral: Color(0xFFFFD5CA),
+      yellow: Color(0xFFFFE7AE),
+      sky: Color(0xFFC8E6F7),
+      leaf: Color(0xFFC6EADA),
     ),
   );
 

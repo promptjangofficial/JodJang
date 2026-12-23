@@ -68,7 +68,7 @@ class PictureChoice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         child: Column(
           children: [
-            Art(picture, size: 38),
+            Art(picture, size: 42, tinted: true),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
