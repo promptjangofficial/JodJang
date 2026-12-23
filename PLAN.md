@@ -49,6 +49,8 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-20 | Any entry can have pictures, and an imported slip is always attached to its entry. They are files in the app's own storage, kept as WebP of at most 1280 pixels on the short side and without the place and other details a photo carries, and go into the backup, which becomes a zip. They stay when the original is deleted from the phone. |
 | 2026-12-21 | The first start asks three short things before the app opens: language, wallets with what is in them, and theme and app lock. Before, it went straight to the first entry. All have an answer already, and nothing is written before the end. An account and online use become steps of it in phase 7. |
 | 2026-12-21 | Versions are released on GitHub as one APK for all ARM devices, always called `JodJang.apk`, so the link in the README gets the newest one. Betas are not marked as pre-releases, because GitHub's link to the latest version leaves those out. Google Play and the App Store come later. |
+| 2026-12-23 | The jars stay on Home, where the parrot brings the coins, and leave the Wallets place: there every wallet looked the same. They carry the icon of the bank or app. |
+| 2026-12-23 | The icons of banks and apps are drawn in our own flat shapes with the brand's colour, like every other picture, no image files. They stay the trademarks of their owners, which the licenses page says. The rules of Google Play are looked up before S-5. |
 
 ## Phase 0: Foundation
 
@@ -154,6 +156,31 @@ Started on 2026-12-20 with real slips from BAAC Mobile, Krungthai NEXT, K PLUS, 
 - [x] P6-1 Arrange the home page: cards are dragged into another order or switched off, from the end of Home or from Settings, with a way back to the first order. The total with the jars stays on top but can be switched off. Checked on the tablet in all three sizes, and for speed on the phone
 - [x] P6-2 Themes: light and dark came with the redesign
 - [x] P6-3 Illustrations: came with the redesign
+
+## Polish
+
+Asked for by the owner on 2026-12-23: a better look, above all on the wallet page, real bank and app icons, and more category icons and ready-made categories. It comes before S-5, so the store pictures show the new look.
+
+What is weak now, seen at phone size with sample data:
+
+- Wallets: every wallet is the same jar, so three banks look alike. A card is about 150 high with little in it, and only four fit on a phone. Home already has the jars.
+- One wallet: the jar takes the best place and says nothing the balance does not. There is no in and out of the month, and no quick way to move money.
+- New wallet: all banks have the same picture, in one long line that hides most of them.
+- Categories: icons stand bare here but on a round patch in History. White parts nearly vanish on light patches (receipt, pill, house). A few do not say what they mean, such as the bars for interest.
+
+- [ ] U-1 Pages as pictures: a tool that draws the main pages with sample data, light and dark, phone and tablet, Thai and English, in seconds and without a device. `sheet_test.dart` makes its folder `build/shots/` itself
+- [ ] U-2 Marks: a drawn icon with the brand's colour for BAAC, Krungthai, KBank, SCB, Bangkok Bank, Krungsri, GSB, ttb, GHB, LINE BK, TrueMoney, PaoTang, ShopeePay and KTC. Each is checked against the official one, and readable at 24 as well as 64. Brand colours live in `lib/theme/tokens.dart`
+- [ ] U-3 A wallet knows its brand: a new column (schema 19) and backup field, old backups still readable. Wallets whose name is exactly a ready-made one get theirs by themselves. The brand can be changed or taken off, and without one the picture of the type is shown. Used wherever a wallet is shown, also on the jars of Home
+- [ ] U-4 Wallets tab: the total on top, then low rows grouped by type with icon, name and balance, at least seven on a phone. A credit card shows how much of its limit is used. Two columns on the tablet
+- [ ] U-5 Page of one wallet: icon, name and balance on top, what came in and went out this month, and buttons for add, transfer and fix balance. The card bill stays
+- [ ] U-6 New wallet: first a grid of banks and apps by icon, then name and amount. The same grid in the first setup
+- [ ] U-7 Category icons: redraw the weak ones, the same round patch everywhere, and white parts that stay visible in both themes. Keys never change
+- [ ] U-8 About 40 more icons, offered in groups: food, travel, home, health, fun, family, money, work. Such as delivery, dessert, bus, parking, water, internet, clothes, dentist, insurance, temple, lottery, wedding
+- [ ] U-9 More ready-made categories. Expense: delivery, snacks, taxi, vehicle care, rent, water and internet, household things, clothes, medicine, insurance, sport, children, merit and donations, social events, lottery. Income: money from family, overtime, dividends, rent, state support, cashback. Added after the ones already there, also for people who have the app. One whose name is already used is skipped, and one the user deleted never comes back. What each counts as for tax is checked against [docs/thai-tax-rules.md](docs/thai-tax-rules.md)
+- [ ] U-10 Categories can be dragged into another order, so the ones used most stay first in the entry form
+- [ ] U-11 A look over every other page for spacing, sizes, cut-off tabs, contrast of cards and buttons, empty pages and long Thai words. The list of findings goes here first, then they are fixed one page at a time
+
+Order: U-1, then U-2 to U-6 for wallets, U-7 to U-10 for categories, U-11 last. Speed is measured on the phone again after U-4 and U-11.
 
 ## Phase 7: Online
 
