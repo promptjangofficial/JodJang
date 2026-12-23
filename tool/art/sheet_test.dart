@@ -27,7 +27,9 @@ Future<void> shoot(
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await box.toImage(pixelRatio: 2);
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('build/shots/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+    File('build/shots/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
 

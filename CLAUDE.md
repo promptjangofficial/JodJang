@@ -20,7 +20,7 @@ Income and expense tracking for Android phones and tablets, and a showcase for P
 - Every visible word is in both `lib/l10n/app_en.arb` and `app_th.arb`.
 - The design follows promptjang.com: flat fills, no gradients, shadows or blur. Mitr for headings and amounts, Prompt for the rest.
 - Everything tappable is a `Press`: `pop` for actions, `marks` for going somewhere, `wave` for choices.
-- Pictures are drawn in `lib/art/pictures.dart`, not image files. `flutter test tool/art/sheet_test.dart` and `tool/art/parrot_test.dart` draw them all to `build/shots/`.
+- Pictures are drawn in `lib/art/pictures.dart`, not image files. `flutter test tool/art/sheet_test.dart` and `tool/art/parrot_test.dart` draw them all to `build/shots/`. `tool/art/pages_test.dart` draws the main pages with sample data to `build/shots/pages/`, in every look. It does not replace a look on the device.
 - The parrot shows what already happened. It never delays anything, and never comments on spending as good or bad.
 - Everything works and looks finished with animation off. A resting screen draws no frames.
 - Nothing slow before the first frame.

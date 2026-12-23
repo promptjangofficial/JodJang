@@ -168,7 +168,7 @@ What is weak now, seen at phone size with sample data:
 - New wallet: all banks have the same picture, in one long line that hides most of them.
 - Categories: icons stand bare here but on a round patch in History. White parts nearly vanish on light patches (receipt, pill, house). A few do not say what they mean, such as the bars for interest.
 
-- [ ] U-1 Pages as pictures: a tool that draws the main pages with sample data, light and dark, phone and tablet, Thai and English, in seconds and without a device. `sheet_test.dart` makes its folder `build/shots/` itself
+- [x] U-1 Pages as pictures: a tool that draws the main pages with sample data, light and dark, phone and tablet, Thai and English, in seconds and without a device. `sheet_test.dart` makes its folder `build/shots/` itself
 - [ ] U-2 Marks: a drawn icon with the brand's colour for BAAC, Krungthai, KBank, SCB, Bangkok Bank, Krungsri, GSB, ttb, GHB, LINE BK, TrueMoney, PaoTang, ShopeePay and KTC. Each is checked against the official one, and readable at 24 as well as 64. Brand colours live in `lib/theme/tokens.dart`
 - [ ] U-3 A wallet knows its brand: a new column (schema 19) and backup field, old backups still readable. Wallets whose name is exactly a ready-made one get theirs by themselves. The brand can be changed or taken off, and without one the picture of the type is shown. Used wherever a wallet is shown, also on the jars of Home
 - [ ] U-4 Wallets tab: the total on top, then low rows grouped by type with icon, name and balance, at least seven on a phone. A credit card shows how much of its limit is used. Two columns on the tablet
