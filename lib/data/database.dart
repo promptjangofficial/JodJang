@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart';
 
 import '../money/entry_kind.dart';
@@ -434,7 +436,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -497,6 +499,36 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'UPDATE wallets SET brand = ? WHERE name IN (?, ?)',
             [brand.name, brand.title, brand.also ?? brand.title],
+          );
+        }
+      },
+      // No table changed, but there are more ready-made categories.
+      from19To20: (m, schema) async {
+        final old = await customSelect(
+          'SELECT name, position FROM categories WHERE deleted_at IS NULL',
+        ).get();
+        var position = old.fold(
+          -1,
+          (last, c) => math.max(last, c.read<int>('position')),
+        );
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final names = [for (final c in old) c.read<String?>('name')];
+        for (final c in newerSeedsBeside(names)) {
+          await customStatement(
+            'INSERT OR IGNORE INTO categories (id, seed_key, kind, icon, '
+            'position, hidden, tax, created_at, updated_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+              'seed-${c.key}',
+              c.key,
+              c.kind.name,
+              c.icon,
+              ++position,
+              c.hidden ? 1 : 0,
+              seedTax[c.key]?.name,
+              now,
+              now,
+            ],
           );
         }
       },

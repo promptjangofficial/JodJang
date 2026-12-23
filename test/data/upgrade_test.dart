@@ -55,6 +55,38 @@ void main() {
     expect(budget.left, const Money(8750));
   });
 
+  test('version 19 gets more ready-made categories, after its own', () async {
+    final old = await verifier.schemaAt(19);
+    for (final (i, (id, name, gone)) in [
+      ('seed-food', null, null),
+      ('mine', ' หวย ', null),
+      ('also', 'SNACKS', null),
+      ('gone', 'Taxi', 5),
+    ].indexed) {
+      old.rawDatabase.execute(
+        'INSERT INTO categories (id, name, kind, icon, position, created_at, '
+        "updated_at, deleted_at) VALUES (?, ?, 'expense', 'food', ?, 1, 1, ?)",
+        [id, name, i, gone],
+      );
+    }
+    final db = AppDatabase(old.newConnection());
+    addTearDown(db.close);
+    final all = await Ledger(db).watchCategories().first;
+    final ids = [for (final c in all) c.id];
+    expect(ids.take(4), ['seed-food', 'mine', 'also', 'seed-delivery']);
+    // What the user has made already is not there twice.
+    expect(ids, isNot(contains('seed-lottery')));
+    expect(ids, isNot(contains('seed-snacks')));
+    expect(ids, contains('seed-taxi'));
+    CategoryRow the(String key) => all.firstWhere((c) => c.seedKey == key);
+    expect(the('rent').hidden, isFalse);
+    expect(the('merit').hidden, isTrue);
+    expect(the('merit').tax, isNull);
+    expect(the('overtime').tax, TaxKind.salary);
+    expect(the('rent').createdAt.year, DateTime.now().year);
+    expect({for (final c in all) c.position}, hasLength(all.length));
+  });
+
   test('wallets from version 18 get the icon their name stands for', () async {
     final old = await verifier.schemaAt(18);
     for (final (i, name) in ['BAAC', 'NEXT', 'baac trip', 'ttb'].indexed) {

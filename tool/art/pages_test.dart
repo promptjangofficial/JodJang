@@ -19,6 +19,7 @@ import 'package:jodjang/features/wallets/wallet_editor.dart';
 import 'package:jodjang/l10n/gen/strings.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
+import 'package:jodjang/ui/card.dart';
 
 import '../../test/app_test.dart' as app;
 
@@ -120,6 +121,8 @@ void main() {
       await back();
       await tester.tap(find.bySemanticsLabel(s.tabCategories).first);
       await shoot('categories');
+      await tester.drag(find.byType(FlatCard).first, const Offset(0, -1400));
+      await shoot('categories-end');
       showCategoryEditor(context, kind: EntryKind.expense);
       await shoot('new-category');
       await tester.drag(find.text(s.icon), const Offset(0, -500));

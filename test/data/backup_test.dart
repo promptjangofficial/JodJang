@@ -9,6 +9,7 @@ import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/installment.dart';
 import 'package:jodjang/data/ledger.dart';
+import 'package:jodjang/data/seed.dart';
 import 'package:jodjang/data/slip_reference.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
@@ -230,6 +231,30 @@ void main() {
       expect(await brand(), WalletBrand.baac);
     });
 
+    test(
+      'old files get the newer categories, new ones only their own',
+      () async {
+        final ledger = Ledger(db);
+        await ledger.mergeCategory('seed-delivery', null);
+        Future<Set<String>> ids() async => {
+          for (final c in await ledger.watchCategories().first) c.id,
+        };
+        final data = (await Backup.write(db)).data;
+        await Backup.read(data).restoreTo(db);
+        expect(await ids(), isNot(contains('seed-delivery')));
+        expect(await ids(), contains('seed-rent'));
+
+        final newer = {for (final c in newerSeeds) 'seed-${c.key}'};
+        final old = jsonDecode(utf8.decode(data)) as Map<String, Object?>
+          ..['version'] = 18;
+        (old['categories']! as List).removeWhere(
+          (c) => newer.contains((c as Map)['id']),
+        );
+        await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
+        expect(await ids(), containsAll(newer));
+      },
+    );
+
     test('from before pictures there are none', () async {
       final id = await entry(['a.webp']);
       final file =
@@ -427,6 +452,9 @@ void main() {
         'bonus': TaxKind.salary,
         'freelance': TaxKind.work,
         'business': TaxKind.business,
+        'overtime': TaxKind.salary,
+        'dividends': TaxKind.dividends,
+        'rental': TaxKind.rent,
       },
     );
   });

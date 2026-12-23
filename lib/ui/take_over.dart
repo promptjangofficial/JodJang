@@ -49,11 +49,6 @@ class TakeOver extends StatelessWidget {
               Text(question, style: body),
               const SizedBox(height: Space.m),
               Wrap(spacing: Space.s, runSpacing: Space.s, children: choices),
-              for (final (i, note) in notes.indexed)
-                Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? Space.m : Space.s),
-                  child: Text(note, style: body),
-                ),
               if (onHide != null) ...[
                 const SizedBox(height: Space.l),
                 Text(s.hideInstead, style: context.type.bodySmall),
@@ -73,6 +68,15 @@ class TakeOver extends StatelessWidget {
             ],
           ),
         ),
+        // Always in sight, however many choices there are.
+        for (final note in notes)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(note, style: body),
+            ),
+          ),
         SaveBar(label: s.moveAndRemove, onSave: onMove),
       ],
     );

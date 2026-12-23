@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 
@@ -74,8 +75,9 @@ class Backup {
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
   /// 11 things the user owns, 12 goals, 13 what counts for tax,
   /// 14 what the user said about themselves for it, 15 pictures,
-  /// 16 slips that wait, 18 the bank or app of a wallet.
-  static const _version = 18;
+  /// 16 slips that wait, 18 the bank or app of a wallet, 19 the ready-made
+  /// categories of [newerSeeds].
+  static const _version = 19;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -363,6 +365,21 @@ class Backup {
         for (final item in file[name]! as List<Object?>)
           read(item! as Map<String, Object?>),
       ];
+      final categories = list(
+        'categories',
+        (m) => CategoryRow(
+          id: m['id']! as String,
+          name: m['name'] as String?,
+          seedKey: m['seedKey'] as String?,
+          kind: EntryKind.values.byName(m['kind']! as String),
+          icon: m['icon']! as String,
+          position: m['position']! as int,
+          hidden: m['hidden']! as bool,
+          tax: version < 13 ? seedTax[m['seedKey']] : _taxKind(m['tax']),
+          createdAt: _time(m['createdAt']),
+          updatedAt: _time(m['updatedAt']),
+        ),
+      );
       return Backup._(
         list(
           'wallets',
@@ -385,21 +402,7 @@ class Backup {
             updatedAt: _time(m['updatedAt']),
           ),
         ),
-        list(
-          'categories',
-          (m) => CategoryRow(
-            id: m['id']! as String,
-            name: m['name'] as String?,
-            seedKey: m['seedKey'] as String?,
-            kind: EntryKind.values.byName(m['kind']! as String),
-            icon: m['icon']! as String,
-            position: m['position']! as int,
-            hidden: m['hidden']! as bool,
-            tax: version < 13 ? seedTax[m['seedKey']] : _taxKind(m['tax']),
-            createdAt: _time(m['createdAt']),
-            updatedAt: _time(m['updatedAt']),
-          ),
-        ),
+        version < 19 ? _withNewer(categories) : categories,
         list(
           'entries',
           (m) => EntryRow(
@@ -625,6 +628,31 @@ class Backup {
       throw const FormatException('terms that do not end where these begin');
     }
     return jsonEncode([for (final e in eras) e.toJson()]);
+  }
+
+  /// A file from before the newer ready-made categories cannot say that the
+  /// user deleted them, so they come with it, as they do with an upgrade.
+  static List<CategoryRow> _withNewer(List<CategoryRow> old) {
+    final now = DateTime.now();
+    final last = old.fold(-1, (last, c) => math.max(last, c.position));
+    final ids = {for (final c in old) c.id};
+    final newer = newerSeedsBeside([for (final c in old) c.name])
+        .where((c) => !ids.contains('seed-${c.key}'));
+    return [
+      ...old,
+      for (final (i, c) in newer.indexed)
+        CategoryRow(
+          id: 'seed-${c.key}',
+          seedKey: c.key,
+          kind: c.kind,
+          icon: c.icon,
+          position: last + 1 + i,
+          hidden: c.hidden,
+          tax: seedTax[c.key],
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
   }
 
   static WalletBrand? _brand(Object? name) =>

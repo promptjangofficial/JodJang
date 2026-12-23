@@ -51,6 +51,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-21 | Versions are released on GitHub as one APK for all ARM devices, always called `JodJang.apk`, so the link in the README gets the newest one. Betas are not marked as pre-releases, because GitHub's link to the latest version leaves those out. Google Play and the App Store come later. |
 | 2026-12-23 | The jars stay on Home, where the parrot brings the coins, and leave the Wallets place: there every wallet looked the same. They carry the icon of the bank or app. |
 | 2026-12-23 | The icons of banks and apps are drawn in our own flat shapes with the brand's colour, like every other picture, no image files. They stay the trademarks of their owners, which the licenses page says. The rules of Google Play are looked up before S-5. |
+| 2026-12-23 | New ready-made categories: only the common ones are shown, the others start hidden, so the entry form stays short. Merit and insurance count for no tax by themselves: donations only count through e-Donation, and insurance is of several kinds. |
 
 ## Phase 0: Foundation
 
@@ -176,7 +177,7 @@ What is weak now, seen at phone size with sample data:
 - [~] U-6 New wallet: first a grid of banks and apps by icon, then name and amount. The same grid in the first setup. Checked on the phone, tablet check left
 - [~] U-7 Category icons: redraw the weak ones, the same round patch everywhere, and white parts that stay visible in both themes. Keys never change. Phone and tablet check left
 - [~] U-8 About 40 more icons, offered in groups: food, travel, home, health, fun, family, money, work. Such as delivery, dessert, bus, parking, water, internet, clothes, dentist, insurance, temple, lottery, wedding. Phone and tablet check left
-- [ ] U-9 More ready-made categories. Expense: delivery, snacks, taxi, vehicle care, rent, water and internet, household things, clothes, medicine, insurance, sport, children, merit and donations, social events, lottery. Income: money from family, overtime, dividends, rent, state support, cashback. Added after the ones already there, also for people who have the app. One whose name is already used is skipped, and one the user deleted never comes back. What each counts as for tax is checked against [docs/thai-tax-rules.md](docs/thai-tax-rules.md)
+- [~] U-9 More ready-made categories. Expense: delivery, snacks, taxi, vehicle care, rent, water and internet, household things, clothes, medicine, insurance, sport, children, merit and donations, social events, lottery. Income: money from family, overtime, dividends, rent, state support, cashback. Added after the ones already there, also for people who have the app. One whose name is already used is skipped, and one the user deleted never comes back. What each counts as for tax is checked against [docs/thai-tax-rules.md](docs/thai-tax-rules.md). Five expenses and two incomes are shown, the rest start hidden. Phone and tablet check left
 - [ ] U-10 Categories can be dragged into another order, so the ones used most stay first in the entry form
 - [ ] U-11 A look over every other page for spacing, sizes, cut-off tabs, contrast of cards and buttons, empty pages and long Thai words. The list of findings goes here first, then they are fixed one page at a time
 
