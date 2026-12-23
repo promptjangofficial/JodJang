@@ -102,12 +102,21 @@ class _TypeCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     Strings.of(context).walletTypeName(type),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: context.type.bodySmall,
                   ),
                 ),
-                Amount(
-                  wallets.fold(Money.zero, (sum, w) => sum + w.balance),
-                  style: context.type.bodySmall,
+                const SizedBox(width: Space.m),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Amount(
+                      wallets.fold(Money.zero, (sum, w) => sum + w.balance),
+                      style: context.type.bodySmall,
+                    ),
+                  ),
                 ),
               ],
             ),

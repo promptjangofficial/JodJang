@@ -284,7 +284,8 @@ class _ParrotLayerState extends State<ParrotLayer>
     final at = switch (perch.widget.side) {
       PerchSide.top => Offset(rect.left + rect.width * spot.along, rect.top),
       PerchSide.right => Offset(
-        rect.right,
+        // A little inside, so it stays off the words of the page beside it.
+        rect.right - 8,
         rect.top + rect.height * spot.along,
       ),
     };

@@ -195,7 +195,12 @@ class BillsCard extends ConsumerWidget {
                     style: PressStyle.marks,
                     radius: Corner.s,
                     child: AmountRow(
-                      mark: const Art('credit', size: 42, tinted: true),
+                      beforeButton: true,
+                      mark: Art(
+                        walletPicture(card.row),
+                        size: 42,
+                        tinted: true,
+                      ),
                       title: s.wallet(card.row),
                       detail: s.shortDate(bill.due),
                       amount: Amount(bill.left),

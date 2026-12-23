@@ -30,6 +30,8 @@ enum WalletBrand {
   final String? also;
 
   /// The one a wallet called [name] must be, from before wallets had one.
-  static WalletBrand? named(String? name) =>
-      values.where((b) => b.title == name || b.also == name).firstOrNull;
+  /// Null for the ready-made cash wallet, which has no name of its own.
+  static WalletBrand? named(String? name) => name == null
+      ? null
+      : values.where((b) => b.title == name || b.also == name).firstOrNull;
 }

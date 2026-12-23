@@ -636,7 +636,7 @@ class Backup {
     final now = DateTime.now();
     final last = old.fold(-1, (last, c) => math.max(last, c.position));
     final ids = {for (final c in old) c.id};
-    final newer = newerSeedsBeside([for (final c in old) c.name])
+    final newer = newerSeedsBeside([for (final c in old) (c.kind, c.name)])
         .where((c) => !ids.contains('seed-${c.key}'));
     return [
       ...old,

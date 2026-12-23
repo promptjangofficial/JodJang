@@ -24,7 +24,8 @@ class PictureGrid extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: math.max(0, edge - _gap)),
     child: LayoutBuilder(
       builder: (context, box) {
-        final width = box.maxWidth / math.max(4, box.maxWidth ~/ 92);
+        // A hair less, or rounding could push the last one off its line.
+        final width = box.maxWidth / math.max(4, box.maxWidth ~/ 92) - 0.01;
         return Wrap(
           children: [
             for (final child in children)

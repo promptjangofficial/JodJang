@@ -505,15 +505,22 @@ class AppDatabase extends _$AppDatabase {
       // No table changed, but there are more ready-made categories.
       from19To20: (m, schema) async {
         final old = await customSelect(
-          'SELECT name, position FROM categories WHERE deleted_at IS NULL',
+          'SELECT kind, name, position FROM categories '
+          'WHERE deleted_at IS NULL',
         ).get();
         var position = old.fold(
           -1,
           (last, c) => math.max(last, c.read<int>('position')),
         );
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final names = [for (final c in old) c.read<String?>('name')];
-        for (final c in newerSeedsBeside(names)) {
+        final used = [
+          for (final c in old)
+            (
+              EntryKind.values.byName(c.read<String>('kind')),
+              c.read<String?>('name'),
+            ),
+        ];
+        for (final c in newerSeedsBeside(used)) {
           await customStatement(
             'INSERT OR IGNORE INTO categories (id, seed_key, kind, icon, '
             'position, hidden, tax, created_at, updated_at) '

@@ -47,7 +47,7 @@ class ChoiceTile extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (picture case final picture?)
-                Art(picture, size: 24)
+                Art(picture, size: 28, tinted: true)
               else if (icon case final icon?)
                 Icon(icon, size: 18, color: ink),
               if ((picture != null || icon != null) && label.isNotEmpty)

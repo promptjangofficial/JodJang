@@ -57,6 +57,9 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
   late bool _picking = widget.wallet == null;
   bool _picked = false;
 
+  /// Whether the user said what type it is. A bank picked later keeps it.
+  late bool _typeSaid = widget.wallet != null;
+
   void _pick(WalletType type, [WalletBrand? brand]) => setState(() {
     // A name the user typed stays.
     final name = _name.text.trim();
@@ -64,7 +67,8 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
       _name.text = brand?.title ?? '';
     }
     // An account of a bank can also be a card or savings.
-    if (widget.wallet == null || brand == null) _type = type;
+    if (!_typeSaid || brand == null) _type = type;
+    if (brand == null) _typeSaid = true;
     _brand = brand;
     _picking = false;
     _picked = true;
@@ -294,7 +298,10 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                             picture: walletTypePicture(type),
                             label: s.walletTypeName(type),
                             selected: type == _type,
-                            onTap: () => setState(() => _type = type),
+                            onTap: () => setState(() {
+                              _type = type;
+                              _typeSaid = true;
+                            }),
                           ),
                       ],
                     ),

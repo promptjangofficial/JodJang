@@ -84,7 +84,8 @@ class _ArrangeCategoriesState extends ConsumerState<ArrangeCategories> {
     try {
       await ref.read(ledgerProvider).arrangeCategories(widget.kind, ids);
     } on Object {
-      if (mounted) setState(() => _order = null);
+      // Not when it was dragged again meanwhile.
+      if (mounted && identical(_order, ids)) setState(() => _order = null);
       showToast(failed);
     }
   }

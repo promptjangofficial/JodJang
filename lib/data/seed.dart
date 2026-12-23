@@ -215,7 +215,8 @@ const seedTax = {
   'rental': TaxKind.rent,
 };
 
-/// Those of [newerSeeds] to add for someone who has categories called [names].
+/// Those of [newerSeeds] to add for someone who has the categories [old].
+/// The same name may be there as spending and as income.
 Iterable<
   ({
     EntryKind kind,
@@ -225,15 +226,16 @@ Iterable<
     (String, String) names,
   })
 >
-newerSeedsBeside(Iterable<String?> names) {
+newerSeedsBeside(Iterable<(EntryKind, String?)> old) {
   String plain(String name) => name.trim().toLowerCase();
   final used = {
-    for (final name in names)
-      if (name != null) plain(name),
+    for (final (kind, name) in old)
+      if (name != null) (kind, plain(name)),
   };
   return newerSeeds.where(
     (c) =>
-        !used.contains(plain(c.names.$1)) && !used.contains(plain(c.names.$2)),
+        !used.contains((c.kind, plain(c.names.$1))) &&
+        !used.contains((c.kind, plain(c.names.$2))),
   );
 }
 

@@ -201,6 +201,7 @@ class DueCard extends ConsumerWidget {
             hold: (child) => _RepeatHold(repeat: r, child: child),
             onOpen: () => _open(context, r),
             row: AmountRow(
+              beforeButton: true,
               mark: Art(repeatPicture(r), size: 42, tinted: true),
               title: s.repeatTitle(r),
               detail: '${s.dayName(r.next, today)}, ${s.repeatWallets(r)}',
@@ -220,6 +221,7 @@ class DueCard extends ConsumerWidget {
               hold: (child) => PlanHold(plan: p, child: child),
               onOpen: () => showPlan(context, p.id),
               row: AmountRow(
+                beforeButton: true,
                 mark: Art(planPicture(p), size: 42, tinted: true),
                 title: s.planPiece(p.row.name, piece.number, p.count),
                 detail:

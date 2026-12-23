@@ -45,8 +45,20 @@ Future<T?> showPanel<T>(
                       removeRight: true,
                       removeBottom: true,
                     ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Corner.l),
+                // It has the colour of the page, so without a line around it
+                // nobody sees where it ends.
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Corner.l),
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Corner.l),
+                    border: Border.all(
+                      color: context.colors.border,
+                      width: 1.5,
+                    ),
+                  ),
                   child: PanelToasts(child: Scaffold(body: inside)),
                 ),
               ),

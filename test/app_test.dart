@@ -49,14 +49,17 @@ import 'package:jodjang/features/tax/tax_profile_editor.dart';
 import 'package:jodjang/features/tax/tax_tag.dart';
 import 'package:jodjang/features/wallets/manage_wallet.dart';
 import 'package:jodjang/features/worth/worth.dart';
+import 'package:jodjang/l10n/gen/strings.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
 import 'package:jodjang/preview.dart';
 import 'package:jodjang/state/providers.dart';
+import 'package:jodjang/theme/app_theme.dart';
 import 'package:jodjang/theme/tokens.dart';
 import 'package:jodjang/ui/card.dart';
 import 'package:jodjang/ui/chip.dart';
 import 'package:jodjang/ui/switch_card.dart';
+import 'package:jodjang/ui/take_over.dart';
 
 const phone = Size(393, 852);
 const tablet = Size(1152, 720);
@@ -1612,6 +1615,60 @@ void main() {
     now = await row();
     expect(now.brand, isNull);
     expect(now.type, WalletType.savings);
+  });
+
+  testWidgets('a new card stays a card when it gets the icon of a bank', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Add wallet'));
+    // Without a word about the type, it is what the bank or app usually is.
+    await tap(tester, find.text('KBank'));
+    await tap(tester, find.text('Change icon'));
+    await tap(tester, find.text('TrueMoney'));
+    await tap(tester, find.text('Credit card'));
+    await tap(tester, find.text('Change icon'));
+    await tap(tester, find.text('SCB'));
+    await tester.enterText(find.byType(TextField).at(1), '10000');
+    await tap(tester, find.text('Save'));
+    final card = (await read(
+      tester,
+      ledger.watchWallets().first,
+    )).firstWhere((w) => w.row.brand == WalletBrand.scb);
+    expect(card.row.name, 'SCB');
+    expect(card.row.type, WalletType.credit);
+    expect(card.balance, const Money.baht(-10000));
+  });
+
+  testWidgets('deleting a wallet leaves room to choose with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(AppColors.light),
+        localizationsDelegates: Strings.localizationsDelegates,
+        home: Scaffold(
+          body: TakeOver(
+            title: 'Delete',
+            question: 'Where to?',
+            choices: [ChoiceTile(label: 'Cash', onTap: () {})],
+            notes: ['A long note. ' * 12, 'Another one. ' * 12],
+            hide: 'Hide',
+            onHide: () {},
+            onMove: () {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(ListView)).height, greaterThan(100));
   });
 
   testWidgets('a new entry starts with the wallet whose page it is', (

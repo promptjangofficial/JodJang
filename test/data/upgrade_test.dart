@@ -69,11 +69,17 @@ void main() {
         [id, name, i, gone],
       );
     }
+    old.rawDatabase.execute(
+      'INSERT INTO categories (id, name, kind, icon, position, created_at, '
+      "updated_at) VALUES ('let', 'Rent', 'income', 'food', 4, 1, 1)",
+    );
     final db = AppDatabase(old.newConnection());
     addTearDown(db.close);
     final all = await Ledger(db).watchCategories().first;
     final ids = [for (final c in all) c.id];
-    expect(ids.take(4), ['seed-food', 'mine', 'also', 'seed-delivery']);
+    expect(ids.take(5), ['seed-food', 'mine', 'also', 'let', 'seed-delivery']);
+    // Rent that comes in is not the rent that is paid.
+    expect(ids, contains('seed-rent'));
     // What the user has made already is not there twice.
     expect(ids, isNot(contains('seed-lottery')));
     expect(ids, isNot(contains('seed-snacks')));

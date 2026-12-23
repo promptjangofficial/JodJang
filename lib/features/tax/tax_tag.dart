@@ -44,7 +44,7 @@ class TaxButton extends StatelessWidget {
         onTap: onTap,
         child: const SizedBox.square(
           dimension: 44,
-          child: Center(child: Art('tax', size: 24)),
+          child: Center(child: Art('tax', size: 30, tinted: true)),
         ),
       ),
     );

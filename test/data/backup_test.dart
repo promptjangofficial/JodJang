@@ -229,6 +229,12 @@ void main() {
       }
       await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
       expect(await brand(), WalletBrand.baac);
+      // The ready-made cash wallet has no name, and is no bank.
+      final cash = (await ledger.watchWallets().first).firstWhere(
+        (w) => w.id == seedWallet,
+      );
+      expect(cash.row.name, isNull);
+      expect(cash.row.brand, isNull);
     });
 
     test(
@@ -252,6 +258,17 @@ void main() {
         );
         await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
         expect(await ids(), containsAll(newer));
+
+        // The same name as income is something else.
+        (old['categories']! as List).add({
+          ...(old['categories']! as List).first as Map,
+          'id': 'mine',
+          'seedKey': null,
+          'name': 'Rent',
+          'kind': 'income',
+        });
+        await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
+        expect(await ids(), containsAll({'mine', 'seed-rent'}));
       },
     );
 

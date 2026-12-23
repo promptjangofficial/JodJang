@@ -39,46 +39,58 @@ class TakeOver extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final body = context.type.bodyMedium;
-    return Column(
-      children: [
-        PanelHeader(title: title, onClose: () => Navigator.pop(context)),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(Space.m),
-            children: [
-              Text(question, style: body),
-              const SizedBox(height: Space.m),
-              Wrap(spacing: Space.s, runSpacing: Space.s, children: choices),
-              if (onHide != null) ...[
-                const SizedBox(height: Space.l),
-                Text(s.hideInstead, style: context.type.bodySmall),
-                const SizedBox(height: Space.s),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ChoiceTile(
-                    icon: Icons.visibility_off_outlined,
-                    label: hide,
-                    onTap: () {
-                      Navigator.pop(context);
-                      onHide!();
-                    },
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          PanelHeader(title: title, onClose: () => Navigator.pop(context)),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(Space.m),
+              children: [
+                Text(question, style: body),
+                const SizedBox(height: Space.m),
+                Wrap(spacing: Space.s, runSpacing: Space.s, children: choices),
+                if (onHide != null) ...[
+                  const SizedBox(height: Space.l),
+                  Text(s.hideInstead, style: context.type.bodySmall),
+                  const SizedBox(height: Space.s),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ChoiceTile(
+                      icon: Icons.visibility_off_outlined,
+                      label: hide,
+                      onTap: () {
+                        Navigator.pop(context);
+                        onHide!();
+                      },
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
-        ),
-        // Always in sight, however many choices there are.
-        for (final note in notes)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: Text(note, style: body),
             ),
           ),
-        SaveBar(label: s.moveAndRemove, onSave: onMove),
-      ],
+          // Always in sight, however many choices there are.
+          // Large text scrolls, so that the choices keep their room.
+          if (notes.isNotEmpty)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.3),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: Space.m),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final note in notes)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Space.s),
+                        child: Text(note, style: body),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          SaveBar(label: s.moveAndRemove, onSave: onMove),
+        ],
+      ),
     );
   }
 }
