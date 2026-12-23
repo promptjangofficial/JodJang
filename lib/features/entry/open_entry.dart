@@ -47,12 +47,14 @@ void showEntryPanel(
   BuildContext context, {
   EntryKind kind = EntryKind.expense,
   Entry? entry,
+  String? wallet,
 }) {
   showPanel<void>(
     context,
     (context) => EntryForm(
       kind: kind,
       entry: entry,
+      wallet: wallet,
       onClose: () => Navigator.pop(context),
       onDone: () => Navigator.pop(context),
     ),

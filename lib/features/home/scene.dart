@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../art/jar.dart';
 import '../../art/landscape.dart';
 import '../../art/parrot_stage.dart';
-import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
 import '../../state/providers.dart';
@@ -305,7 +304,7 @@ class _Shelf extends ConsumerWidget {
                             width: jar,
                             level: w.balance.satang / most,
                             lid: jarLids[i % jarLids.length],
-                            picture: walletPicture(w.row.type),
+                            picture: walletPicture(w.row),
                             glass: ref.watch(dayPartProvider).colors.glass,
                           ),
                           name: Text(
@@ -371,16 +370,3 @@ class _NewJar extends StatelessWidget {
 void openWallet(BuildContext context, String id) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => WalletPage(id: id)));
-
-/// How full a wallet's jar is next to the fullest one, and its lid.
-({double level, Color lid}) jarOf(Wallet wallet, List<Wallet> wallets) {
-  final most = wallets.fold(
-    1,
-    (most, w) => w.balance.satang > most ? w.balance.satang : most,
-  );
-  final i = wallets.indexWhere((w) => w.id == wallet.id);
-  return (
-    level: i < 0 ? 0 : wallet.balance.satang / most,
-    lid: i < 0 ? Dye.slate : jarLids[i % jarLids.length],
-  );
-}

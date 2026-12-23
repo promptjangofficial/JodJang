@@ -50,6 +50,7 @@ class EntryForm extends ConsumerStatefulWidget {
     this.bill,
     this.goal,
     this.slip,
+    this.wallet,
     this.title,
     this.actions = const [],
     this.onClose,
@@ -76,6 +77,9 @@ class EntryForm extends ConsumerStatefulWidget {
 
   /// The slip to write down. Its picture goes with the entry.
   final SlipRow? slip;
+
+  /// The wallet a new entry starts with, instead of the one used last.
+  final String? wallet;
 
   /// Instead of the usual one.
   final String? title;
@@ -173,7 +177,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final e = widget.entry;
     _kind = e?.row.kind ?? widget.kind;
     _amount = e == null ? const AmountInput() : AmountInput.of(e.amount);
-    _wallet = e?.row.walletId;
+    _wallet = e?.row.walletId ?? widget.wallet;
     _toWallet = e?.row.toWalletId;
     _category = e?.row.categoryId;
     if (e != null) {

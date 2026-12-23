@@ -701,5 +701,11 @@
   "slipTwiceTitle": "จดซ้ำอีกครั้งไหม",
   "slipTwiceSave": "จดซ้ำ",
   "slipWallet": "เช็กกระเป๋าให้ถูก ครั้งหน้าจะเลือกให้เอง",
-  "slipFee": "รวมค่าธรรมเนียม {amount}"
+  "slipFee": "รวมค่าธรรมเนียม {amount}",
+  "brandsTitle": "ธนาคารและแอป",
+  "otherWallets": "อื่นๆ",
+  "changeIcon": "เปลี่ยนไอคอน",
+  "cameIn": "เข้าเดือนนี้",
+  "wentOut": "ออกเดือนนี้",
+  "creditUsed": "ใช้ไป {amount} จาก {limit}"
 }

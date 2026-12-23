@@ -257,7 +257,7 @@ class _GoalEditorState extends ConsumerState<GoalEditor> {
                   ),
                   for (final w in wallets)
                     ChoiceTile(
-                      picture: walletPicture(w.row.type),
+                      picture: walletPicture(w.row),
                       label: s.wallet(w.row),
                       selected: w.id == chosen?.id,
                       onTap: () => setState(() => _wallet = w.id),

@@ -8,6 +8,7 @@ import 'rhythm.dart';
 import 'schema_versions.dart';
 import 'seed.dart';
 import 'tax_kind.dart';
+import 'wallet_brand.dart';
 import 'wallet_type.dart';
 
 part 'database.g.dart';
@@ -31,6 +32,9 @@ class Wallets extends Table with Record {
   /// Which ready-made wallet this is, for its translated name.
   TextColumn get seedKey => text().nullable()();
   TextColumn get type => textEnum<WalletType>()();
+
+  /// The bank or app it belongs to, for its icon.
+  TextColumn get brand => textEnum<WalletBrand>().nullable()();
 
   /// What was in it before the first entry, in satang. Negative when owed.
   IntColumn get opening => integer().withDefault(const Constant(0))();
@@ -430,7 +434,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -487,6 +491,15 @@ class AppDatabase extends _$AppDatabase {
       from16To17: (m, schema) => m.createTable(schema.slips),
       from17To18: (m, schema) =>
           m.addColumn(schema.attachments, schema.attachments.reference),
+      from18To19: (m, schema) async {
+        await m.addColumn(schema.wallets, schema.wallets.brand);
+        for (final brand in WalletBrand.values) {
+          await customStatement(
+            'UPDATE wallets SET brand = ? WHERE name IN (?, ?)',
+            [brand.name, brand.title, brand.also ?? brand.title],
+          );
+        }
+      },
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

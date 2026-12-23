@@ -282,23 +282,12 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ];
       case Place.wallets:
         final all = ref.watch(allWalletsProvider).value ?? const <Wallet>[];
-        final types = [
-          for (final t in WalletType.values)
-            if (all.any((w) => w.row.type == t && !w.row.hidden)) t,
-        ];
         final hidden = all.any((w) => w.row.hidden);
         return [
           PlaceTab(
             label: s.wallets,
-            subs: [
-              s.tabAll,
-              for (final t in types) s.walletTypeName(t),
-              if (hidden) s.hiddenWallets,
-            ],
-            builder: (i) => WalletsTab(
-              type: i == 0 || i > types.length ? null : types[i - 1],
-              hidden: i > types.length,
-            ),
+            subs: hidden ? [s.tabAll, s.hiddenWallets] : const [],
+            builder: (i) => WalletsTab(hidden: i == 1),
           ),
           PlaceTab(
             label: s.tabCategories,

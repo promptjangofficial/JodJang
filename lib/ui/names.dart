@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../art/marks.dart';
 import '../data/database.dart';
 import '../data/day.dart';
 import '../data/ledger.dart';
@@ -262,8 +263,14 @@ extension Names on Strings {
       NumberFormat.percentPattern(localeName).format(share);
 }
 
+/// The mark of a wallet's bank or app, or else the picture of its type.
+String walletPicture(WalletRow w) => switch (w.brand) {
+  final brand? => markOf(brand),
+  null => walletTypePicture(w.type),
+};
+
 /// Pictures from `lib/art/pictures.dart`.
-String walletPicture(WalletType type) => switch (type) {
+String walletTypePicture(WalletType type) => switch (type) {
   WalletType.cash => 'cash',
   WalletType.bank => 'bank',
   WalletType.eWallet => 'eWallet',

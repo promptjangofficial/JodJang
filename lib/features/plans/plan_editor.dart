@@ -371,7 +371,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                       children: [
                         for (final w in receivers)
                           ChoiceTile(
-                            picture: walletPicture(w.row.type),
+                            picture: walletPicture(w.row),
                             label: s.wallet(w.row),
                             selected: !_receivedNone && w.id == receivedInto,
                             onTap: () => setState(() {
@@ -406,7 +406,7 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
                         for (final w in wallets)
                           if (!w.row.hidden)
                             ChoiceTile(
-                              picture: walletPicture(w.row.type),
+                              picture: walletPicture(w.row),
                               label: s.wallet(w.row),
                               selected: !_downBefore && w.id == downFrom,
                               onTap: () => setState(() {

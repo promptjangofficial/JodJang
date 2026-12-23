@@ -101,7 +101,7 @@ class HistoryTab extends ConsumerWidget {
               children: [
                 if (wallet != null)
                   ChoiceTile(
-                    picture: walletPicture(wallet.row.type),
+                    picture: walletPicture(wallet.row),
                     label: s.wallet(wallet.row),
                     selected: true,
                     onTap: () => _showFilter(context, kind, range),
@@ -224,7 +224,7 @@ class _FilterPanel extends ConsumerWidget {
                 ),
                 for (final w in wallets)
                   ChoiceTile(
-                    picture: walletPicture(w.row.type),
+                    picture: walletPicture(w.row),
                     label: s.wallet(w.row),
                     selected: w.id == choice.wallet?.id,
                     onTap: () => change.setWallet(w.id),

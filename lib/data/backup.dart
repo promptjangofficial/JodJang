@@ -16,6 +16,7 @@ import 'seed.dart';
 import 'tax.dart';
 import 'tax_kind.dart';
 import 'tax_profile.dart';
+import 'wallet_brand.dart';
 import 'wallet_type.dart';
 
 /// The file is not a backup, or something in it is missing or damaged.
@@ -73,8 +74,8 @@ class Backup {
   /// 8 loans and entries for debts, 9 the terms plans had before, 10 people,
   /// 11 things the user owns, 12 goals, 13 what counts for tax,
   /// 14 what the user said about themselves for it, 15 pictures,
-  /// 16 slips that wait.
-  static const _version = 17;
+  /// 16 slips that wait, 18 the bank or app of a wallet.
+  static const _version = 18;
 
   int get walletCount => _wallets.length;
   int get entryCount => _entries.length;
@@ -154,6 +155,7 @@ class Backup {
             'name': w.name,
             'seedKey': w.seedKey,
             'type': w.type.name,
+            'brand': w.brand?.name,
             'opening': w.opening,
             'position': w.position,
             'hidden': w.hidden,
@@ -369,6 +371,9 @@ class Backup {
             name: m['name'] as String?,
             seedKey: m['seedKey'] as String?,
             type: WalletType.values.byName(m['type']! as String),
+            brand: version < 18
+                ? WalletBrand.named(m['name'] as String?)
+                : _brand(m['brand']),
             opening: m['opening']! as int,
             position: m['position']! as int,
             hidden: m['hidden']! as bool,
@@ -621,6 +626,9 @@ class Backup {
     }
     return jsonEncode([for (final e in eras) e.toJson()]);
   }
+
+  static WalletBrand? _brand(Object? name) =>
+      name == null ? null : WalletBrand.values.byName(name as String);
 
   static TaxKind? _taxKind(Object? name) =>
       name == null ? null : TaxKind.values.byName(name as String);

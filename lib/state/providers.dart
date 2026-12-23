@@ -113,6 +113,14 @@ final totalsProvider = StreamProvider.autoDispose.family<Totals, DayRange>(
   (ref, range) => ref.watch(ledgerProvider).watchTotals(range),
 );
 
+/// What came into a wallet and left it this month.
+final flowProvider = StreamProvider.autoDispose
+    .family<({Money came, Money went}), String>(
+      (ref, id) => ref
+          .watch(ledgerProvider)
+          .watchFlow(id, Period.month.around(ref.watch(todayProvider))),
+    );
+
 /// All budgets and how much of them is used this month.
 final budgetsProvider = StreamProvider<List<Budget>>(
   (ref) => ref

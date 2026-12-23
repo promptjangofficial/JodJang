@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/marks.dart';
 import '../../art/parrot.dart';
 import '../../art/pictures.dart';
+import '../../data/wallet_brand.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
@@ -10,18 +12,17 @@ import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount_field.dart';
 import '../../ui/card.dart';
-import '../../ui/chip.dart';
 import '../../ui/effects.dart';
 import '../../ui/empty.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
 import '../../ui/panel.dart';
+import '../../ui/picture_grid.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/tabs.dart';
 import '../../ui/toast.dart';
 import '../settings/settings.dart';
 import '../settings/settings_cards.dart';
-import '../wallets/wallet_editor.dart';
 
 /// One question of the setup.
 typedef _Step = ({
@@ -45,6 +46,12 @@ class SetupPage extends ConsumerStatefulWidget {
 }
 
 class _SetupPageState extends ConsumerState<SetupPage> {
+  /// Cards come later: what is on them is owed, which is another question.
+  static final _brands = [
+    for (final b in WalletBrand.values)
+      if (b.type != WalletType.credit) b,
+  ];
+
   int _step = 0;
   bool _saving = false;
 
@@ -52,12 +59,12 @@ class _SetupPageState extends ConsumerState<SetupPage> {
   bool _cash = true;
   final _cashAmount = TextEditingController();
 
-  /// Names of the others that were chosen.
-  final _chosen = <String>{};
+  /// The others that were chosen.
+  final _chosen = <WalletBrand>{};
 
   /// Kept when a wallet is taken off again, in case that was a slip.
   late final _amounts = {
-    for (final (name, _) in readyWallets) name: TextEditingController(),
+    for (final brand in _brands) brand: TextEditingController(),
   };
 
   @override
@@ -89,9 +96,14 @@ class _SetupPageState extends ConsumerState<SetupPage> {
         () => ledger.startWith(
           cash: _cash ? _read(_cashAmount) : null,
           wallets: [
-            for (final (name, type) in readyWallets)
-              if (_chosen.contains(name))
-                (name: name, type: type, opening: _read(_amounts[name]!)),
+            for (final brand in _brands)
+              if (_chosen.contains(brand))
+                (
+                  name: brand.title,
+                  type: brand.type,
+                  opening: _read(_amounts[brand]!),
+                  brand: brand,
+                ),
           ],
         ),
       );
@@ -126,25 +138,24 @@ class _SetupPageState extends ConsumerState<SetupPage> {
   ];
 
   List<Widget> _wallets(Strings s) => [
-    Wrap(
-      spacing: Space.s,
-      runSpacing: Space.s,
+    PictureGrid(
+      edge: 0,
       children: [
-        ChoiceTile(
-          picture: walletPicture(WalletType.cash),
+        PictureChoice(
+          picture: walletTypePicture(WalletType.cash),
           label: s.typeCash,
           selected: _cash,
           onTap: () => setState(() => _cash = !_cash),
         ),
-        for (final (name, type) in readyWallets)
-          ChoiceTile(
-            picture: walletPicture(type),
-            label: name,
-            selected: _chosen.contains(name),
+        for (final brand in _brands)
+          PictureChoice(
+            picture: markOf(brand),
+            label: brand.title,
+            selected: _chosen.contains(brand),
             onTap: () => setState(
-              () => _chosen.contains(name)
-                  ? _chosen.remove(name)
-                  : _chosen.add(name),
+              () => _chosen.contains(brand)
+                  ? _chosen.remove(brand)
+                  : _chosen.add(brand),
             ),
           ),
       ],
@@ -157,17 +168,17 @@ class _SetupPageState extends ConsumerState<SetupPage> {
             if (_cash)
               _AmountLine(
                 key: const ValueKey('cash'),
-                type: WalletType.cash,
+                picture: walletTypePicture(WalletType.cash),
                 name: s.typeCash,
                 amount: _cashAmount,
               ),
-            for (final (name, type) in readyWallets)
-              if (_chosen.contains(name))
+            for (final brand in _brands)
+              if (_chosen.contains(brand))
                 _AmountLine(
-                  key: ValueKey(name),
-                  type: type,
-                  name: name,
-                  amount: _amounts[name]!,
+                  key: ValueKey(brand),
+                  picture: markOf(brand),
+                  name: brand.title,
+                  amount: _amounts[brand]!,
                 ),
           ],
         ),
@@ -363,12 +374,12 @@ class _Head extends StatelessWidget {
 class _AmountLine extends StatelessWidget {
   const _AmountLine({
     super.key,
-    required this.type,
+    required this.picture,
     required this.name,
     required this.amount,
   });
 
-  final WalletType type;
+  final String picture;
   final String name;
   final TextEditingController amount;
 
@@ -379,7 +390,7 @@ class _AmountLine extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: Space.xs),
       child: Row(
         children: [
-          Art(walletPicture(type), size: 36, tinted: true),
+          Art(picture, size: 36, tinted: true),
           const SizedBox(width: 12),
           Expanded(
             flex: 2,

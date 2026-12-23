@@ -1,9 +1,13 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../art/marks.dart';
+import '../../art/pictures.dart';
 import '../../data/card_bill.dart';
 import '../../data/database.dart';
 import '../../data/ledger.dart';
+import '../../data/wallet_brand.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
 import '../../money/money.dart';
@@ -13,6 +17,7 @@ import '../../ui/amount_field.dart';
 import '../../ui/chip.dart';
 import '../../ui/names.dart';
 import '../../ui/panel.dart';
+import '../../ui/picture_grid.dart';
 import '../../ui/save_bar.dart';
 import '../../ui/toast.dart';
 import '../repeats/repeats.dart';
@@ -25,21 +30,6 @@ const walletNameLength = 40;
 void showWalletEditor(BuildContext context, {WalletRow? wallet}) {
   showPanel<void>(context, (_) => WalletEditor(wallet: wallet), maxHeight: 620);
 }
-
-/// Places many people in Thailand keep money. Choosing one fills in the form.
-const readyWallets = [
-  ('KBank', WalletType.bank),
-  ('NEXT', WalletType.bank),
-  ('BAAC', WalletType.bank),
-  ('TrueMoney', WalletType.eWallet),
-  ('SCB', WalletType.bank),
-  ('Bangkok Bank', WalletType.bank),
-  ('Krungsri', WalletType.bank),
-  ('GSB', WalletType.bank),
-  ('ttb', WalletType.bank),
-  ('LINE BK', WalletType.bank),
-  ('ShopeePay', WalletType.eWallet),
-];
 
 class WalletEditor extends ConsumerStatefulWidget {
   const WalletEditor({super.key, this.wallet});
@@ -60,6 +50,25 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
     },
   );
   late WalletType _type = widget.wallet?.type ?? WalletType.bank;
+  late WalletBrand? _brand = widget.wallet?.brand;
+
+  /// Whether the bank, app or type is being picked, which comes first for a
+  /// new wallet. The form follows.
+  late bool _picking = widget.wallet == null;
+  bool _picked = false;
+
+  void _pick(WalletType type, [WalletBrand? brand]) => setState(() {
+    // A name the user typed stays.
+    final name = _name.text.trim();
+    if (widget.wallet == null && (name.isEmpty || name == _brand?.title)) {
+      _name.text = brand?.title ?? '';
+    }
+    // An account of a bank can also be a card or savings.
+    if (widget.wallet == null || brand == null) _type = type;
+    _brand = brand;
+    _picking = false;
+    _picked = true;
+  });
 
   /// A starting balance can be below zero without the wallet being a card.
   late final bool _wasNegative = (widget.wallet?.opening ?? 0) < 0;
@@ -129,6 +138,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
         w.id,
         name: name.isEmpty ? null : name,
         type: _type,
+        brand: Value(_brand),
         opening: opening,
         terms: _terms,
       );
@@ -136,6 +146,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
       await ledger.addWallet(
         name: name,
         type: _type,
+        brand: _brand,
         opening: opening,
         terms: _terms,
       );
@@ -158,14 +169,70 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
     removeWallet(navigator.context, ledger, wallet);
   }
 
+  /// Banks, apps and everything else money can be in.
+  Widget _picker(Strings s) {
+    // Back to the form, once there is one.
+    final back = widget.wallet != null || _picked;
+    void close() =>
+        back ? setState(() => _picking = false) : Navigator.pop(context);
+    Widget title(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, Space.s),
+      child: Text(text, style: context.type.titleMedium),
+    );
+    final chosen = back && _brand == null ? _type : null;
+    return PopScope(
+      canPop: !back,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) close();
+      },
+      child: Column(
+        children: [
+          PanelHeader(
+            title: widget.wallet == null ? s.newWallet : s.changeIcon,
+            closeIcon: back ? Icons.arrow_back_rounded : Icons.close_rounded,
+            onClose: close,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: Space.l),
+              children: [
+                title(s.brandsTitle),
+                PictureGrid(
+                  children: [
+                    for (final brand in WalletBrand.values)
+                      PictureChoice(
+                        picture: markOf(brand),
+                        label: brand.title,
+                        selected: brand == _brand,
+                        onTap: () => _pick(brand.type, brand),
+                      ),
+                  ],
+                ),
+                title(s.otherWallets),
+                PictureGrid(
+                  children: [
+                    for (final type in WalletType.values)
+                      PictureChoice(
+                        picture: walletTypePicture(type),
+                        label: s.walletTypeName(type),
+                        selected: type == chosen,
+                        onTap: () => _pick(type),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final wallet = widget.wallet;
-    final used = {
-      for (final w in ref.watch(allWalletsProvider).value ?? const <Wallet>[])
-        w.row.name,
-    };
+    if (_picking) return _picker(s);
     final label = context.type.bodySmall;
     return Column(
       children: [
@@ -177,29 +244,31 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: Space.s),
             children: [
-              if (wallet == null) ...[
-                ChipLine(
-                  children: [
-                    for (final (name, type) in readyWallets)
-                      if (!used.contains(name))
-                        ChoiceTile(
-                          picture: walletPicture(type),
-                          label: name,
-                          selected: _name.text == name,
-                          onTap: () => setState(() {
-                            _name.text = name;
-                            _type = type;
-                          }),
-                        ),
-                  ],
-                ),
-                const SizedBox(height: Space.m),
-              ],
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.m),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Art(
+                          _brand == null
+                              ? walletTypePicture(_type)
+                              : markOf(_brand!),
+                          size: 56,
+                          tinted: true,
+                        ),
+                        const SizedBox(width: Space.m),
+                        Flexible(
+                          child: ChoiceTile(
+                            icon: Icons.grid_view_rounded,
+                            label: s.changeIcon,
+                            onTap: () => setState(() => _picking = true),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.m),
                     Text(s.walletName, style: label),
                     const SizedBox(height: Space.xs),
                     TextField(
@@ -222,7 +291,7 @@ class _WalletEditorState extends ConsumerState<WalletEditor> {
                       children: [
                         for (final type in WalletType.values)
                           ChoiceTile(
-                            picture: walletPicture(type),
+                            picture: walletTypePicture(type),
                             label: s.walletTypeName(type),
                             selected: type == _type,
                             onTap: () => setState(() => _type = type),

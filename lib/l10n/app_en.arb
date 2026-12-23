@@ -1691,5 +1691,21 @@
         "type": "String"
       }
     }
+  },
+  "brandsTitle": "Banks and apps",
+  "otherWallets": "Something else",
+  "changeIcon": "Change icon",
+  "cameIn": "Came in this month",
+  "wentOut": "Went out this month",
+  "creditUsed": "{amount} of {limit} used",
+  "@creditUsed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
   }
 }

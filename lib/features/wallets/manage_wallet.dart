@@ -30,7 +30,7 @@ class WalletHold extends ConsumerWidget {
     final hidden = wallet.row.hidden;
     return WheelHold(
       title: s.wallet(wallet.row),
-      picture: walletPicture(wallet.row.type),
+      picture: walletPicture(wallet.row),
       actions: [
         WheelAction(
           picture: 'edit',
@@ -187,7 +187,7 @@ class _MoveAndRemoveState extends ConsumerState<_MoveAndRemove> {
         for (final w in ref.watch(walletsProvider))
           if (w.id != wallet.id)
             ChoiceTile(
-              picture: walletPicture(w.row.type),
+              picture: walletPicture(w.row),
               label: s.wallet(w.row),
               selected: w.id == into?.id,
               onTap: () => _choose(w),

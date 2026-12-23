@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
 import 'drawing.dart';
+import 'marks.dart';
 
 /// What lies behind a picture.
 enum Tint { coral, yellow, sky, leaf }
@@ -607,7 +608,7 @@ final categoryPictures = [
 /// Every picture there is, for looking at them all.
 final allPictures = [..._pictures.keys];
 
-/// One of the pictures. Unknown names show the dots of "other".
+/// One of the pictures, or the mark of a bank or app. Unknown names show the dots of "other".
 class Art extends StatelessWidget {
   const Art(this.name, {super.key, this.size = 28, this.tinted = false});
 
@@ -619,6 +620,8 @@ class Art extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A mark is a tile already.
+    if (brandOf(name) case final brand?) return Mark(brand, size: size);
     final key = _pictures.containsKey(name) ? name : 'other';
     final (tint, source) = _pictures[key]!;
     final picture = CustomPaint(

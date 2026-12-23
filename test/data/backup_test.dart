@@ -12,6 +12,7 @@ import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/slip_reference.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
+import 'package:jodjang/data/wallet_brand.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
@@ -204,6 +205,29 @@ void main() {
       }
       await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
       expect(await reference(), isNull);
+    });
+
+    test('wallets keep their bank, and old files get it by name', () async {
+      final ledger = Ledger(db);
+      final id = await ledger.addWallet(
+        name: 'BAAC',
+        type: WalletType.savings,
+        brand: WalletBrand.gsb,
+      );
+      Future<WalletBrand?> brand() async => (await ledger.watchWallets().first)
+          .firstWhere((w) => w.id == id)
+          .row
+          .brand;
+      final data = (await Backup.write(db)).data;
+      await Backup.read(data).restoreTo(db);
+      expect(await brand(), WalletBrand.gsb);
+      final old = jsonDecode(utf8.decode(data)) as Map<String, Object?>
+        ..['version'] = 17;
+      for (final w in old['wallets']! as List) {
+        (w as Map).remove('brand');
+      }
+      await Backup.read(utf8.encode(jsonEncode(old))).restoreTo(db);
+      expect(await brand(), WalletBrand.baac);
     });
 
     test('from before pictures there are none', () async {

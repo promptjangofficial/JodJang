@@ -6,6 +6,8 @@ import 'package:jodjang/data/entry_filter.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/tax.dart';
 import 'package:jodjang/data/tax_kind.dart';
+import 'package:jodjang/data/wallet_brand.dart';
+import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/money/money.dart';
 
 import '../generated/schema.dart';
@@ -51,6 +53,25 @@ void main() {
     await ledger.setBudget('seed-food', const Money.baht(100));
     final budget = (await ledger.watchBudgets(allDays).first).single;
     expect(budget.left, const Money(8750));
+  });
+
+  test('wallets from version 18 get the icon their name stands for', () async {
+    final old = await verifier.schemaAt(18);
+    for (final (i, name) in ['BAAC', 'NEXT', 'baac trip', 'ttb'].indexed) {
+      old.rawDatabase.execute(
+        'INSERT INTO wallets (id, name, type, opening, position, created_at, '
+        "updated_at) VALUES (?, ?, 'savings', 0, ?, 1, 1)",
+        ['w$i', name, i],
+      );
+    }
+    final db = AppDatabase(old.newConnection());
+    addTearDown(db.close);
+    final wallets = await Ledger(db).watchWallets().first;
+    expect(
+      [for (final w in wallets) w.row.brand],
+      [WalletBrand.baac, WalletBrand.krungthai, null, WalletBrand.ttb],
+    );
+    expect(wallets.first.row.type, WalletType.savings);
   });
 
   test('plans from version 9 have no earlier terms', () async {

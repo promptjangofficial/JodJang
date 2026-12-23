@@ -20,6 +20,7 @@ import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
+import 'package:jodjang/data/wallet_brand.dart';
 import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/attachments/attachment_files.dart';
 import 'package:jodjang/features/attachments/attachments.dart';
@@ -985,6 +986,7 @@ void main() {
     )).last;
     expect(wallet.name, 'TrueMoney');
     expect(wallet.type, WalletType.eWallet);
+    expect(wallet.brand, WalletBrand.trueMoney);
     expect(wallet.opening, 125050);
   });
 
@@ -1113,6 +1115,7 @@ void main() {
       final ledger = await open(tester, phone);
       await tap(tester, find.text('Wallets').last);
       await tap(tester, find.text('Add wallet'));
+      await tap(tester, find.text('Savings'));
       expect(find.text('Day the bill is made up'), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'KTC');
       await tap(tester, find.text('Credit card'));
@@ -1429,7 +1432,6 @@ void main() {
       ('Home', 'Spending', 'This month'),
       ('Home', 'Income', 'This month'),
       ('History', 'Spending', 'This month'),
-      ('Wallets', 'Wallets', 'All'),
       ('Wallets', 'Categories', 'Expense'),
     ]) {
       await tap(tester, find.text(place).last);
@@ -1573,12 +1575,65 @@ void main() {
     expect(find.text('Add entry'), findsOneWidget);
   });
 
+  testWidgets('a wallet gets another icon and keeps its name and type', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    final id = await read(
+      tester,
+      ledger.addWallet(name: 'Rainy days', type: WalletType.savings),
+    );
+    Future<WalletRow> row() async => (await read(
+      tester,
+      ledger.db.select(ledger.db.wallets).get(),
+    )).firstWhere((w) => w.id == id);
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Rainy days'));
+    await tap(tester, find.bySemanticsLabel('Edit wallet'));
+    await tap(tester, find.text('Change icon'));
+    await tap(tester, find.text('GSB'));
+    await tap(tester, find.text('Save'));
+    var now = await row();
+    expect(now.brand, WalletBrand.gsb);
+    expect((now.name, now.type), ('Rainy days', WalletType.savings));
+
+    // The way back leaves everything as it was, and a type takes it off.
+    await tap(tester, find.bySemanticsLabel('Edit wallet'));
+    await tap(tester, find.text('Change icon'));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    await tap(tester, find.text('Change icon'));
+    await tap(tester, find.text('Savings').last);
+    await tap(tester, find.text('Save'));
+    now = await row();
+    expect(now.brand, isNull);
+    expect(now.type, WalletType.savings);
+  });
+
+  testWidgets('a new entry starts with the wallet whose page it is', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    final id = await read(
+      tester,
+      ledger.addWallet(name: 'Second', type: WalletType.bank),
+    );
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Second'));
+    await tap(tester, find.text('Add entry'));
+    await tap(tester, find.text('6'));
+    await tap(tester, saveKey);
+    expect((await entries(tester, ledger)).single.walletId, id);
+    expect(find.text('Went out this month'), findsOneWidget);
+  });
+
   testWidgets('tapping save twice adds one wallet', (tester) async {
     final ledger = await open(tester, phone);
     await tester.tap(find.text('Wallets').last);
     await tester.pumpAndSettle();
     await tap(tester, find.text('Add wallet'));
-    await tap(tester, find.text('NEXT'));
+    await tap(tester, find.text('Krungthai'));
     final save = tester.getCenter(find.text('Save'));
     await tester.tapAt(save);
     await tester.tapAt(save);

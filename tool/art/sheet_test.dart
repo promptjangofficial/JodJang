@@ -6,7 +6,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jodjang/art/marks.dart';
 import 'package:jodjang/art/pictures.dart';
+import 'package:jodjang/data/wallet_brand.dart';
 import 'package:jodjang/theme/app_theme.dart';
 import 'package:jodjang/theme/tokens.dart';
 
@@ -61,6 +63,36 @@ void main() {
       ),
       'art',
       const Size(850, 1200),
+    );
+  });
+
+  // Every mark in the sizes it is used in   ->  build/shots/marks.png
+  testWidgets('marks', (tester) async {
+    Widget half(AppColors c) => Expanded(
+      child: ColoredBox(
+        color: c.surface,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final size in const [96.0, 48.0, 24.0])
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final b in WalletBrand.values) Mark(b, size: size),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+    await shoot(
+      tester,
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [half(AppColors.light), half(AppColors.night)]),
+      ),
+      'marks',
+      const Size(1500, 480),
     );
   });
 }

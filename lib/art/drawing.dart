@@ -13,7 +13,7 @@ import '../theme/tokens.dart';
 ///     s COLOUR width path           pen stroke with round ends
 ///
 /// Paths use the letters of SVG: M L H V C Q Z, in capitals. Colours are the
-/// letters in [Dye.byLetter]. Turns are in degrees, round the shape's middle.
+/// letters in [Dye.byLetter] and [BrandDye.byLetter]. Turns are in degrees, round the shape's middle.
 class Drawing {
   Drawing(String source)
     : _shapes = [
@@ -51,7 +51,8 @@ class Drawing {
       );
     }
 
-    Paint fill(String letter) => Paint()..color = Dye.byLetter[letter]!;
+    Paint fill(String letter) =>
+        Paint()..color = (Dye.byLetter[letter] ?? BrandDye.byLetter[letter])!;
     switch (words.first) {
       case 'c':
         final at = Offset(n(1), n(2));

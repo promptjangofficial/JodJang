@@ -1,140 +1,208 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../art/jar.dart';
+import '../../art/pictures.dart';
 import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount.dart';
 import '../../ui/card.dart';
 import '../../ui/names.dart';
 import '../../ui/page_list.dart';
+import '../../ui/press.dart';
 import '../home/scene.dart';
 import 'manage_wallet.dart';
 import 'wallet_editor.dart';
 
-/// Wallets as cards, of one type or all of them.
+/// All wallets in use, or the hidden ones: a card for every type, with a line
+/// for every wallet.
 class WalletsTab extends ConsumerWidget {
-  const WalletsTab({super.key, this.type, this.hidden = false});
+  const WalletsTab({super.key, this.hidden = false});
 
-  final WalletType? type;
   final bool hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = hidden
+    final wallets = hidden
         ? [
             for (final w in ref.watch(allWalletsProvider).value ?? <Wallet>[])
               if (w.row.hidden) w,
           ]
         : ref.watch(walletsProvider);
-    final wallets = [
-      for (final w in all)
-        if (type == null || w.row.type == type) w,
-    ];
-    return GridView.builder(
-      padding: pageInsets(context),
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 420,
-        mainAxisExtent:
-            86 + MediaQuery.textScalerOf(context).scale(1).clamp(1, 2) * 64,
-        mainAxisSpacing: CardPage.gap,
-        crossAxisSpacing: CardPage.gap,
-      ),
-      itemCount: wallets.length + (hidden ? 0 : 1),
-      itemBuilder: (context, i) => i == wallets.length
-          ? const _AddCard()
-          : WalletHold(
-              key: ValueKey(wallets[i].id),
-              wallet: wallets[i],
-              child: _WalletCard(wallets[i]),
-            ),
+    return CardPage(
+      wide: [if (!hidden) const _TotalCard()],
+      cards: [
+        for (final type in WalletType.values)
+          if ([
+                for (final w in wallets)
+                  if (w.row.type == type) w,
+              ]
+              case final some when some.isNotEmpty)
+            _TypeCard(key: ValueKey(type), type: type, wallets: some),
+        if (!hidden)
+          AddCard(
+            label: Strings.of(context).addWallet,
+            onTap: () => showWalletEditor(context),
+          ),
+      ],
     );
   }
 }
 
-class _WalletCard extends ConsumerWidget {
-  const _WalletCard(this.wallet);
-
-  final Wallet wallet;
+class _TotalCard extends ConsumerWidget {
+  const _TotalCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = Strings.of(context);
-    final c = context.colors;
-    final wallets = ref.watch(walletsProvider);
-    final jar = jarOf(wallet, wallets);
-    final have = wallets.fold(
-      0,
-      (sum, w) => w.balance.satang > 0 ? sum + w.balance.satang : sum,
-    );
-    final share = have == 0 ? 0.0 : wallet.balance.satang / have;
+    // The dark shape is the same in both themes, and so is what is on it.
+    const ink = AppColors.night;
     return FlatCard(
-      onTap: () => openWallet(context, wallet.id),
-      child: Row(
+      color: context.colors.main,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Jar(
-            level: jar.level,
-            lid: jar.lid,
-            picture: walletPicture(wallet.row.type),
-            width: 66,
+          Text(
+            Strings.of(context).allWallets,
+            style: context.type.bodyMedium!.copyWith(color: ink.text),
           ),
-          const SizedBox(width: Space.m),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CountedAmount(
+              ref.watch(totalProvider),
+              style: context.type.displayLarge!.copyWith(color: ink.text),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeCard extends StatelessWidget {
+  const _TypeCard({super.key, required this.type, required this.wallets});
+
+  final WalletType type;
+  final List<Wallet> wallets;
+
+  @override
+  Widget build(BuildContext context) => FlatCard(
+    padding: const EdgeInsets.all(Space.s),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // One alone says its type itself.
+        if (wallets.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, 2),
+            child: Row(
               children: [
-                Text(
-                  s.wallet(wallet.row),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.type.titleMedium,
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: CountedAmount(
-                    wallet.balance,
-                    style: context.type.headlineMedium!.copyWith(
-                      color: wallet.balance.isNegative ? c.expense : null,
-                    ),
+                Expanded(
+                  child: Text(
+                    Strings.of(context).walletTypeName(type),
+                    style: context.type.bodySmall,
                   ),
                 ),
-                Text(
-                  wallet.row.hidden
-                      ? s.walletTypeName(wallet.row.type)
-                      : wallet.balance.isNegative
-                      ? s.owed
-                      : s.shareOfTotal(s.percent(share)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Amount(
+                  wallets.fold(Money.zero, (sum, w) => sum + w.balance),
                   style: context.type.bodySmall,
                 ),
               ],
             ),
           ),
-        ],
+        for (final w in wallets)
+          WalletHold(
+            key: ValueKey(w.id),
+            wallet: w,
+            child: _WalletLine(w, showType: wallets.length == 1),
+          ),
+      ],
+    ),
+  );
+}
+
+class _WalletLine extends ConsumerWidget {
+  const _WalletLine(this.wallet, {required this.showType});
+
+  final Wallet wallet;
+  final bool showType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    final limit = wallet.terms.limit;
+    // The bank holds what instalments still owe against the limit.
+    final held = ref.watch(heldProvider)[wallet.id] ?? Money.zero;
+    final used = held - wallet.balance;
+    return Press(
+      style: PressStyle.marks,
+      color: c.surface,
+      onTap: () => openWallet(context, wallet.id),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Art(walletPicture(wallet.row), size: 40, tinted: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.wallet(wallet.row),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.titleMedium,
+                    ),
+                    if (limit == null) ...[
+                      if (showType)
+                        Text(
+                          s.walletTypeName(wallet.row.type),
+                          style: context.type.bodySmall,
+                        ),
+                    ] else ...[
+                      const SizedBox(height: 4),
+                      ProgressLine(
+                        used.isNegative ? 0 : used.satang / limit.satang,
+                        height: 6,
+                        color: used.satang > limit.satang ? c.expense : Dye.sky,
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          s.creditUsed(
+                            baht(context, used.isNegative ? Money.zero : used),
+                            baht(context, limit),
+                          ),
+                          style: context.type.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.m),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: CountedAmount(
+                    wallet.balance,
+                    style: context.type.titleLarge!.copyWith(
+                      color: wallet.balance.isNegative ? c.expense : null,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
-}
-
-class _AddCard extends StatelessWidget {
-  const _AddCard();
-
-  @override
-  Widget build(BuildContext context) => FlatCard(
-    padding: EdgeInsets.zero,
-    onTap: () => showWalletEditor(context),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.add_rounded, color: context.colors.coral, size: 30),
-          Text(Strings.of(context).addWallet, style: context.type.titleMedium),
-        ],
-      ),
-    ),
-  );
 }

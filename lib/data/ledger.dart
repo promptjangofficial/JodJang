@@ -18,6 +18,7 @@ import 'seed.dart';
 import 'slip_reference.dart';
 import 'tax_kind.dart';
 import 'tax_profile.dart';
+import 'wallet_brand.dart';
 import 'wallet_type.dart';
 
 @immutable
@@ -792,6 +793,7 @@ class Ledger {
     required WalletType type,
     Money opening = Money.zero,
     CardTerms terms = noTerms,
+    WalletBrand? brand,
   }) async {
     final id = _uuid.v7();
     final now = _now();
@@ -806,6 +808,7 @@ class Ledger {
               id: id,
               name: Value(name),
               type: type,
+              brand: Value(brand),
               opening: Value(opening.satang),
               position: last.read<int>('p') + 1,
               creditLimit: Value(terms.limit?.satang),
@@ -824,10 +827,17 @@ class Ledger {
   /// [cash] is what is in the ready-made one, which goes when it is null.
   Future<void> startWith({
     required Money? cash,
-    List<({String name, WalletType type, Money opening})> wallets = const [],
+    List<({String name, WalletType type, Money opening, WalletBrand? brand})>
+        wallets =
+        const [],
   }) => db.transaction(() async {
     for (final w in wallets) {
-      await addWallet(name: w.name, type: w.type, opening: w.opening);
+      await addWallet(
+        name: w.name,
+        type: w.type,
+        opening: w.opening,
+        brand: w.brand,
+      );
     }
     if (cash == null) {
       await deleteWallet(seedWallet);
@@ -908,10 +918,12 @@ class Ledger {
     Money? opening,
     bool? hidden,
     CardTerms? terms,
+    Value<WalletBrand?> brand = const Value.absent(),
   }) => (db.update(db.wallets)..where((w) => w.id.equals(id))).write(
     WalletsCompanion(
       name: Value.absentIfNull(name),
       type: Value.absentIfNull(type),
+      brand: brand,
       opening: Value.absentIfNull(opening?.satang),
       hidden: Value.absentIfNull(hidden),
       creditLimit: terms == null
@@ -1603,6 +1615,35 @@ class Ledger {
       ),
     );
   }
+
+  /// Everything that came into a wallet and left it, transfers and loan money
+  /// included. Corrections are not: no money moved.
+  Stream<({Money came, Money went})> watchFlow(String id, DayRange range) => db
+      .customSelect(
+        '''
+        SELECT
+          SUM(CASE WHEN to_wallet_id = ?1 OR kind IN ('income', 'debtIn')
+              THEN amount ELSE 0 END) AS came,
+          SUM(CASE WHEN wallet_id = ?1 AND kind IN ('expense', 'transfer', 'debtOut')
+              THEN amount ELSE 0 END) AS went
+        FROM entries
+        WHERE deleted_at IS NULL AND (wallet_id = ?1 OR to_wallet_id = ?1)
+          AND day BETWEEN ?2 AND ?3
+        ''',
+        variables: [
+          Variable(id),
+          Variable(range.from.number),
+          Variable(range.to.number),
+        ],
+        readsFrom: {db.entries},
+      )
+      .watchSingle()
+      .map(
+        (r) => (
+          came: Money(r.read<int?>('came') ?? 0),
+          went: Money(r.read<int?>('went') ?? 0),
+        ),
+      );
 
   /// Income and expense added up over a whole period.
   Stream<Totals> watchTotals(DayRange range) =>

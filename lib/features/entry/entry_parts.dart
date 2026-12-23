@@ -1,8 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-import '../../art/pictures.dart';
 import '../../data/database.dart';
 import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
@@ -11,7 +8,7 @@ import '../../theme/tokens.dart';
 import '../../ui/chip.dart';
 import '../../ui/effects.dart';
 import '../../ui/names.dart';
-import '../../ui/press.dart';
+import '../../ui/picture_grid.dart';
 import '../wallets/wallet_editor.dart';
 
 /// The wallets to show as chosen: what the user picked as far as it is there,
@@ -63,7 +60,7 @@ class WalletPicker extends StatelessWidget {
       children: [
         for (final w in wallets)
           ChoiceTile(
-            picture: walletPicture(w.row.type),
+            picture: walletPicture(w.row),
             label: s.wallet(w.row),
             selected: w.id == chosen,
             onTap: () => onChosen(w.id),
@@ -202,64 +199,22 @@ class CategoryGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
-    final c = context.colors;
     final all = [
       ...categories,
       if (current case final current?
           when current.hidden && current.id == chosen)
         current,
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.m - 3),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final columns = math.max(4, box.maxWidth ~/ 92);
-          final width = box.maxWidth / columns;
-          return Wrap(
-            children: [
-              for (final category in all)
-                SizedBox(
-                  width: width,
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Press(
-                      selected: category.id == chosen,
-                      color: category.id == chosen ? c.coralSoft : c.surface,
-                      border: category.id == chosen
-                          ? c.coral
-                          : c.coral.withValues(alpha: 0),
-                      onTap: () => onChosen(category.id),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 2,
-                        ),
-                        child: Column(
-                          children: [
-                            Art(category.icon, size: 38),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                s.category(category),
-                                maxLines: 1,
-                                style: context.type.labelMedium!.copyWith(
-                                  color: category.id == chosen
-                                      ? c.text
-                                      : c.textSoft,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+    return PictureGrid(
+      children: [
+        for (final category in all)
+          PictureChoice(
+            picture: category.icon,
+            label: s.category(category),
+            selected: category.id == chosen,
+            onTap: () => onChosen(category.id),
+          ),
+      ],
     );
   }
 }

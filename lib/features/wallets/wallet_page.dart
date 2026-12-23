@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../art/jar.dart';
+import '../../art/pictures.dart';
 import '../../data/entry_filter.dart';
+import '../../data/ledger.dart';
 import '../../l10n/gen/strings.dart';
+import '../../money/entry_kind.dart';
+import '../../money/money.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
+import '../../ui/amount.dart';
+import '../../ui/card.dart';
+import '../../ui/chip.dart';
 import '../../ui/names.dart';
+import '../../ui/page_list.dart';
 import '../../ui/panel.dart';
-import '../../ui/press.dart';
+import '../entry/open_entry.dart';
 import '../history/entry_list.dart';
 import '../home/scene.dart';
 import 'card_bills.dart';
@@ -39,7 +46,6 @@ class WalletPage extends ConsumerWidget {
         ?.where((w) => w.id == id)
         .firstOrNull;
     if (wallet == null) return const Scaffold();
-    final jar = jarOf(wallet, ref.watch(walletsProvider));
     return Scaffold(
       body: Column(
         children: [
@@ -55,63 +61,22 @@ class WalletPage extends ConsumerWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.l,
-              Space.m,
-              Space.l,
-              Space.m,
-            ),
-            child: Row(
-              children: [
-                Jar(
-                  level: jar.level,
-                  lid: jar.lid,
-                  picture: walletPicture(wallet.row.type),
-                  width: 78,
-                ),
-                const SizedBox(width: Space.l),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.walletTypeName(wallet.row.type),
-                        style: context.type.bodySmall,
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: CountedAmount(
-                          wallet.balance,
-                          style: context.type.displayLarge,
-                        ),
-                      ),
-                      Press(
-                        style: PressStyle.marks,
-                        onTap: () => showFixBalance(context, id),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(
-                            s.fixBalance,
-                            style: context.type.labelLarge!.copyWith(
-                              color: context.colors.coralStrong,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
               child: EntryList(
                 filter: EntryFilter(walletId: id),
-                head: hasBillCard(wallet) ? BillCard(wallet) : null,
+                head: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Head(wallet),
+                    if (hasBillCard(wallet)) ...[
+                      const SizedBox(height: CardPage.gap),
+                      BillCard(wallet),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -119,4 +84,127 @@ class WalletPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What is in the wallet, what this month did to it, and what can be done.
+class _Head extends ConsumerWidget {
+  const _Head(this.wallet);
+
+  final Wallet wallet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    final flow = ref.watch(flowProvider(wallet.id)).value;
+    return FlatCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Art(walletPicture(wallet.row), size: 60, tinted: true),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.walletTypeName(wallet.row.type),
+                      style: context.type.bodySmall,
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: CountedAmount(
+                        wallet.balance,
+                        style: context.type.displayLarge!.copyWith(
+                          color: wallet.balance.isNegative ? c.expense : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.m),
+          Row(
+            children: [
+              _Flow(label: s.cameIn, money: flow?.came, color: c.income),
+              const SizedBox(width: Space.s),
+              _Flow(label: s.wentOut, money: flow?.went, color: c.expense),
+            ],
+          ),
+          const SizedBox(height: Space.m),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              // A hidden wallet is not offered in the form.
+              if (!wallet.row.hidden) ...[
+                ChoiceTile(
+                  icon: Icons.add_rounded,
+                  label: s.addEntry,
+                  color: c.bg,
+                  onTap: () => showEntryPanel(context, wallet: wallet.id),
+                ),
+                ChoiceTile(
+                  icon: Icons.swap_horiz_rounded,
+                  label: s.transfer,
+                  color: c.bg,
+                  onTap: () => showEntryPanel(
+                    context,
+                    kind: EntryKind.transfer,
+                    wallet: wallet.id,
+                  ),
+                ),
+              ],
+              ChoiceTile(
+                icon: Icons.balance_rounded,
+                label: s.fixBalance,
+                color: c.bg,
+                onTap: () => showFixBalance(context, wallet.id),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Flow extends StatelessWidget {
+  const _Flow({required this.label, required this.money, required this.color});
+
+  final String label;
+
+  /// Null while it is being read.
+  final Money? money;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.bg,
+        borderRadius: BorderRadius.circular(Corner.m),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: context.type.bodySmall),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Amount(
+                money ?? Money.zero,
+                style: context.type.titleLarge!.copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

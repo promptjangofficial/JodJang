@@ -12,7 +12,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jodjang/data/seed.dart';
-import 'package:jodjang/data/wallet_type.dart';
+import 'package:jodjang/data/wallet_brand.dart';
 import 'package:jodjang/features/categories/category_editor.dart';
 import 'package:jodjang/features/home/scene.dart';
 import 'package:jodjang/features/wallets/wallet_editor.dart';
@@ -57,13 +57,24 @@ void main() {
         samples: true,
         saved: {'theme': theme, 'language': language},
       );
-      for (final (name, type, baht) in const [
-        ('SCB', WalletType.bank, 1520),
-        ('KTC', WalletType.credit, -5400),
+      for (final (brand, baht, limit) in const [
+        (WalletBrand.scb, 1520, null),
+        (WalletBrand.ktc, -5400, Money.baht(45000)),
       ]) {
         await app.read(
           tester,
-          ledger.addWallet(name: name, type: type, opening: Money.baht(baht)),
+          ledger.addWallet(
+            name: brand.title,
+            type: brand.type,
+            brand: brand,
+            opening: Money.baht(baht),
+            terms: (
+              limit: limit,
+              statementDay: null,
+              dueDay: null,
+              remindDays: null,
+            ),
+          ),
         );
       }
       await tester.pumpAndSettle();
@@ -104,6 +115,8 @@ void main() {
       await back();
       showWalletEditor(context);
       await shoot('new-wallet');
+      await tester.tap(find.text('TrueMoney').last);
+      await shoot('new-wallet-form');
       await back();
       await tester.tap(find.bySemanticsLabel(s.tabCategories).first);
       await shoot('categories');

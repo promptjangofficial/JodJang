@@ -461,7 +461,7 @@ class GoalPage extends ConsumerWidget {
                       ),
                     if (wallet != null && !goal.done)
                       ChoiceTile(
-                        picture: walletPicture(wallet.row.type),
+                        picture: walletPicture(wallet.row),
                         label: s.goalOpenWallet,
                         onTap: () => openWallet(context, wallet.id),
                       ),

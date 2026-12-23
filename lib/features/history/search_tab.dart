@@ -93,7 +93,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
             for (final w in wallets)
               (
                 label: s.wallet(w.row),
-                picture: walletPicture(w.row.type),
+                picture: walletPicture(w.row),
                 value: w.id,
               ),
           ],
@@ -192,7 +192,7 @@ class _SearchTabState extends ConsumerState<SearchTab> {
               ),
               ChoiceTile(
                 icon: Icons.account_balance_wallet_outlined,
-                picture: wallet == null ? null : walletPicture(wallet.row.type),
+                picture: wallet == null ? null : walletPicture(wallet.row),
                 label: wallet == null ? s.csvWallet : s.wallet(wallet.row),
                 selected: wallet != null,
                 onTap: () => _pickWallet(wallets, search.walletId),

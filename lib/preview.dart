@@ -24,6 +24,7 @@ import 'data/rhythm.dart';
 import 'data/seed.dart';
 import 'data/tax_kind.dart';
 import 'data/tax_profile.dart';
+import 'data/wallet_brand.dart';
 import 'data/wallet_type.dart';
 import 'features/attachments/attachment_files.dart';
 import 'money/entry_kind.dart';
@@ -52,6 +53,7 @@ Future<void> _addCard(Ledger ledger) async {
   final card = await ledger.addWallet(
     name: 'KTC',
     type: WalletType.credit,
+    brand: WalletBrand.ktc,
     terms: (
       limit: const Money.baht(45000),
       statementDay: now.subtract(const Duration(days: 4)).day,
@@ -227,21 +229,25 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
   final kbank = await ledger.addWallet(
     name: 'KBank',
     type: WalletType.bank,
+    brand: WalletBrand.kbank,
     opening: const Money(1582500),
   );
   final next = await ledger.addWallet(
     name: 'NEXT',
     type: WalletType.bank,
+    brand: WalletBrand.krungthai,
     opening: const Money.baht(12919),
   );
   final baac = await ledger.addWallet(
     name: 'BAAC',
     type: WalletType.savings,
+    brand: WalletBrand.baac,
     opening: const Money.baht(8000),
   );
   final trueMoney = await ledger.addWallet(
     name: 'TrueMoney',
     type: WalletType.eWallet,
+    brand: WalletBrand.trueMoney,
     opening: const Money(342750),
   );
 

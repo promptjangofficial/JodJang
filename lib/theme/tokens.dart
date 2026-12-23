@@ -207,6 +207,38 @@ abstract final class Dye {
   };
 }
 
+/// The colours of banks and apps, for their marks only. In small letters, so
+/// they can stand next to those of [Dye].
+abstract final class BrandDye {
+  static const byLetter = {
+    'a': Color(0xFF22338A), // BAAC
+    'g': Color(0xFFC9A335),
+    'b': Color(0xFF0064FF), // Bangkok Bank
+    'c': Color(0xFFD0313A), // KTC
+    'd': Color(0xFF2B2B2B),
+    'e': Color(0xFFEE4D2D), // ShopeePay
+    'f': Color(0xFFFDB515), // SCB and PaoTang
+    's': Color(0xFF4E2E7F),
+    'i': Color(0xFF06C755), // LINE BK
+    'j': Color(0xFF6F5F5E), // Krungsri
+    'k': Color(0xFF0AA14B), // KBank
+    'x': Color(0xFFC9EBD5),
+    'l': Color(0xFFA5CD39), // GHB
+    'o': Color(0xFFFF4310),
+    'm': Color(0xFFEC5E8C), // GSB
+    'n': Color(0xFF00A1E4), // Krungthai
+    'p': Color(0xFF00B0F0), // PaoTang
+    'z': Color(0xFF0086C4),
+    'q': Color(0xFFFF0000), // TrueMoney
+    'r': Color(0xFFA9001B),
+    't': Color(0xFFFF4B00),
+    'u': Color(0xFF0050FF), // ttb
+    'v': Color(0xFFF68B1F),
+    'w': Color(0xFF002D63),
+    'y': Color(0xFFFFD500), // Krungsri and TrueMoney
+  };
+}
+
 /// The sky of the home scene at one time of day.
 @immutable
 class SkyColors {
