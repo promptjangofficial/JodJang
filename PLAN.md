@@ -101,6 +101,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] S-2 A release signing key of its own, made and checked with `tool/key`. Phone and tablet run the app signed with it
 - [x] S-3 Setup at the first start: language, wallets, theme and lock. Checked on the tablet in all three sizes and on the phone
 - [x] S-4 First beta, 0.1.0, on GitHub with `tool/release`, and a download table in the README
+  - [ ] 0.1.1 with the polish. The version is raised and the text is in [docs/release-0.1.1.md](docs/release-0.1.1.md). From the PC: first the tablet check of U-2 to U-11, then `tool/release publish docs/release-0.1.1.md`. The release build failed twice in the Tablet workspace, where the NDK's linker crashes under box64
 - [ ] S-5 Google Play
 - [ ] S-6 App Store, which needs an iOS version first
 
