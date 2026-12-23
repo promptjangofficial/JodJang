@@ -159,7 +159,10 @@ class _WalletLine extends ConsumerWidget {
                       style: context.type.titleMedium,
                     ),
                     if (limit == null) ...[
-                      if (showType)
+                      // Cash is mostly just called that.
+                      if (showType &&
+                          s.wallet(wallet.row) !=
+                              s.walletTypeName(wallet.row.type))
                         Text(
                           s.walletTypeName(wallet.row.type),
                           style: context.type.bodySmall,
