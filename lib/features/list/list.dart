@@ -49,7 +49,11 @@ class ListTab extends ConsumerWidget {
         const _AddItem(),
         if (items.isEmpty)
           FlatCard(
-            child: Empty(title: s.listEmptyTitle, body: s.listEmptyBody),
+            child: Empty(
+              picture: 'basket',
+              title: s.listEmptyTitle,
+              body: s.listEmptyBody,
+            ),
           ),
       ],
       cards: [

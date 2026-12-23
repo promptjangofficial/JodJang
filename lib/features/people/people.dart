@@ -37,7 +37,11 @@ class PeopleTab extends ConsumerWidget {
       wide: [
         if (people.isEmpty)
           FlatCard(
-            child: Empty(title: s.peopleEmptyTitle, body: s.peopleEmptyBody),
+            child: Empty(
+              picture: 'person',
+              title: s.peopleEmptyTitle,
+              body: s.peopleEmptyBody,
+            ),
           ),
       ],
       cards: [
@@ -217,6 +221,7 @@ class PersonPage extends ConsumerWidget {
               filter: EntryFilter(personId: id),
               head: _PersonHead(person),
               empty: Empty(
+                picture: 'person',
                 title: s.personNothingTitle,
                 body: s.personNothingBody,
               ),

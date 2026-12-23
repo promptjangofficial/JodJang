@@ -13,6 +13,7 @@ class AmountRow extends StatelessWidget {
     required this.amount,
     this.detail,
     this.badge,
+    this.detailLines = 1,
   });
 
   final Widget mark;
@@ -22,6 +23,9 @@ class AmountRow extends StatelessWidget {
   /// A small sign before the detail.
   final Widget? badge;
   final Amount amount;
+
+  /// More than one where the end of the detail matters.
+  final int detailLines;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -49,7 +53,7 @@ class AmountRow extends StatelessWidget {
                         child: Text(
                           detail,
                           style: context.type.bodySmall,
-                          maxLines: 1,
+                          maxLines: detailLines,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

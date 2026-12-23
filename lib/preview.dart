@@ -34,17 +34,20 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase(NativeDatabase.memory());
   final ledger = Ledger(db);
-  if (!_first) {
-    await fillWithSamples(ledger);
-    await _fillMonthsBefore(ledger);
-    await _addCard(ledger);
-    await _addTax(ledger);
-  }
+  if (!_first) await fillWithEverything(ledger);
   if (_stress) {
     await _fillWithThousands(ledger);
     _logFrames();
   }
   await startApp(db, attachments: const AndroidAttachmentFiles.preview());
+}
+
+/// Something for every page to show.
+Future<void> fillWithEverything(Ledger ledger) async {
+  await fillWithSamples(ledger);
+  await _fillMonthsBefore(ledger);
+  await _addCard(ledger);
+  await _addTax(ledger);
 }
 
 /// A credit card with an open bill.

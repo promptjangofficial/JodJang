@@ -25,6 +25,7 @@ import 'package:jodjang/data/wallet_type.dart';
 import 'package:jodjang/features/attachments/attachment_files.dart';
 import 'package:jodjang/features/attachments/attachments.dart';
 import 'package:jodjang/features/budgets/budgets.dart';
+import 'package:jodjang/features/categories/arrange_categories.dart';
 import 'package:jodjang/features/entry/entry_form.dart';
 import 'package:jodjang/features/entry/entry_parts.dart';
 import 'package:jodjang/features/entry/quick_add.dart';
@@ -65,6 +66,7 @@ Future<Ledger> open(
   WidgetTester tester,
   Size size, {
   bool samples = false,
+  Future<void> Function(Ledger ledger)? fill,
   bool started = true,
   Reminders reminders = const Reminders(),
   DeviceLock lock = const DeviceLock(),
@@ -86,6 +88,7 @@ Future<Ledger> open(
   );
   addTearDown(ledger.db.close);
   if (samples) await fillWithSamples(ledger);
+  await fill?.call(ledger);
   if (started) await ledger.setPreference('started', 'yes');
   for (final MapEntry(:key, :value) in saved.entries) {
     await ledger.setPreference(key, value);
@@ -2581,6 +2584,57 @@ void main() {
         expect(t.text.toPlainText(), isNot(matches(r'300|700|900|200|500')));
       }
     });
+  });
+
+  testWidgets('categories are arranged, shown and hidden in one place', (
+    tester,
+  ) async {
+    final ledger = await open(tester, phone);
+    await tap(tester, find.text('Wallets').last);
+    await tap(tester, find.text('Categories'));
+    await tap(tester, find.bySemanticsLabel('Arrange categories'));
+    Finder inPanel(Finder f) =>
+        find.descendant(of: find.byType(ArrangeCategories), matching: f);
+    Future<List<CategoryRow>> rows() async =>
+        (await read(
+            tester,
+            ledger.db.select(ledger.db.categories).get(),
+          )).where((c) => c.kind == EntryKind.expense).toList()
+          ..sort((a, b) => a.position.compareTo(b.position));
+    expect((await rows()).take(3).map((c) => c.seedKey), [
+      'food',
+      'drinks',
+      'groceries',
+    ]);
+
+    // Food goes below Groceries.
+    final handle = inPanel(find.byIcon(Icons.drag_handle_rounded)).first;
+    final row = tester.getSize(
+      find.ancestor(of: handle, matching: find.byType(SwitchCard)),
+    );
+    final drag = await tester.startGesture(tester.getCenter(handle));
+    for (var i = 0; i < 5; i++) {
+      await drag.moveBy(Offset(0, row.height / 2));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    final moved = await rows();
+    expect(moved.first.seedKey, 'drinks');
+    expect(
+      [for (final c in moved) c.position],
+      [for (var i = 0; i < moved.length; i++) i],
+    );
+
+    await tap(tester, inPanel(find.text('Drinks')));
+    expect((await rows()).first.hidden, isTrue);
+    await tap(tester, find.bySemanticsLabel('Close').last);
+    await tap(tester, addButton);
+    final grid = find.byType(CategoryGrid);
+    expect(
+      find.descendant(of: grid, matching: find.text('Drinks')),
+      findsNothing,
+    );
   });
 
   group('arranging the home page', () {

@@ -19,6 +19,7 @@ import 'package:jodjang/features/wallets/wallet_editor.dart';
 import 'package:jodjang/l10n/gen/strings.dart';
 import 'package:jodjang/money/entry_kind.dart';
 import 'package:jodjang/money/money.dart';
+import 'package:jodjang/preview.dart';
 import 'package:jodjang/ui/card.dart';
 
 import '../../test/app_test.dart' as app;
@@ -47,7 +48,88 @@ Future<void> loadFonts() async {
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
 }
 
+/// Saves what is on the screen under a name.
+Future<void> Function(String page) shooter(
+  WidgetTester tester,
+  Size size,
+  String look,
+) {
+  final folder = Directory('build/shots/pages')..createSync(recursive: true);
+  return (page) async {
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final layer =
+          // The whole screen, panels included.
+          // ignore: invalid_use_of_protected_member
+          tester.binding.renderViews.first.layer! as OffsetLayer;
+      final image = await layer.toImage(Offset.zero & size, pixelRatio: 2);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      final name = '$page $look'.replaceAll(' ', '-');
+      File('${folder.path}/$name.png')
+          .writeAsBytesSync(png!.buffer.asUint8List());
+    });
+  };
+}
+
 void main() {
+  // Every tab there is, with something on each   ->  tab-*.png
+  // The same with nothing in it yet              ->  empty-*.png
+  for (final (empty, (device, size, theme, language)) in [
+    for (final look in _looks) ...[(false, look), (true, look)],
+  ]) {
+    final look = '$device $theme $language';
+    final word = empty ? 'empty' : 'tab';
+    testWidgets('$word $look', (tester) async {
+      await tester.runAsync(loadFonts);
+      await app.open(
+        tester,
+        size,
+        fill: empty ? null : fillWithEverything,
+        saved: {'theme': theme, 'language': language},
+      );
+      final shoot = shooter(tester, size, look);
+      final s = Strings.of(tester.element(find.byType(Scaffold).first));
+      for (final (place, tabs) in [
+        (
+          s.navHome,
+          [
+            (s.list, 'list'),
+            (s.tabSpending, 'spending'),
+            (s.summary, 'summary'),
+            (s.budgets, 'budgets'),
+            (s.recurring, 'recurring'),
+            (s.tabTax, 'tax'),
+          ],
+        ),
+        (s.navHistory, [(s.tabAll, 'history')]),
+        (
+          s.navWallets,
+          [(s.tabDebts, 'debts'), (s.tabGoals, 'goals'), (s.worth, 'worth')],
+        ),
+        (s.navSettings, [(s.tabGeneral, 'general'), (s.tabBackup, 'backup')]),
+      ]) {
+        await tester.tap(find.bySemanticsLabel(place).last);
+        await tester.pumpAndSettle();
+        for (final (label, name) in tabs) {
+          final tab = find.bySemanticsLabel(label).first;
+          await tester.ensureVisible(tab);
+          await tester.pumpAndSettle();
+          await tester.tap(tab);
+          await shoot('$word $name');
+          if (name != 'debts') continue;
+          for (final (sub, name) in [
+            (s.tabLoans, 'loans'),
+            (s.tabPeople, 'people'),
+          ]) {
+            await tester.tap(find.bySemanticsLabel(sub).first);
+            await shoot('$word $name');
+          }
+        }
+      }
+    });
+  }
+
   for (final (device, size, theme, language) in _looks) {
     final look = '$device $theme $language';
     testWidgets(look, (tester) async {
@@ -80,27 +162,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      final folder = Directory('build/shots/pages')
-        ..createSync(recursive: true);
-      Future<void> shoot(String page) async {
-        await tester.pumpAndSettle();
-        await tester.runAsync(() async {
-          final layer =
-              // The whole screen, panels included.
-              // ignore: invalid_use_of_protected_member
-              tester.binding.renderViews.first.layer! as OffsetLayer;
-          final image = await layer.toImage(Offset.zero & size, pixelRatio: 2);
-          final png = await image.toByteData(format: ui.ImageByteFormat.png);
-          image.dispose();
-          File(
-            '${folder.path}/$page ${look.replaceAll(' ', '-')}.png'.replaceAll(
-              ' ',
-              '-',
-            ),
-          ).writeAsBytesSync(png!.buffer.asUint8List());
-        });
-      }
-
+      final shoot = shooter(tester, size, look);
       final context = tester.element(find.byType(Scaffold).first);
       final s = Strings.of(context);
       Future<void> back() async {
@@ -123,6 +185,10 @@ void main() {
       await shoot('categories');
       await tester.drag(find.byType(FlatCard).first, const Offset(0, -1400));
       await shoot('categories-end');
+      await tester.tap(find.bySemanticsLabel(s.arrangeCategories));
+      await shoot('categories-arrange');
+      await tester.tap(find.bySemanticsLabel(s.close).last);
+      await tester.pumpAndSettle();
       showCategoryEditor(context, kind: EntryKind.expense);
       await shoot('new-category');
       await tester.drag(find.text(s.icon), const Offset(0, -500));

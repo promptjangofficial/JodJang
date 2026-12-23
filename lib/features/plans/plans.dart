@@ -59,8 +59,16 @@ class PlansTab extends ConsumerWidget {
         if (plans.isEmpty)
           FlatCard(
             child: loans
-                ? Empty(title: s.loansEmptyTitle, body: s.loansEmptyBody)
-                : Empty(title: s.plansEmptyTitle, body: s.plansEmptyBody),
+                ? Empty(
+                    picture: 'loan',
+                    title: s.loansEmptyTitle,
+                    body: s.loansEmptyBody,
+                  )
+                : Empty(
+                    picture: 'phone',
+                    title: s.plansEmptyTitle,
+                    body: s.plansEmptyBody,
+                  ),
           ),
       ],
       cards: [
@@ -103,7 +111,9 @@ class PlanSummary extends ConsumerWidget {
           detail: next == null
               ? s.planPaidOff
               : '${s.planProgress(plan.row.done, count)}, '
-                    '${s.dayName(plan.dayOf(next.number), today)}',
+                    // Goes to the next line in one piece.
+                    '${s.dayName(plan.dayOf(next.number), today).replaceAll(' ', '\u00a0')}',
+          detailLines: 2,
           amount: Amount(next?.payment ?? Money.zero),
         ),
         const SizedBox(height: Space.s),

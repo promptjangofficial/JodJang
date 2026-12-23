@@ -50,8 +50,16 @@ class GoalsTab extends ConsumerWidget {
         if (goals.isEmpty)
           FlatCard(
             child: wishes
-                ? Empty(title: s.wishesEmptyTitle, body: s.wishesEmptyBody)
-                : Empty(title: s.goalsEmptyTitle, body: s.goalsEmptyBody),
+                ? Empty(
+                    picture: 'gift',
+                    title: s.wishesEmptyTitle,
+                    body: s.wishesEmptyBody,
+                  )
+                : Empty(
+                    picture: 'savings',
+                    title: s.goalsEmptyTitle,
+                    body: s.goalsEmptyBody,
+                  ),
           )
         else if (open.isNotEmpty)
           FlatCard(

@@ -178,8 +178,12 @@ What is weak now, seen at phone size with sample data:
 - [~] U-7 Category icons: redraw the weak ones, the same round patch everywhere, and white parts that stay visible in both themes. Keys never change. Phone and tablet check left
 - [~] U-8 About 40 more icons, offered in groups: food, travel, home, health, fun, family, money, work. Such as delivery, dessert, bus, parking, water, internet, clothes, dentist, insurance, temple, lottery, wedding. Phone and tablet check left
 - [~] U-9 More ready-made categories. Expense: delivery, snacks, taxi, vehicle care, rent, water and internet, household things, clothes, medicine, insurance, sport, children, merit and donations, social events, lottery. Income: money from family, overtime, dividends, rent, state support, cashback. Added after the ones already there, also for people who have the app. One whose name is already used is skipped, and one the user deleted never comes back. What each counts as for tax is checked against [docs/thai-tax-rules.md](docs/thai-tax-rules.md). Five expenses and two incomes are shown, the rest start hidden. Phone and tablet check left
-- [ ] U-10 Categories can be dragged into another order, so the ones used most stay first in the entry form
-- [ ] U-11 A look over every other page for spacing, sizes, cut-off tabs, contrast of cards and buttons, empty pages and long Thai words. The list of findings goes here first, then they are fixed one page at a time
+- [~] U-10 Categories can be dragged into another order, so the ones used most stay first in the entry form. The button beside Expense and Income opens the list, which also shows and hides them. Phone and tablet check left
+- [~] U-11 A look over every other page for spacing, sizes, cut-off tabs, contrast of cards and buttons, empty pages and long Thai words. The list of findings goes here first, then they are fixed one page at a time. Looked at as drawn pages in every look, filled and empty. Phone and tablet check left
+  - Spending and Summary: three large amounts touched each other. Now there is always a gap, and they shrink a little instead
+  - Loans in Thai: the date of the next piece was cut off. It goes to a second line in one piece
+  - Deleting a category: what happens to its budget was below a long list. Now it stays above the button
+  - Empty pages all had the same receipt. Now each has a picture of its own
 
 Order: U-1, then U-2 to U-6 for wallets, U-7 to U-10 for categories, U-11 last. Speed is measured on the phone again after U-4 and U-11.
 

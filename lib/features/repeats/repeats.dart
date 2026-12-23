@@ -44,6 +44,7 @@ class RepeatsTab extends ConsumerWidget {
         if (repeats.isEmpty)
           FlatCard(
             child: Empty(
+              picture: 'repeat',
               title: s.recurringEmptyTitle,
               body: s.recurringEmptyBody,
             ),

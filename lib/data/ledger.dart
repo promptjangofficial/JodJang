@@ -1175,6 +1175,33 @@ class Ledger {
     return id;
   }
 
+  /// Puts the categories of one kind in the order of [ids]. Those that are not
+  /// among them come after.
+  Future<void> arrangeCategories(EntryKind kind, List<String> ids) =>
+      db.transaction(() async {
+        final all = [
+          for (final c in await _categories().get())
+            if (c.kind == kind) c,
+        ];
+        final now = _now();
+        final order = [
+          ...ids,
+          for (final c in all)
+            if (!ids.contains(c.id)) c.id,
+        ];
+        final old = {for (final c in all) c.id: c.position};
+        await db.batch((b) {
+          for (final (i, id) in order.indexed) {
+            if (old[id] == i) continue;
+            b.update(
+              db.categories,
+              CategoriesCompanion(position: Value(i), updatedAt: Value(now)),
+              where: (c) => c.id.equals(id) & c.kind.equalsValue(kind),
+            );
+          }
+        });
+      });
+
   /// What is left out stays as it is. [tax] is wrapped, because a category can
   /// also stop counting for tax.
   Future<void> changeCategory(

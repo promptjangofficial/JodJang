@@ -8,7 +8,14 @@ import '../theme/tokens.dart';
 /// what belongs here and how to get started. No parrot: there is only one, and
 /// it is already sitting somewhere on the page.
 class Empty extends StatelessWidget {
-  const Empty({super.key, required this.title, required this.body});
+  const Empty({
+    super.key,
+    this.picture = 'receipt',
+    required this.title,
+    required this.body,
+  });
+
+  final String picture;
 
   final String title;
   final String body;
@@ -18,7 +25,7 @@ class Empty extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: Space.m),
     child: Column(
       children: [
-        const Art('receipt', size: 72, tinted: true),
+        Art(picture, size: 72, tinted: true),
         const SizedBox(height: Space.s),
         Text(
           title,

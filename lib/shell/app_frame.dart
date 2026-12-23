@@ -10,6 +10,7 @@ import '../data/wallet_type.dart';
 import '../data/worth.dart';
 import '../features/backup/backup_tab.dart';
 import '../features/budgets/budgets.dart';
+import '../features/categories/arrange_categories.dart';
 import '../features/categories/categories_tab.dart';
 import '../features/entry/entry_form.dart';
 import '../features/entry/open_entry.dart';
@@ -293,6 +294,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             label: s.tabCategories,
             subs: [s.expense, s.income],
             builder: (i) => CategoriesTab(
+              kind: i == 0 ? EntryKind.expense : EntryKind.income,
+            ),
+            beside: (i) => ArrangeCategoriesButton(
               kind: i == 0 ? EntryKind.expense : EntryKind.income,
             ),
           ),

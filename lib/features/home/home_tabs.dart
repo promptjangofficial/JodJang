@@ -159,9 +159,11 @@ class ReportTab extends ConsumerWidget {
               Expanded(
                 child: Figure(label: s.spent, money: totals.expense),
               ),
+              const SizedBox(width: Space.m),
               Expanded(
                 child: Figure(label: s.earned, money: totals.income),
               ),
+              const SizedBox(width: Space.m),
               Expanded(
                 child: Figure(
                   label: s.left,

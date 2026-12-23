@@ -132,7 +132,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                         (s.spent, totals.expense),
                         (s.left, totals.income - totals.expense),
                       ].indexed) ...[
-                        if (i > 0) const SizedBox(width: Space.s),
+                        if (i > 0) const SizedBox(width: Space.m),
                         Expanded(
                           child: Figure(label: label, money: money),
                         ),

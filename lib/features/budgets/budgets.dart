@@ -65,7 +65,11 @@ class BudgetsTab extends ConsumerWidget {
       wide: [
         if (budgets.isEmpty)
           FlatCard(
-            child: Empty(title: s.budgetsEmptyTitle, body: s.budgetsEmptyBody),
+            child: Empty(
+              picture: 'wallet',
+              title: s.budgetsEmptyTitle,
+              body: s.budgetsEmptyBody,
+            ),
           ),
       ],
       cards: [
