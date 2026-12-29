@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
@@ -70,6 +71,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jodjang/files")
             .setMethodCallHandler { call, result ->
+                // Needs no picker, and may come while one is open.
+                if (call.method == "saveInto") {
+                    saveInto(call, result)
+                    return@setMethodCallHandler
+                }
+                if (call.method == "releaseFolder") {
+                    releaseFolder(Uri.parse(call.argument<String>("uri")))
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
                 if (waiting != null) {
                     result.error("busy", "A file picker is already open", null)
                     return@setMethodCallHandler
@@ -91,6 +102,8 @@ class MainActivity : FlutterActivity() {
                     "open" -> pick(OPEN, result, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         type = "*/*"
                     })
+                    "pickFolder" ->
+                        pick(FOLDER, result, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(KEEP), openable = false)
                     else -> result.notImplemented()
                 }
             }
@@ -174,10 +187,47 @@ class MainActivity : FlutterActivity() {
         if (toAdd != null) adding?.invokeMethod("tapped", null)
     }
 
-    private fun pick(request: Int, result: MethodChannel.Result, intent: Intent) {
+    /** Writes a backup into the folder that was picked for it. */
+    private fun saveInto(call: MethodCall, result: MethodChannel.Result) {
+        val bytes = call.argument<ByteArray>("bytes")!!
+        val pictures = call.argument<String>("folder")?.let(::File)
+        val files = call.argument<List<String>>("files")!!
+        val into = BackupFolder(contentResolver, Uri.parse(call.argument<String>("into")), call.argument<String>("id")!!)
+        val time = call.argument<String>("time")!!
+        val keep = call.argument<Int>("keep")!!
+        thread {
+            try {
+                into.save(time, keep) { out -> BackupFile.write(out, bytes, pictures, files) }
+                runOnUiThread { result.success(null) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("file", e.message, null) }
+            }
+        }
+    }
+
+    /** Keeps the right to use the folder after the app is closed. */
+    private fun keepFolder(uri: Uri): Map<String, String> {
+        contentResolver.takePersistableUriPermission(uri, READ_WRITE)
+        val name = try {
+            BackupFolder.name(contentResolver, uri)
+        } catch (_: Exception) {
+            null
+        }
+        return mapOf("uri" to uri.toString(), "name" to (name ?: ""))
+    }
+
+    private fun releaseFolder(uri: Uri) {
+        try {
+            contentResolver.releasePersistableUriPermission(uri, READ_WRITE)
+        } catch (_: SecurityException) {
+            // It was gone already.
+        }
+    }
+
+    private fun pick(request: Int, result: MethodChannel.Result, intent: Intent, openable: Boolean = true) {
         waiting = result
         try {
-            startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), request)
+            startActivityForResult(if (openable) intent.addCategory(Intent.CATEGORY_OPENABLE) else intent, request)
         } catch (e: RuntimeException) {
             waiting = null
             toSave = null
@@ -189,7 +239,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (lock.onActivityResult(requestCode, resultCode)) return
         if (attachments.onActivityResult(requestCode, resultCode, data)) return
-        if (requestCode != SAVE && requestCode != OPEN) {
+        if (requestCode != SAVE && requestCode != OPEN && requestCode != FOLDER) {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
@@ -204,7 +254,11 @@ class MainActivity : FlutterActivity() {
         }
         thread {
             try {
-                val answer: Any = if (requestCode == SAVE) write(uri, save!!) else read(uri)
+                val answer: Any = when (requestCode) {
+                    SAVE -> write(uri, save!!)
+                    FOLDER -> keepFolder(uri)
+                    else -> read(uri)
+                }
                 runOnUiThread { result.success(answer) }
             } catch (e: BackupFile.NoRoom) {
                 runOnUiThread { result.error("space", e.message, null) }
@@ -242,6 +296,9 @@ class MainActivity : FlutterActivity() {
         const val SAVE = 7001
         const val OPEN = 7002
         const val ASK = 7003
+        const val FOLDER = 7007
+        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        const val KEEP = READ_WRITE or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
         const val LARGEST = 64 * 1024 * 1024
     }
 }

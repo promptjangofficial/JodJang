@@ -4801,6 +4801,165 @@ void main() {
       expect(await count(tester, ledger), 2);
     });
 
+    group('the app makes by itself', () {
+      final today = DateTime.now();
+      Map<String, String> plan(int daysAgo, {String every = 'day'}) => {
+        'backupEvery': every,
+        'backupFolder': 'content://tree/a',
+        'backupFolderName': 'Safe',
+        'backupId': 'abc123',
+        'backupLast':
+            '${DateTime(today.year, today.month, today.day - daysAgo, 12).millisecondsSinceEpoch}',
+      };
+      Future<void> to(
+        WidgetTester tester,
+        List<AppLifecycleState> states,
+      ) async {
+        for (final state in states) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await settle(tester);
+      }
+
+      const away = [AppLifecycleState.inactive, AppLifecycleState.hidden];
+      const back = [AppLifecycleState.inactive, AppLifecycleState.resumed];
+      Iterable<MethodCall> saves() =>
+          calls.where((c) => c.method == 'saveInto');
+
+      testWidgets('is set up with a folder and made at once', (tester) async {
+        Object? folder;
+        answer(tester, (call) async {
+          return call.method == 'pickFolder' ? folder : null;
+        });
+        final ledger = await start(tester, FakeAttachments());
+        // Backed out: nothing is set up.
+        await tap(tester, find.text('Every week'));
+        expect(find.text('Back up now'), findsNothing);
+        expect(
+          await read(tester, ledger.preferences()),
+          isNot(contains('backupEvery')),
+        );
+
+        folder = {'uri': 'content://tree/a', 'name': 'Safe'};
+        await tap(tester, find.text('Every week'));
+        await settle(tester);
+        final call = saves().single.arguments as Map;
+        expect(call['into'], 'content://tree/a');
+        expect(call['keep'], 5);
+        expect(call['files'], ['a.webp', 'b.webp', 'c.webp']);
+        expect(call['id'], matches(r'^[0-9a-f]{6}$'));
+        expect(find.text('Safe'), findsOneWidget);
+        expect(find.textContaining('Last saved: Today'), findsOneWidget);
+
+        // Its files are still known after it was off.
+        await tap(tester, find.text('Never'));
+        expect(find.text('Safe'), findsNothing);
+        await tap(tester, find.text('Every day'));
+        await settle(tester);
+        expect((saves().last.arguments as Map)['id'], call['id']);
+      });
+
+      for (final (every, days, due) in [
+        ('day', 0, false),
+        ('day', 1, true),
+        ('week', 6, false),
+        ('week', 7, true),
+        ('month', 29, false),
+        ('month', 30, true),
+        // The clock was set back.
+        ('month', -2, true),
+      ]) {
+        testWidgets('is ${due ? '' : 'not '}made when leaving, every $every '
+            'after $days days', (tester) async {
+          answer(tester, (_) async => null);
+          final ledger = await open(
+            tester,
+            phone,
+            samples: true,
+            saved: plan(days, every: every),
+          );
+          await to(tester, away);
+          expect(saves(), hasLength(due ? 1 : 0));
+          // Once is enough.
+          await to(tester, back);
+          await to(tester, away);
+          expect(saves(), hasLength(due ? 1 : 0));
+          await to(tester, back);
+          expect(await entries(tester, ledger), isNotEmpty);
+        });
+      }
+
+      testWidgets('is made while the app is open once it is late', (
+        tester,
+      ) async {
+        answer(tester, (_) async => null);
+        for (final days in [0, 1]) {
+          await open(tester, phone, samples: true, saved: plan(days));
+          await tester.pump(const Duration(seconds: 21));
+          await settle(tester);
+          expect(saves(), isEmpty);
+          await tester.pumpWidget(const SizedBox());
+        }
+        await open(tester, phone, samples: true, saved: plan(2));
+        await tester.pump(const Duration(seconds: 21));
+        await settle(tester);
+        expect(saves(), hasLength(1));
+      });
+
+      testWidgets('waits while a file or folder is picked', (tester) async {
+        var picked = Completer<Object?>();
+        answer(tester, (call) async {
+          return call.method == 'saveInto' || call.method == 'releaseFolder'
+              ? null
+              : picked.future;
+        });
+        await open(tester, phone, samples: true, saved: plan(1));
+        await tap(tester, find.text('Settings').last);
+        await tap(tester, find.text('Backup').first);
+        // What is about to be replaced is not saved over a good one.
+        await tap(tester, find.text('Restore a backup'));
+        await to(tester, away);
+        expect(saves(), isEmpty);
+        picked.complete(null);
+        await to(tester, back);
+        expect(saves(), isEmpty);
+
+        picked = Completer();
+        await tap(tester, find.text('Safe'));
+        await to(tester, away);
+        expect(saves(), isEmpty);
+        picked.complete({'uri': 'content://tree/b', 'name': 'Other'});
+        await to(tester, back);
+        expect((saves().single.arguments as Map)['into'], 'content://tree/b');
+        final left = calls.singleWhere((c) => c.method == 'releaseFolder');
+        expect((left.arguments as Map)['uri'], 'content://tree/a');
+        expect(find.text('Other'), findsOneWidget);
+      });
+
+      testWidgets('says so at home when it did not work', (tester) async {
+        var works = false;
+        answer(tester, (call) async {
+          if (call.method == 'pickFolder') return null;
+          if (!works) throw PlatformException(code: 'file');
+          return null;
+        });
+        await open(tester, phone, samples: true, saved: plan(1));
+        final card = find.text('The last backup did not work.');
+        await to(tester, away);
+        await to(tester, back);
+        expect(card, findsOneWidget);
+        // Still not: another folder can be picked.
+        await tap(tester, card);
+        await settle(tester);
+        expect(calls.last.method, 'pickFolder');
+        expect(card, findsOneWidget);
+        works = true;
+        await tap(tester, card);
+        await settle(tester);
+        expect(card, findsNothing);
+      });
+    });
+
     testWidgets('that does not fit on the device changes nothing', (
       tester,
     ) async {

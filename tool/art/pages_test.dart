@@ -88,7 +88,17 @@ void main() {
         tester,
         size,
         fill: empty ? null : fillWithEverything,
-        saved: {'theme': theme, 'language': language},
+        saved: {
+          'theme': theme,
+          'language': language,
+          if (!empty) ...{
+            'backupEvery': 'week',
+            'backupFolder': 'content://none',
+            'backupFolderName': 'JodJang',
+            'backupId': 'abc123',
+            'backupLast': '${DateTime.now().millisecondsSinceEpoch}',
+          },
+        },
       );
       final shoot = shooter(tester, size, look);
       final s = Strings.of(tester.element(find.byType(Scaffold).first));

@@ -1742,5 +1742,29 @@
   "arrangeCategoriesHint": "Drag a category by its handle to move it. The first ones are the quickest to reach when you add an entry. Switch off the ones you do not need: their entries stay.",
   "entryTime": "Time",
   "withSlip": "With slip",
-  "paoTang": "PaoTang"
+  "paoTang": "PaoTang",
+  "autoBackup": "Back up by itself",
+  "autoBackupBody": "When you leave the app, into a folder you choose. The last {count} are kept. To be safe when this device is lost, choose a memory card or a folder that another app copies elsewhere.",
+  "@autoBackupBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "never": "Never",
+  "everyDay": "Every day",
+  "backupBusy": "Saving…",
+  "backupLast": "Last saved: {when}",
+  "@backupLast": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFailed": "The last backup did not work.",
+  "backupFailedBody": "The folder may be gone or full. Tap to try again or to choose another.",
+  "backupFolder": "Folder",
+  "backupNow": "Back up now"
 }

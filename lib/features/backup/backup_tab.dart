@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
 import '../../data/backup.dart';
-import '../../data/day.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
@@ -15,6 +14,7 @@ import '../../ui/names.dart';
 import '../../ui/page_list.dart';
 import '../../ui/toast.dart';
 import '../attachments/attachment_files.dart';
+import 'auto_backup.dart';
 import 'files.dart';
 
 class BackupTab extends ConsumerStatefulWidget {
@@ -47,11 +47,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     }
   }
 
-  /// Today as 2026-12-13, for file names.
-  String get _date {
-    final d = Day.of(DateTime.now()).number.toString();
-    return '${d.substring(0, 4)}-${d.substring(4, 6)}-${d.substring(6)}';
-  }
+  String get _date => fileDate(DateTime.now());
 
   Future<void> _saveBackup(Strings s) {
     final db = ref.read(ledgerProvider).db;
@@ -187,7 +183,13 @@ class _BackupTabState extends ConsumerState<BackupTab> {
     return CardPage(
       cards: [
         card('savings', s.backupSave, s.backupSaveBody, _saveBackup),
-        card('undo', s.backupRestore, s.backupRestoreBody, _restore),
+        const AutoBackupCard(),
+        card(
+          'undo',
+          s.backupRestore,
+          s.backupRestoreBody,
+          (s) => ref.read(autoBackupProvider.notifier).hold(() => _restore(s)),
+        ),
         card('receipt', s.csvSave, s.csvSaveBody, _saveCsv),
       ],
     );

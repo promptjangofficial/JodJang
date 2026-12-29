@@ -40,6 +40,38 @@ abstract final class Files {
       }) ??
       false;
 
+  /// Lets the user pick a folder, which the app may use until
+  /// [releaseFolder]. Null when they backed out.
+  static Future<({String uri, String name})?> pickFolder() async {
+    final picked = await _channel.invokeMapMethod<String, String>('pickFolder');
+    return picked == null
+        ? null
+        : (uri: picked['uri']!, name: picked['name'] ?? '');
+  }
+
+  static Future<void> releaseFolder(String uri) =>
+      _channel.invokeMethod<void>('releaseFolder', {'uri': uri});
+
+  /// Saves a backup made at [time] into a folder that was picked for it, without asking. Of
+  /// the files with this [id] only the newest [keep] stay.
+  static Future<void> saveInto(
+    String into, {
+    required String id,
+    required String time,
+    required int keep,
+    required Uint8List data,
+    required Directory? folder,
+    required List<String> files,
+  }) => _channel.invokeMethod<void>('saveInto', {
+    'into': into,
+    'id': id,
+    'time': time,
+    'keep': keep,
+    'bytes': data,
+    'folder': folder?.path,
+    'files': files,
+  });
+
   /// Null when the user backed out.
   static Future<OpenedBackup?> openBackup() async {
     final opened = await _channel.invokeMapMethod<String, Object?>('open');

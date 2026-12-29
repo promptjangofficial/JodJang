@@ -8,6 +8,7 @@ import 'art/parrot_stage.dart';
 import 'data/database.dart';
 import 'data/ledger.dart';
 import 'features/attachments/attachment_files.dart';
+import 'features/backup/auto_backup.dart';
 import 'features/entry/quick_add.dart';
 import 'features/lock/device_lock.dart';
 import 'features/lock/lock.dart';
@@ -111,7 +112,9 @@ class JodJangApp extends ConsumerWidget {
                 hidden: settings.hideAmounts,
                 child: ParrotHome(
                   stage: ref.watch(parrotStageProvider),
-                  child: SlipWatch(child: LockGate(child: child!)),
+                  child: SlipWatch(
+                    child: BackupWatch(child: LockGate(child: child!)),
+                  ),
                 ),
               ),
             ),

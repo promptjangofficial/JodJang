@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/slip_source.dart';
 import '../../state/providers.dart';
+import '../backup/auto_backup.dart';
 import '../home/home_layout.dart';
 
 /// Choices about the app itself, saved with the rest of the data. Anything
@@ -22,6 +23,12 @@ class Settings {
   static const _hideAmounts = 'hideAmounts';
   static const _home = 'home';
   static const _slipWallet = 'slipWallet.';
+  static const _backupEvery = 'backupEvery';
+  static const _backupFolder = 'backupFolder';
+  static const _backupFolderName = 'backupFolderName';
+  static const _backupId = 'backupId';
+  static const _backupLast = 'backupLast';
+  static const _backupFailed = 'backupFailed';
 
   /// Null follows the device.
   Locale? get locale => switch (saved[_language]) {
@@ -55,6 +62,26 @@ class Settings {
 
   /// The order of the home page, for [HomeLayout].
   String? get home => saved[_home];
+
+  /// Stays when they are turned off, see [BackupPlan.id].
+  String? get backupId => saved[_backupId];
+
+  /// The backups the app makes by itself. Null for none.
+  BackupPlan? get backup {
+    final every = BackupEvery.values.asNameMap()[saved[_backupEvery]];
+    final folder = saved[_backupFolder];
+    final id = backupId;
+    if (every == null || folder == null || id == null) return null;
+    final last = int.tryParse(saved[_backupLast] ?? '');
+    return BackupPlan(
+      every: every,
+      folder: folder,
+      folderName: saved[_backupFolderName] ?? '',
+      id: id,
+      last: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last),
+      failed: saved[_backupFailed] == 'yes',
+    );
+  }
 }
 
 /// What was saved when the app opened. Handed in from main.
@@ -116,12 +143,47 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setHomeLayout(HomeLayout layout) =>
       _set(Settings._home, layout.encode());
 
-  Future<void> _set(String key, String? value) {
+  Future<void> setBackup(BackupPlan plan) => _setAll({
+    Settings._backupEvery: plan.every.name,
+    Settings._backupFolder: plan.folder,
+    Settings._backupFolderName: plan.folderName,
+    Settings._backupId: plan.id,
+    Settings._backupLast: null,
+    Settings._backupFailed: null,
+  });
+
+  /// Null for never. The folder is forgotten then, but not the id: the files
+  /// are still those of this app when it is turned on again.
+  Future<void> setBackupEvery(BackupEvery? every) => _setAll({
+    Settings._backupEvery: every?.name,
+    if (every == null) ...{
+      Settings._backupFolder: null,
+      Settings._backupFolderName: null,
+      Settings._backupLast: null,
+      Settings._backupFailed: null,
+    },
+  });
+
+  /// [made] is when one was saved. Null when that did not work.
+  Future<void> backupTried(DateTime? made) => _setAll({
+    if (made != null) Settings._backupLast: '${made.millisecondsSinceEpoch}',
+    Settings._backupFailed: made == null ? 'yes' : null,
+  });
+
+  Future<void> _set(String key, String? value) => _setAll({key: value});
+
+  Future<void> _setAll(Map<String, String?> values) async {
     state = Settings({
       for (final MapEntry(key: k, value: v) in state.saved.entries)
-        if (k != key) k: v,
-      key: ?value,
+        if (!values.containsKey(k)) k: v,
+      for (final MapEntry(key: k, value: v) in values.entries) k: ?v,
     });
-    return ref.read(ledgerProvider).setPreference(key, value);
+    final ledger = ref.read(ledgerProvider);
+    // All or none, also when Android closes the app.
+    await ledger.db.transaction(() async {
+      for (final MapEntry(key: k, value: v) in values.entries) {
+        await ledger.setPreference(k, v);
+      }
+    });
   }
 }

@@ -53,6 +53,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-23 | The icons of banks and apps are drawn in our own flat shapes with the brand's colour, like every other picture, no image files. They stay the trademarks of their owners, which the licenses page says. The rules of Google Play are looked up before S-5. |
 | 2026-12-23 | New ready-made categories: only the common ones are shown, the others start hidden, so the entry form stays short. Merit and insurance count for no tax by themselves: donations only count through e-Donation, and insurance is of several kinds. |
 | 2026-12-30 | A new entry shows a clock until a time is chosen, as it is simply made now. The time is always written from 00:00 to 23:59, as on slips. |
+| 2026-12-30 | The app makes a backup by itself when the user leaves it, or while it is open when one is a day late. No background service: nothing changes while the app is closed. Each installation has an id in its file names and only ever removes its own, so devices can share a folder. |
 
 ## Phase 0: Foundation
 
@@ -197,6 +198,11 @@ Asked for by the owner on 2026-12-30.
 
 - [x] E-1 The time of an entry, such as 12:42: before the category and wallet in History, and a button beside the day in the form. A slip fills it in, and it stays when only the day is changed. Home says the day instead for entries that are not from today. Checked on the tablet in all three sizes; scrolling speed on the phone is still to be measured
 - [x] E-2 What a slip says stays with its entry: an icon of its own in History, and the bank or app with the reference beside the picture when the entry is opened. Read from the picture, so it is there for older entries too. Checked on the tablet in all three sizes, with a made-up slip
+- [x] E-3 Backup by itself: into a folder the user picks once, every day, week or month, keeping the last five. Settings says when the last one was made, and Home when one failed. Checked on the tablet in all three sizes, with real files
+  - Found by review: a backup could start while a file to restore was being picked, one from the same day was removed before the new one was whole, and after setting the clock back the new one was the one removed
+- [ ] E-4 A new entry offers the category the same note had before
+- [ ] E-5 The reference of a slip is copied with one tap
+- [ ] E-6 Search finds a reference number, and a filter shows only entries with a slip
 
 ## Phase 7: Online
 

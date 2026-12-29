@@ -9,6 +9,7 @@ import '../../theme/tokens.dart';
 import '../../ui/card.dart';
 import '../../ui/page_list.dart';
 import '../../ui/press.dart';
+import '../backup/auto_backup.dart';
 import '../budgets/budgets.dart';
 import '../goals/goals.dart';
 import '../list/list.dart';
@@ -53,6 +54,10 @@ class OverviewTab extends ConsumerWidget {
         if (cards.contains(HomeCard.scene)) const HomeScene(),
         if (ref.watch(slipsProvider).value?.isNotEmpty ?? false)
           const SlipsCard(),
+        if (ref.watch(
+          settingsProvider.select((s) => s.backup?.failed ?? false),
+        ))
+          const BackupFailedCard(),
       ],
       end: const _ArrangeButton(),
       cards: [
