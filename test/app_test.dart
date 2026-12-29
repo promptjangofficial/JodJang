@@ -2355,6 +2355,120 @@ void main() {
       expect((await row()).deletedAt, isNotNull);
     });
 
+    group('a new entry takes the category of its note', () {
+      /// The categories by what the app calls them inside.
+      late Map<String, String> ids;
+
+      Future<Ledger> start(WidgetTester tester) async {
+        final ledger = await open(tester, tablet);
+        ids = {
+          for (final c in await read(
+            tester,
+            ledger.db.select(ledger.db.categories).get(),
+          ))
+            ?c.seedKey: c.id,
+        };
+        return ledger;
+      }
+
+      Future<void> add(
+        WidgetTester tester,
+        Ledger ledger,
+        String note,
+        String? category, {
+        EntryKind kind = EntryKind.expense,
+        int day = 1,
+      }) => read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: kind,
+            amount: const Money.baht(20),
+            walletId: 'seed-cash',
+            categoryId: category == null ? null : ids[category],
+            note: note,
+            happenedAt: DateTime(2020, 12, day, 9),
+          ),
+        ),
+      );
+
+      Future<void> type(WidgetTester tester, String note) async {
+        await tester.enterText(find.byType(TextField).last, note);
+        for (var i = 0; i < 3; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+
+      /// Saves the form and gives the category it had.
+      Future<String?> saved(WidgetTester tester, Ledger ledger) async {
+        await tap(tester, find.text('7'));
+        await tap(tester, saveKey);
+        final id = (await read(
+          tester,
+          (ledger.db.select(
+            ledger.db.entries,
+          )..where((e) => e.amount.equals(700))).get(),
+        )).last.categoryId;
+        await read(
+          tester,
+          (ledger.db.delete(
+            ledger.db.entries,
+          )..where((e) => e.amount.equals(700))).go(),
+        );
+        return ids.entries.where((e) => e.value == id).firstOrNull?.key;
+      }
+
+      testWidgets('had last, whatever the letters', (tester) async {
+        final ledger = await start(tester);
+        await add(tester, ledger, 'Market', 'food', day: 1);
+        await add(tester, ledger, 'Market', 'groceries', day: 3);
+        await add(tester, ledger, 'Market', null, day: 4);
+        await add(tester, ledger, 'Market', 'food', day: 2);
+        await type(tester, ' market ');
+        expect(await saved(tester, ledger), 'groceries');
+        // The next one starts with nothing.
+        expect(await saved(tester, ledger), isNull);
+        // And only the same note counts.
+        await type(tester, 'Market');
+        await type(tester, 'Markets');
+        expect(await saved(tester, ledger), isNull);
+      });
+
+      testWidgets('but what the user picks stays', (tester) async {
+        final ledger = await start(tester);
+        await add(tester, ledger, 'Market', 'groceries');
+        await tap(tester, find.text('Food'));
+        await type(tester, 'Market');
+        expect(await saved(tester, ledger), 'food');
+        // None is a choice too.
+        await type(tester, 'Market');
+        await tap(tester, find.text('Groceries'));
+        await type(tester, 'market');
+        expect(await saved(tester, ledger), isNull);
+      });
+
+      testWidgets('of its own kind, and none that is hidden', (tester) async {
+        final ledger = await start(tester);
+        await add(tester, ledger, 'Ann', 'food');
+        await add(tester, ledger, 'Ann', 'salary', kind: EntryKind.income);
+        await type(tester, 'Ann');
+        await tap(tester, find.text('Income').last);
+        await type(tester, 'Ann');
+        expect(await saved(tester, ledger), 'salary');
+        await read(
+          tester,
+          (ledger.db.update(ledger.db.categories)
+                ..where((c) => c.id.equals(ids['salary']!)))
+              .write(const CategoriesCompanion(hidden: Value(true))),
+        );
+        await type(tester, 'Ann');
+        expect(await saved(tester, ledger), isNull);
+      });
+    });
+
     testWidgets('a half-typed entry lets go of a deleted category', (
       tester,
     ) async {

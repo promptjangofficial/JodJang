@@ -124,6 +124,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   String? _wallet;
   String? _toWallet;
   String? _category;
+
+  /// Whether the user chose it, or chose none. Until then it is the one that
+  /// the same note had before.
+  bool _pickedCategory = false;
+  String _lastNote = '';
   TaxTag _tax = _noTax;
 
   static const TaxTag _noTax = (kind: null, withheld: null);
@@ -213,6 +218,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         _wallet = _payFrom(_toWallet);
       }
     }
+    if (_suggests) {
+      _note.addListener(_noteChanged);
+      if (_note.text.isNotEmpty) _noteChanged();
+    }
     if (widget.slip case final slip?) {
       ref.listenManual(
         slipReadingProvider(slip),
@@ -265,6 +274,31 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     _typed = true;
     _amount = amount;
   });
+
+  /// Whether the note says which category it is. Only for what has none yet.
+  bool get _suggests =>
+      widget.entry == null &&
+      widget.repeat == null &&
+      widget.items == null &&
+      widget.bill == null;
+
+  void _noteChanged() {
+    // Also called when only the cursor moved.
+    final note = _note.text.trim();
+    if (note == _lastNote) return;
+    _lastNote = note;
+    _suggest().ignore();
+  }
+
+  Future<void> _suggest() async {
+    final note = _lastNote;
+    final kind = _kind;
+    if (_pickedCategory || kind == EntryKind.transfer) return;
+    final id = await ref.read(ledgerProvider).categoryForNote(note, kind);
+    if (!mounted || _saving || _pickedCategory) return;
+    if (note != _lastNote || kind != _kind || id == _category) return;
+    setState(() => _category = id);
+  }
 
   /// The wallet used last, or another one with money of its own, to move some
   /// to the wallet [to].
@@ -413,6 +447,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       _amount = const AmountInput();
       _note.clear();
       _category = null;
+      _pickedCategory = false;
       _tax = _noTax;
       _when = null;
       _attached = const [];
@@ -533,6 +568,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           _amount = const AmountInput();
           _note.clear();
           _category = null;
+          _pickedCategory = false;
           _tax = _noTax;
           _when = null;
           _attached = const [];
@@ -542,12 +578,16 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     ).whenComplete(() => _splitting = false).ignore();
   }
 
-  void _setKind(EntryKind kind) => setState(() {
+  void _setKind(EntryKind kind) {
     if (kind == _kind) return;
-    _kind = kind;
-    _category = null;
-    _tax = _noTax;
-  });
+    setState(() {
+      _kind = kind;
+      _category = null;
+      _pickedCategory = false;
+      _tax = _noTax;
+    });
+    if (_suggests) _suggest().ignore();
+  }
 
   CategoryRow? get _categoryRow => _kind == EntryKind.transfer
       ? null
@@ -818,8 +858,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             categories: ref.watch(categoriesProvider(_kind)),
             current: widget.entry?.category ?? widget.repeat?.category,
             chosen: _category,
-            onChosen: (id) =>
-                setState(() => _category = id == _category ? null : id),
+            onChosen: (id) => setState(() {
+              _pickedCategory = true;
+              _category = id == _category ? null : id;
+            }),
           ),
         ],
       ],

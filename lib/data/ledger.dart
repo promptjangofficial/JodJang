@@ -1533,6 +1533,33 @@ class Ledger {
   static String _lower(String text) =>
       text.replaceAllMapped(RegExp('[A-Z]+'), (m) => m[0]!.toLowerCase());
 
+  /// The category that the last entry of [kind] with this [note] has. Null
+  /// when there is none, or when it is hidden by now.
+  Future<String?> categoryForNote(String note, EntryKind kind) async {
+    final text = note.trim();
+    if (text.isEmpty) return null;
+    final e = db.entries;
+    final c = db.categories;
+    final row =
+        await (db.select(e).join([innerJoin(c, c.id.equalsExp(e.categoryId))])
+              ..where(
+                e.deletedAt.isNull() &
+                    e.kind.equalsValue(kind) &
+                    e.note.lower().equals(_lower(text)),
+              )
+              ..orderBy([
+                OrderingTerm.desc(e.day),
+                OrderingTerm.desc(e.happenedAt),
+                OrderingTerm.desc(e.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    final category = row?.readTable(c);
+    return category == null || category.hidden || category.deletedAt != null
+        ? null
+        : category.id;
+  }
+
   /// Newest first, at most [limit]. Or those with the largest amounts first.
   /// [taxed] takes only those that may count for tax.
   Stream<List<Entry>> watchEntries(
