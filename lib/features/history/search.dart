@@ -18,17 +18,19 @@ class Search {
     this.range = allDays,
     this.walletId,
     this.categoryId,
+    this.withSlip = false,
   });
 
   final String text;
   final DayRange range;
   final String? walletId;
   final String? categoryId;
+  final bool withSlip;
 
   bool get isEmpty => text.trim().isEmpty && !hasFilters;
 
   bool get hasFilters =>
-      range != allDays || walletId != null || categoryId != null;
+      range != allDays || walletId != null || categoryId != null || withSlip;
 
   /// Without a wallet or category that was deleted since it was chosen.
   Search known(List<Wallet> wallets, List<CategoryRow> categories) => Search(
@@ -36,6 +38,7 @@ class Search {
     range: range,
     walletId: wallets.any((w) => w.id == walletId) ? walletId : null,
     categoryId: categories.any((c) => c.id == categoryId) ? categoryId : null,
+    withSlip: withSlip,
   );
 
   /// The same thing for the database. Words are also looked up in the names of
@@ -48,6 +51,7 @@ class Search {
     range: range,
     walletId: walletId,
     categoryId: categoryId,
+    withSlip: withSlip,
     words: [
       for (final word in text.trim().split(RegExp(r'\s+')))
         if (word.isNotEmpty)
@@ -95,6 +99,8 @@ class SearchNotifier extends Notifier<Search> {
 
   void setCategory(String? id) => _set(categoryId: () => id);
 
+  void setWithSlip(bool on) => _set(withSlip: on);
+
   void clearFilters() => state = Search(text: state.text);
 
   void _set({
@@ -102,10 +108,12 @@ class SearchNotifier extends Notifier<Search> {
     DayRange? range,
     String? Function()? walletId,
     String? Function()? categoryId,
+    bool? withSlip,
   }) => state = Search(
     text: text ?? state.text,
     range: range ?? state.range,
     walletId: walletId == null ? state.walletId : walletId(),
     categoryId: categoryId == null ? state.categoryId : categoryId(),
+    withSlip: withSlip ?? state.withSlip,
   );
 }

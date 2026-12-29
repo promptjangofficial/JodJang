@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/ledger.dart';
+import '../../data/slip_reference.dart';
 import '../../data/slip_source.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
@@ -85,23 +86,28 @@ class EntryAttachments extends ConsumerWidget {
     ({String of, Widget text})? note;
     // One after another, up to the first slip.
     for (final r in rows) {
-      final read = ref.watch(
-        savedSlipProvider((file: r.file, reference: r.reference)),
-      );
+      final read = ref.watch(savedSlipProvider(r.file));
       if (read.isLoading) break;
-      if (read.value case final slip?) {
-        final code = slip.code;
+      final code = read.value?.code;
+      final source = read.value?.source;
+      final reference =
+          code?.reference ??
+          switch (r.reference) {
+            final text? => SlipReference(text).number,
+            null => null,
+          };
+      if (source != null || reference != null) {
         note = (
           of: r.file,
           text: SlipSender(
             name: code != null
                 ? senderOf(s, code)
-                : switch (slip.source) {
+                : switch (source) {
                     SlipSource.trueMoney => s.trueMoney,
                     SlipSource.paoTang => s.paoTang,
                     _ => null,
                   },
-            reference: code?.reference ?? slip.reference,
+            reference: reference,
           ),
         );
         break;

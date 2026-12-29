@@ -689,6 +689,9 @@ class Backup {
     try {
       await db.transaction(() async {
         await db.delete(db.attachments).go();
+        await (db.delete(
+          db.preferences,
+        )..where((p) => p.key.equals(Ledger.referencesRead))).go();
         await db.delete(db.slips).go();
         await db.delete(db.entries).go();
         await db.delete(db.plans).go();

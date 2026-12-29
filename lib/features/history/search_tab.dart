@@ -17,8 +17,8 @@ import 'entry_list.dart';
 import 'found.dart';
 import 'search.dart';
 
-/// Finds entries by any word that can be read on them, and by date, wallet
-/// and category. Without a search it shows everything.
+/// Finds entries by any word that can be read on them, and by date, wallet,
+/// category and whether they have a slip. Without a search it shows everything.
 class SearchTab extends ConsumerStatefulWidget {
   const SearchTab({super.key});
 
@@ -203,6 +203,12 @@ class _SearchTabState extends ConsumerState<SearchTab> {
                 label: category == null ? s.csvCategory : s.category(category),
                 selected: category != null,
                 onTap: () => _pickCategory(categories, search.categoryId),
+              ),
+              ChoiceTile(
+                icon: Icons.receipt_long_rounded,
+                label: s.withSlip,
+                selected: search.withSlip,
+                onTap: () => _change.setWithSlip(!search.withSlip),
               ),
               if (search.hasFilters)
                 ChoiceTile(

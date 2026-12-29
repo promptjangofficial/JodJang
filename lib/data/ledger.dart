@@ -1510,6 +1510,7 @@ class Ledger {
       e.walletId.equals(id) | e.toWalletId.equals(id),
     if (f.categoryId case final id?) e.categoryId.equals(id),
     if (f.personId case final id?) e.personId.equals(id),
+    if (f.withSlip) _hasSlip(e),
     for (final word in f.words) _fits(e, word),
   ]);
 
@@ -1521,6 +1522,7 @@ class Ledger {
     ]).isBiggerThanValue(0),
     if (word.amounts case (:final from, :final to))
       e.amount.isBetweenValues(from.satang, to.satang),
+    if (word.reference case final text?) e.id.isInQuery(_withReference(text)),
     if (word.categoryIds.isNotEmpty) e.categoryId.isIn(word.categoryIds),
     if (word.walletIds.isNotEmpty) ...[
       e.walletId.isIn(word.walletIds),
@@ -1528,6 +1530,38 @@ class Ledger {
     ],
     if (word.kinds.isNotEmpty) e.kind.isInValues(word.kinds),
   ]);
+
+  /// Whether one of its pictures is a payment slip.
+  Expression<bool> _hasSlip($EntriesTable e) => existsQuery(
+    db.select(db.attachments)..where(
+      (a) =>
+          a.entryId.equalsExp(e.id) &
+          a.deletedAt.isNull() &
+          // Not every slip has a reference.
+          (a.reference.isNotNull() |
+              a.file.isInQuery(
+                db.selectOnly(db.slips)..addColumns([db.slips.file]),
+              )),
+    ),
+  );
+
+  /// The entries with a slip that has [text] in its reference, as it is shown.
+  BaseSelectStatement<Object?> _withReference(String text) {
+    final a = db.attachments;
+    return db.selectOnly(a)
+      ..addColumns([a.entryId])
+      ..where(
+        a.deletedAt.isNull() &
+            FunctionCallExpression<int>('instr', [
+              FunctionCallExpression<String>('replace', [
+                a.reference,
+                const Constant(SlipReference.bill),
+                const Constant(''),
+              ]).lower(),
+              Variable(_lower(text)),
+            ]).isBiggerThanValue(0),
+      );
+  }
 
   /// Small letters the way SQLite makes them: only A to Z.
   static String _lower(String text) =>
@@ -1588,18 +1622,7 @@ class Ledger {
         (a) => a.entryId.equalsExp(db.entries.id) & a.deletedAt.isNull(),
       ),
     );
-    final slip = existsQuery(
-      db.select(db.attachments)..where(
-        (a) =>
-            a.entryId.equalsExp(db.entries.id) &
-            a.deletedAt.isNull() &
-            // Not every slip has a reference.
-            (a.reference.isNotNull() |
-                a.file.isInQuery(
-                  db.selectOnly(db.slips)..addColumns([db.slips.file]),
-                )),
-      ),
-    );
+    final slip = _hasSlip(db.entries);
     final query =
         db.select(db.entries).join([
             innerJoin(from, from.id.equalsExp(db.entries.walletId)),
@@ -2589,6 +2612,53 @@ class Ledger {
           (a) => a.entryId.equals(entryId) & a.file.equals(filed.single.file),
         ))
         .write(AttachmentsCompanion(reference: Value(reference)));
+  }
+
+  /// How many attachments [readReferences] is done with. Their rows are only
+  /// ever added, and a restored backup starts again.
+  static const referencesRead = 'referencesRead';
+
+  /// Finds the references of pictures that did not come as slips, with [read].
+  /// Every picture is looked at once.
+  Future<void> readReferences(
+    Future<SlipReference?> Function(String file) read,
+  ) async {
+    Future<int> done() async =>
+        int.tryParse((await preferences())[referencesRead] ?? '') ?? 0;
+    final a = db.attachments;
+    while (true) {
+      final before = await done();
+      final next =
+          await (db.select(a).addColumns([a.rowId])
+                ..where(a.rowId.isBiggerThanValue(before))
+                ..orderBy([OrderingTerm.asc(a.rowId)])
+                ..limit(1))
+              .getSingleOrNull();
+      if (next == null) return;
+      final row = next.readTable(a);
+      final found = row.reference == null ? await read(row.file) : null;
+      await db.transaction(() async {
+        // A backup was restored meanwhile: these are others now.
+        final still =
+            await (db.select(a)..where(
+                  (a) =>
+                      a.rowId.equals(next.read(a.rowId)!) & a.id.equals(row.id),
+                ))
+                .get();
+        if (still.isEmpty || await done() != before) return;
+        if (found != null) {
+          await (db.update(
+            a,
+          )..where((a) => a.id.equals(row.id) & a.reference.isNull())).write(
+            AttachmentsCompanion(
+              reference: Value(found),
+              updatedAt: Value(_now()),
+            ),
+          );
+        }
+        await setPreference(referencesRead, '${next.read(a.rowId)}');
+      });
+    }
   }
 
   /// The last entry made from the same picture.

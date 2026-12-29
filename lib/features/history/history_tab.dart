@@ -18,35 +18,51 @@ import '../../ui/save_bar.dart';
 import 'entry_list.dart';
 import 'found.dart';
 
-/// The wallet and category the lists in History are limited to. Kept while
-/// the app runs, for all of its tabs.
+/// What the lists in History are limited to.
+typedef HistoryChoice = ({String? walletId, String? categoryId, bool withSlip});
+
+/// Kept while the app runs, for all of its tabs.
 final historyChoiceProvider =
-    NotifierProvider<
-      HistoryChoiceNotifier,
-      ({String? walletId, String? categoryId})
-    >(HistoryChoiceNotifier.new);
+    NotifierProvider<HistoryChoiceNotifier, HistoryChoice>(
+      HistoryChoiceNotifier.new,
+    );
 
-class HistoryChoiceNotifier
-    extends Notifier<({String? walletId, String? categoryId})> {
+class HistoryChoiceNotifier extends Notifier<HistoryChoice> {
+  static const HistoryChoice _any = (
+    walletId: null,
+    categoryId: null,
+    withSlip: false,
+  );
+
   @override
-  ({String? walletId, String? categoryId}) build() =>
-      (walletId: null, categoryId: null);
+  HistoryChoice build() => _any;
 
-  void setWallet(String? id) =>
-      state = (walletId: id, categoryId: state.categoryId);
+  void setWallet(String? id) => state = (
+    walletId: id,
+    categoryId: state.categoryId,
+    withSlip: state.withSlip,
+  );
 
-  void setCategory(String? id) =>
-      state = (walletId: state.walletId, categoryId: id);
+  void setCategory(String? id) => state = (
+    walletId: state.walletId,
+    categoryId: id,
+    withSlip: state.withSlip,
+  );
 
-  void clear() => state = (walletId: null, categoryId: null);
+  void setWithSlip(bool on) => state = (
+    walletId: state.walletId,
+    categoryId: state.categoryId,
+    withSlip: on,
+  );
+
+  void clear() => state = _any;
 }
+
+typedef _Choice = ({Wallet? wallet, CategoryRow? category, bool withSlip});
 
 /// What of the choice counts in a tab: a category of spending means nothing
 /// among income, and a wallet may have been deleted since.
-({Wallet? wallet, CategoryRow? category}) _choiceFor(
-  WidgetRef ref,
-  EntryKind? kind,
-) {
+_Choice _choiceFor(WidgetRef ref, EntryKind? kind) {
   final choice = ref.watch(historyChoiceProvider);
   final wallets = ref.watch(allWalletsProvider).value ?? const <Wallet>[];
   final categories =
@@ -58,19 +74,18 @@ class HistoryChoiceNotifier
           (c) => c.id == choice.categoryId && (kind == null || c.kind == kind),
         )
         .firstOrNull,
+    withSlip: choice.withSlip,
   );
 }
 
-EntryFilter _filter(
-  EntryKind? kind,
-  DayRange range,
-  ({Wallet? wallet, CategoryRow? category}) choice,
-) => EntryFilter(
-  kind: kind,
-  range: range,
-  walletId: choice.wallet?.id,
-  categoryId: choice.category?.id,
-);
+EntryFilter _filter(EntryKind? kind, DayRange range, _Choice choice) =>
+    EntryFilter(
+      kind: kind,
+      range: range,
+      walletId: choice.wallet?.id,
+      categoryId: choice.category?.id,
+      withSlip: choice.withSlip,
+    );
 
 void _showFilter(BuildContext context, EntryKind? kind, DayRange range) =>
     showPanel<void>(context, (_) => _FilterPanel(kind, range), maxHeight: 640);
@@ -88,9 +103,9 @@ class HistoryTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final choice = _choiceFor(ref, kind);
-    final (:wallet, :category) = choice;
+    final (:wallet, :category, :withSlip) = choice;
     final filter = _filter(kind, range, choice);
-    final on = wallet != null || category != null;
+    final on = wallet != null || category != null || withSlip;
     return Column(
       children: [
         if (on) ...[
@@ -110,6 +125,13 @@ class HistoryTab extends ConsumerWidget {
                   ChoiceTile(
                     picture: category.icon,
                     label: s.category(category),
+                    selected: true,
+                    onTap: () => _showFilter(context, kind, range),
+                  ),
+                if (withSlip)
+                  ChoiceTile(
+                    icon: Icons.receipt_long_rounded,
+                    label: s.withSlip,
                     selected: true,
                     onTap: () => _showFilter(context, kind, range),
                   ),
@@ -154,8 +176,8 @@ class HistoryFilterButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final c = context.colors;
-    final (:wallet, :category) = _choiceFor(ref, kind);
-    final on = wallet != null || category != null;
+    final (:wallet, :category, :withSlip) = _choiceFor(ref, kind);
+    final on = wallet != null || category != null || withSlip;
     return Tooltip(
       message: s.filter,
       excludeFromSemantics: true,
@@ -229,6 +251,19 @@ class _FilterPanel extends ConsumerWidget {
                     selected: w.id == choice.wallet?.id,
                     onTap: () => change.setWallet(w.id),
                   ),
+              ]),
+              group(s.slip, [
+                ChoiceTile(
+                  label: s.tabAll,
+                  selected: !choice.withSlip,
+                  onTap: () => change.setWithSlip(false),
+                ),
+                ChoiceTile(
+                  icon: Icons.receipt_long_rounded,
+                  label: s.withSlip,
+                  selected: choice.withSlip,
+                  onTap: () => change.setWithSlip(true),
+                ),
               ]),
               for (final k in [EntryKind.expense, EntryKind.income])
                 if (kind == null || kind == k)

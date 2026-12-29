@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -86,41 +89,63 @@ final slipReadingProvider = StreamProvider.autoDispose
       );
     });
 
-/// What a picture of a saved entry says about the payment. Only what can be
-/// told at once: the amount and the time are in the entry already.
-@immutable
-class SavedSlip {
-  const SavedSlip({this.code, this.source, this.reference});
+/// Finds the references of slips that were attached like any other picture, so
+/// that a search finds them. Goes on with those that are added later.
+class SlipReferences {
+  SlipReferences(this._ledger, this._files);
 
-  final PaidCode? code;
+  final Ledger _ledger;
+  final AttachmentFiles _files;
+  Future<void>? _work;
+  bool _again = false;
 
-  /// Without a [code], as far as the name of the picture tells it.
-  final SlipSource? source;
+  StreamSubscription<Object?> start() {
+    _find();
+    return _ledger.db
+        .tableUpdates(TableUpdateQuery.onTable(_ledger.db.attachments))
+        .listen((_) => _find());
+  }
 
-  /// Without a [code], the number of a bill.
-  final String? reference;
+  void _find() {
+    if (_work != null) {
+      _again = true;
+      return;
+    }
+    _again = false;
+    _work = _ledger.readReferences(_read).catchError((_) {}).whenComplete(() {
+      _work = null;
+      if (_again) _find();
+    });
+  }
+
+  Future<SlipReference?> _read(String file) async {
+    try {
+      final code = SlipCode.best(await _files.codes(file));
+      return code is PaidCode ? SlipReference(code.reference) : null;
+    } on Object {
+      // It must not keep the others from being read.
+      return null;
+    }
+  }
 }
 
-/// Null for any other picture. Read from the picture each time, so it is there
-/// for entries of older versions and out of a backup as well.
+/// What a saved picture says about its slip: nothing for any other picture.
+/// Read from the picture each time, so it is there for entries of older
+/// versions and out of a backup as well.
 final savedSlipProvider = FutureProvider.autoDispose
-    .family<SavedSlip?, ({String file, String? reference})>((ref, row) async {
+    .family<({PaidCode? code, SlipSource? source}), String>((ref, file) async {
       final ledger = ref.watch(ledgerProvider);
       final code = SlipCode.best(
-        await ref.watch(attachmentFilesProvider).codes(row.file),
+        await ref.watch(attachmentFilesProvider).codes(file),
       );
-      if (!ref.mounted) return null;
+      if (!ref.mounted) return (code: null, source: null);
       // Or it would go and come back with the keyboard.
       ref.keepAlive();
-      if (code is PaidCode) return SavedSlip(code: code);
-      final source = SlipSource.of(name: await ledger.slipName(row.file));
-      final number = switch (row.reference) {
-        final text? => SlipReference(text).number,
-        null => null,
-      };
-      return source == null && number == null
-          ? null
-          : SavedSlip(source: source, reference: number);
+      if (code is PaidCode) return (code: code, source: null);
+      return (
+        code: null,
+        source: SlipSource.of(name: await ledger.slipName(file)),
+      );
     });
 
 /// What is known by now about [slip]. Null when its picture is not one of

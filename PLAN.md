@@ -54,6 +54,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-23 | New ready-made categories: only the common ones are shown, the others start hidden, so the entry form stays short. Merit and insurance count for no tax by themselves: donations only count through e-Donation, and insurance is of several kinds. |
 | 2026-12-30 | A new entry shows a clock until a time is chosen, as it is simply made now. The time is always written from 00:00 to 23:59, as on slips. |
 | 2026-12-30 | The app makes a backup by itself when the user leaves it, or while it is open when one is a day late. No background service: nothing changes while the app is closed. Each installation has an id in its file names and only ever removes its own, so devices can share a folder. |
+| 2026-12-30 | A search looks into slip references only from six characters on. Shorter numbers are in many of them by chance and would hide the amounts. |
 
 ## Phase 0: Foundation
 
@@ -202,7 +203,8 @@ Asked for by the owner on 2026-12-30.
   - Found by review: a backup could start while a file to restore was being picked, one from the same day was removed before the new one was whole, and after setting the clock back the new one was the one removed
 - [x] E-4 A new entry takes the category that the last entry with the same note had, until the user picks one. Checked on the tablet in all three sizes
 - [x] E-5 The reference of a slip is copied with one tap, and the line itself says so for a moment. Checked on the tablet in all three sizes
-- [ ] E-6 Search finds a reference number, and a filter shows only entries with a slip
+- [x] E-6 Search finds the reference number of a slip or six characters of it, and a filter in the search and the history shows only entries with a slip. The QR codes of pictures attached by hand are read once in the background, those of older versions too. Checked on the tablet in all three sizes, also with a slip attached by hand
+  - Found by review: a backup restored during the very first reading, and one picture that cannot be read kept out all others
 
 ## Phase 7: Online
 

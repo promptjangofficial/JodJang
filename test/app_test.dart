@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -14,10 +15,12 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:jodjang/app.dart';
 import 'package:jodjang/art/parrot.dart';
 import 'package:jodjang/data/asset_kind.dart';
+import 'package:jodjang/data/backup.dart';
 import 'package:jodjang/data/database.dart';
 import 'package:jodjang/data/day.dart';
 import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/rhythm.dart';
+import 'package:jodjang/data/slip_reference.dart';
 import 'package:jodjang/data/tax_kind.dart';
 import 'package:jodjang/data/tax_profile.dart';
 import 'package:jodjang/data/wallet_brand.dart';
@@ -44,6 +47,7 @@ import 'package:jodjang/features/settings/licenses_page.dart';
 import 'package:jodjang/features/settings/settings.dart';
 import 'package:jodjang/features/setup/setup_page.dart';
 import 'package:jodjang/features/slips/slip_note.dart';
+import 'package:jodjang/features/slips/slip_reading.dart';
 import 'package:jodjang/features/slips/slips.dart';
 import 'package:jodjang/features/tax/tax_profile_editor.dart';
 import 'package:jodjang/features/tax/tax_tag.dart';
@@ -1075,6 +1079,201 @@ void main() {
     await tap(tester, find.bySemanticsLabel('Clear'));
     expect(find.text('BTS'), findsOneWidget);
     expect(find.text('Nothing found'), findsNothing);
+  });
+
+  group('entries with a slip', () {
+    const code = '0041000600000101030060220C20261220123456789015102TH91043029';
+
+    /// One with the slip of a bank, one with that of a True App bill, one with
+    /// a slip that was attached by hand and one with another picture.
+    Future<Ledger> start(WidgetTester tester, FakeAttachments files) async {
+      files.qr['hand'] = [code];
+      return open(
+        tester,
+        phone,
+        attachments: files,
+        fill: (ledger) async {
+          Future<String> add(String note, List<String> pictures) =>
+              ledger.addEntry(
+                EntryDraft(
+                  kind: EntryKind.expense,
+                  amount: const Money.baht(20),
+                  walletId: 'seed-cash',
+                  note: note,
+                  attachments: [for (final p in pictures) (file: p, hash: p)],
+                  happenedAt: DateTime.now(),
+                ),
+              );
+          await add('Bank', ['bank.webp']);
+          await add('Bill', ['bill.webp']);
+          await add('Hand', ['photo.webp', 'hand.webp']);
+          await add('Photo', ['other.webp']);
+          await add('Nothing', []);
+          for (final (file, reference) in [
+            ('bank.webp', '015357123456ABC99999'),
+            ('bill.webp', 'bill:261220184205123456'),
+          ]) {
+            await (ledger.db.update(ledger.db.attachments)
+                  ..where((a) => a.file.equals(file)))
+                .write(AttachmentsCompanion(reference: Value(reference)));
+          }
+        },
+      );
+    }
+
+    void shows(List<String> notes) {
+      for (final note in ['Bank', 'Bill', 'Hand', 'Photo', 'Nothing']) {
+        expect(
+          find.text(note),
+          notes.contains(note) ? findsOneWidget : findsNothing,
+          reason: note,
+        );
+      }
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('are found by its reference', (tester) async {
+      final files = FakeAttachments();
+      final ledger = await start(tester, files);
+      await tap(tester, find.text('History'));
+      await tap(tester, searchTab);
+      Future<void> look(String text, List<String> found) async {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pumpAndSettle();
+        shows(found);
+      }
+
+      await look('015357123456abc99999', ['Bank']);
+      await look('6abc99', ['Bank']);
+      await look('261220184205123456', ['Bill']);
+      // Both have it, but it is as short as an amount.
+      await look('12345', []);
+      await look('123456', ['Bank', 'Bill']);
+      // This is only what the app puts before it.
+      await look('bill:26', []);
+      await look('C2026122012345678901', []);
+
+      // The one attached by hand is found once the app has read it.
+      final work = SlipReferences(ledger, files).start();
+      addTearDown(work.cancel);
+      await settle(tester);
+      shows(['Hand']);
+      // And one that is attached from now on.
+      files.qr['new'] = [code];
+      final id = (await entries(
+        tester,
+        ledger,
+      )).firstWhere((e) => e.note == 'Nothing').id;
+      await read(
+        tester,
+        ledger.addAttachments(id, [(file: 'new.webp', hash: 'new')]),
+      );
+      await settle(tester);
+      shows(['Hand', 'Nothing']);
+
+      // A backup from before starts again.
+      final backup = await read(tester, Backup.write(ledger.db));
+      final old = utf8
+          .decode(backup.data)
+          .replaceAll('C2026122012345678901', '')
+          .replaceAll('"reference": ""', '"reference": null');
+      await read(
+        tester,
+        Backup.read(Uint8List.fromList(utf8.encode(old))).restoreTo(ledger.db),
+      );
+      await settle(tester);
+      shows(['Hand', 'Nothing']);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('are read again when a backup comes in between', (
+      tester,
+    ) async {
+      final files = FakeAttachments();
+      final ledger = await start(tester, files);
+      final hand = (await entries(
+        tester,
+        ledger,
+      )).firstWhere((e) => e.note == 'Hand').id;
+      // The first picture there will be another one, and one cannot be read.
+      final data = await read<({Uint8List data, List<String> files})>(
+        tester,
+        Backup.write(ledger.db),
+      );
+      final json = jsonDecode(utf8.decode(data.data)) as Map<String, Object?>;
+      final pictures = json['attachments']! as List<Object?>;
+      json['attachments'] = [
+        for (final p in pictures.cast<Map<String, Object?>>().reversed)
+          {...p, 'reference': null},
+      ];
+      final backup = Backup.read(
+        Uint8List.fromList(utf8.encode(jsonEncode(json))),
+      );
+      await read<void>(
+        tester,
+        ledger.db
+            .update(ledger.db.attachments)
+            .write(const AttachmentsCompanion(reference: Value(null))),
+      );
+      final looked = <String>[];
+      await read<void>(
+        tester,
+        ledger.readReferences((file) async {
+          looked.add(file);
+          if (looked.length == 1) await backup.restoreTo(ledger.db);
+          return file == 'hand.webp' ? const SlipReference('C1') : null;
+        }),
+      );
+      expect(looked.first, 'bank.webp');
+      expect(looked.skip(1), [
+        'other.webp',
+        'hand.webp',
+        'photo.webp',
+        'bill.webp',
+        'bank.webp',
+      ]);
+      final rows = await read<List<AttachmentRow>>(
+        tester,
+        ledger.db.select(ledger.db.attachments).get(),
+      );
+      final found = rows.singleWhere((a) => a.reference != null);
+      expect(found.entryId, hand);
+      expect(found.file, 'hand.webp');
+    });
+
+    testWidgets('are shown alone in the search and the history', (
+      tester,
+    ) async {
+      await start(tester, FakeAttachments());
+      await tap(tester, find.text('History'));
+      shows(['Bank', 'Bill', 'Hand', 'Photo', 'Nothing']);
+      // Not with [tap], which would scroll the tabs to reach the button.
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.widgetWithText(ChoiceTile, 'With slip'));
+      await tap(tester, find.text('Show 2 entries'));
+      shows(['Bank', 'Bill']);
+      await tap(tester, find.text('Clear filters'));
+      shows(['Bank', 'Bill', 'Hand', 'Photo', 'Nothing']);
+
+      await tap(tester, searchTab);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'With slip'));
+      shows(['Bank', 'Bill']);
+      expect(find.text('2 entries'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'bank');
+      await tester.pumpAndSettle();
+      shows(['Bank']);
+      await tap(tester, find.widgetWithText(ChoiceTile, 'With slip'));
+      expect(find.text('Clear filters'), findsNothing);
+    });
   });
 
   testWidgets('search filters can be chosen, combined and cleared', (

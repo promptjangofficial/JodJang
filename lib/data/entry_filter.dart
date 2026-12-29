@@ -13,6 +13,7 @@ class EntryFilter {
     this.categoryId,
     this.personId,
     this.range = allDays,
+    this.withSlip = false,
     this.words = const [],
   });
 
@@ -23,6 +24,9 @@ class EntryFilter {
   final String? categoryId;
   final String? personId;
   final DayRange range;
+
+  /// Only those with a payment slip.
+  final bool withSlip;
 
   /// An entry has to fit every one of them.
   final List<SearchWord> words;
@@ -35,6 +39,7 @@ class EntryFilter {
       other.categoryId == categoryId &&
       other.personId == personId &&
       other.range == range &&
+      other.withSlip == withSlip &&
       listEquals(other.words, words);
 
   @override
@@ -44,12 +49,13 @@ class EntryFilter {
     categoryId,
     personId,
     range,
+    withSlip,
     Object.hashAll(words),
   );
 }
 
-/// One word the user searches for. It fits an entry when it is in the note or
-/// is the amount, or when the entry has one of these categories, wallets or kinds.
+/// One word the user searches for. It fits an entry when it is in the note,
+/// is the amount or part of the reference of a slip, or when the entry has one of these categories, wallets or kinds.
 /// Their names are translated, so the database cannot look in them itself.
 @immutable
 class SearchWord {
@@ -66,6 +72,10 @@ class SearchWord {
 
   /// For entries that are listed by the name of their kind, like transfers.
   final Set<EntryKind> kinds;
+
+  /// What it can be of the reference of a slip. Null when it is so short that
+  /// it would be in many of them by chance, like an amount.
+  String? get reference => text.length < 6 ? null : text;
 
   /// The amounts it can stand for, both included: `65` is also ฿65.50, but
   /// `65.5` is only that. Null when it is not a number.

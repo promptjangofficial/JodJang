@@ -235,7 +235,7 @@
   "sayMove": "Pick me up and put me anywhere you like.",
   "sayNight": "Sleepy... All the coins are still here.",
   "search": "Search",
-  "searchHint": "Note, category, wallet or amount",
+  "searchHint": "Note, category, wallet, amount, ref.",
   "clearSearch": "Clear",
   "clearFilters": "Clear filters",
   "chooseDates": "Choose dates",

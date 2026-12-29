@@ -16,6 +16,7 @@ import 'features/lock/lock_gate.dart';
 import 'features/repeats/reminders.dart';
 import 'features/settings/settings.dart';
 import 'features/setup/setup_page.dart';
+import 'features/slips/slip_reading.dart';
 import 'features/slips/slips.dart';
 import 'l10n/gen/strings.dart';
 import 'shell/app_frame.dart';
@@ -53,7 +54,10 @@ Future<void> startApp(
     ),
   );
   // Long after the start, so that it slows nothing down.
-  Timer(const Duration(seconds: 20), () => attachments.tidy(ledger).ignore());
+  Timer(const Duration(seconds: 20), () {
+    attachments.tidy(ledger).ignore();
+    SlipReferences(ledger, attachments).start();
+  });
 }
 
 class JodJangApp extends ConsumerWidget {
