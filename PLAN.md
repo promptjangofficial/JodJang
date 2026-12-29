@@ -201,7 +201,7 @@ Asked for by the owner on 2026-12-30.
 - [x] E-3 Backup by itself: into a folder the user picks once, every day, week or month, keeping the last five. Settings says when the last one was made, and Home when one failed. Checked on the tablet in all three sizes, with real files
   - Found by review: a backup could start while a file to restore was being picked, one from the same day was removed before the new one was whole, and after setting the clock back the new one was the one removed
 - [x] E-4 A new entry takes the category that the last entry with the same note had, until the user picks one. Checked on the tablet in all three sizes
-- [ ] E-5 The reference of a slip is copied with one tap
+- [x] E-5 The reference of a slip is copied with one tap, and the line itself says so for a moment. Checked on the tablet in all three sizes
 - [ ] E-6 Search finds a reference number, and a filter shows only entries with a slip
 
 ## Phase 7: Online

@@ -4151,6 +4151,23 @@ void main() {
             'new bank': ['0023000600000101030990202X15102TH91040D7C'],
             'link': ['https://example.com'],
           });
+        final copied = <String?>[];
+        var works = true;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method != 'Clipboard.setData') return null;
+            if (!works) throw PlatformException(code: 'no');
+            copied.add((call.arguments as Map)['text'] as String?);
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
         await open(tester, size, attachments: files);
         await files.share(tester, [
           'bank',
@@ -4163,7 +4180,22 @@ void main() {
         ]);
         Future<void> next() => tap(tester, find.byTooltip('Later'));
         expect(find.text('Krungthai'), findsOneWidget);
-        expect(find.text('Ref. C2026122012345678901'), findsOneWidget);
+        final reference = find.text('Ref. C2026122012345678901');
+        await tap(tester, reference);
+        expect(copied, ['C2026122012345678901']);
+        // In its own place, as a message would cover the keypad.
+        expect(reference, findsNothing);
+        expect(find.text('Reference copied'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+        expect(
+          find.bySemanticsLabel(
+            'Krungthai, Ref. C2026122012345678901, Copy the reference',
+          ),
+          findsOneWidget,
+        );
+        works = false;
+        await tap(tester, reference);
+        expect(find.text('It could not be copied.'), findsWidgets);
         await next();
         expect(find.textContaining('may not be a real slip'), findsOneWidget);
         await next();

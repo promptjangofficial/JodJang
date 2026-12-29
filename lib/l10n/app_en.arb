@@ -1766,5 +1766,8 @@
   "backupFailed": "The last backup did not work.",
   "backupFailedBody": "The folder may be gone or full. Tap to try again or to choose another.",
   "backupFolder": "Folder",
-  "backupNow": "Back up now"
+  "backupNow": "Back up now",
+  "copyReference": "Copy the reference",
+  "referenceCopied": "Reference copied",
+  "copyFailed": "It could not be copied."
 }

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
@@ -7,6 +10,8 @@ import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount.dart';
+import '../../ui/press.dart';
+import '../../ui/toast.dart';
 import 'slip_reading.dart';
 import 'slip_twin.dart';
 
@@ -70,36 +75,114 @@ class SlipNote extends ConsumerWidget {
 String senderOf(Strings s, PaidCode code) =>
     code.trueMoney ? s.trueMoney : s.bankName('b${code.bank}', code.bank!);
 
-/// Who sent the money, and the reference to ask them about it.
-class SlipSender extends StatelessWidget {
+/// Who sent the money, and the reference to ask them about it. A tap copies
+/// that.
+class SlipSender extends StatefulWidget {
   const SlipSender({super.key, required this.name, required this.reference});
 
   final String? name;
   final String? reference;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Column(
+  State<SlipSender> createState() => _SlipSenderState();
+}
+
+class _SlipSenderState extends State<SlipSender> {
+  /// Runs while it says that it was copied. A message at the bottom would
+  /// cover the keypad.
+  Timer? _copied;
+
+  @override
+  void didUpdateWidget(SlipSender old) {
+    super.didUpdateWidget(old);
+    if (old.reference != widget.reference) _forget();
+  }
+
+  @override
+  void dispose() {
+    _forget();
+    super.dispose();
+  }
+
+  void _forget() {
+    _copied?.cancel();
+    _copied = null;
+  }
+
+  Future<void> _copy(Strings s, String reference) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: reference));
+    } on Object {
+      return showToast(s.copyFailed);
+    }
+    if (!mounted || reference != widget.reference) return;
+    _forget();
+    setState(
+      () => _copied = Timer(
+        const Duration(seconds: 2),
+        () => setState(() => _copied = null),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final small = context.type.bodySmall!;
+    final SlipSender(:name, :reference) = widget;
+    final copied = _copied != null;
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (name case final name?)
+        if (name != null)
           Text(
             name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: context.type.labelLarge,
           ),
-        if (reference case final reference?)
-          Text(
-            Strings.of(context).slipReference(reference),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.type.bodySmall,
+        if (reference != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  copied ? s.referenceCopied : s.slipReference(reference),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: small,
+                ),
+              ),
+              const SizedBox(width: Space.s),
+              Icon(
+                copied ? Icons.check_rounded : Icons.copy_rounded,
+                size: 16,
+                color: small.color,
+              ),
+            ],
           ),
       ],
-    ),
-  );
+    );
+    if (reference == null) return MergeSemantics(child: column);
+    final press = Press(
+      label: copied
+          ? s.referenceCopied
+          : [?name, s.slipReference(reference), s.copyReference].join(', '),
+      radius: Corner.s,
+      onTap: () => _copy(s, reference).ignore(),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: column,
+        ),
+      ),
+    );
+    return Semantics(liveRegion: copied, child: press);
+  }
 }
 
 /// Something to look out for. It comes a moment after the form, so it has to
