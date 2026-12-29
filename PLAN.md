@@ -105,7 +105,7 @@ Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 t
 - [x] S-3 Setup at the first start: language, wallets, theme and lock. Checked on the tablet in all three sizes and on the phone
 - [x] S-4 First beta, 0.1.0, on GitHub with `tool/release`, and a download table in the README
   - [x] 0.1.1 with the polish, released on 2026-12-23 with the text in [docs/release-0.1.1.md](docs/release-0.1.1.md). Releases are built on the PC: in the Tablet workspace the NDK's linker crashes under box64
-  - [ ] 0.1.2 with the time of entries, more from slips and automatic backup, with the text in [docs/release-0.1.2.md](docs/release-0.1.2.md)
+  - [x] 0.1.2 with the time of entries, more from slips and automatic backup, released on 2026-12-30 with the text in [docs/release-0.1.2.md](docs/release-0.1.2.md)
 - [ ] S-5 Google Play
 - [ ] S-6 App Store, which needs an iOS version first
 
