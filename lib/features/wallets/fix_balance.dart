@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../art/pictures.dart';
-import '../../data/day.dart';
 import '../../data/ledger.dart';
 import '../../data/wallet_type.dart';
 import '../../l10n/gen/strings.dart';
@@ -250,7 +249,7 @@ class _Correction extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          '${s.wallet(entry.wallet)}, ${s.dayName(Day(entry.row.day), ref.watch(todayProvider))}',
+                          '${s.wallet(entry.wallet)}, ${s.dayAndTime(entry, ref.watch(todayProvider))}',
                           style: soft,
                         ),
                       ],

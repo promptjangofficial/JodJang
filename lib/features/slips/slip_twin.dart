@@ -74,7 +74,7 @@ String twinName(BuildContext context, Entry entry, Day today) {
   final s = Strings.of(context);
   return [
     baht(context, entry.amount),
-    s.dayName(Day(entry.row.day), today),
+    s.dayAndTime(entry, today),
     s.wallet(entry.wallet),
   ].join(', ');
 }

@@ -190,7 +190,12 @@ class LatestCard extends ConsumerWidget {
             ),
       child: entries.isEmpty
           ? Empty(title: s.noEntriesTitle, body: s.noEntriesBody)
-          : Column(children: [for (final e in entries) EntryRowTile(e)]),
+          : Column(
+              children: [
+                for (final e in entries)
+                  EntryRowTile(e, today: ref.watch(todayProvider)),
+              ],
+            ),
     );
   }
 }

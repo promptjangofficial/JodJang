@@ -11,9 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jodjang/data/ledger.dart';
 import 'package:jodjang/data/seed.dart';
 import 'package:jodjang/data/wallet_brand.dart';
 import 'package:jodjang/features/categories/category_editor.dart';
+import 'package:jodjang/features/entry/open_entry.dart';
 import 'package:jodjang/features/home/scene.dart';
 import 'package:jodjang/features/wallets/wallet_editor.dart';
 import 'package:jodjang/l10n/gen/strings.dart';
@@ -138,6 +140,10 @@ void main() {
         tester,
         size,
         samples: true,
+        attachments: app.FakeAttachments()
+          ..qr['slip'] = [
+            '0041000600000101030060220C20261220123456789015102TH91043029',
+          ],
         saved: {'theme': theme, 'language': language},
       );
       for (final (brand, baht, limit) in const [
@@ -196,6 +202,29 @@ void main() {
       await back();
       await tester.tap(find.bySemanticsLabel(s.addEntry).last);
       await shoot('entry');
+      if (device == 'phone') await back();
+      // A slip that is an entry already.
+      await app.read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(120),
+            walletId: seedWallet,
+            categoryId: 'seed-food',
+            happenedAt: DateTime.now().subtract(const Duration(days: 4)),
+            attachments: const [(file: 'slip.webp', hash: 'slip')],
+          ),
+        ),
+      );
+      final made = await app.read(
+        tester,
+        ledger.samePicture('slip').getSingle(),
+      );
+      showEntryPanel(context, entry: made);
+      await shoot('entry-slip');
+      await tester.tap(find.byTooltip(s.entryTime).last);
+      await shoot('entry-time');
     });
   }
 }

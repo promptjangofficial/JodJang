@@ -51,27 +51,7 @@ class SlipNote extends ConsumerWidget {
             strong: true,
           ),
         if (code is PaidCode)
-          MergeSemantics(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  code.trueMoney
-                      ? s.trueMoney
-                      : s.bankName('b${code.bank}', code.bank!),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.type.labelLarge,
-                ),
-                Text(
-                  s.slipReference(code.reference),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: small,
-                ),
-              ],
-            ),
-          ),
+          SlipSender(name: senderOf(s, code), reference: code.reference),
         if (warning != null) _Notice(warning, key: const ValueKey('warning')),
         if (text.fee case final fee?)
           Semantics(
@@ -84,6 +64,42 @@ class SlipNote extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The bank or app that sent the money.
+String senderOf(Strings s, PaidCode code) =>
+    code.trueMoney ? s.trueMoney : s.bankName('b${code.bank}', code.bank!);
+
+/// Who sent the money, and the reference to ask them about it.
+class SlipSender extends StatelessWidget {
+  const SlipSender({super.key, required this.name, required this.reference});
+
+  final String? name;
+  final String? reference;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (name case final name?)
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.labelLarge,
+          ),
+        if (reference case final reference?)
+          Text(
+            Strings.of(context).slipReference(reference),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.bodySmall,
+          ),
+      ],
+    ),
+  );
 }
 
 /// Something to look out for. It comes a moment after the form, so it has to

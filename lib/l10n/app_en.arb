@@ -1739,5 +1739,8 @@
   "pictureFamily": "Family and occasions",
   "pictureMoney": "Money and work",
   "arrangeCategories": "Arrange categories",
-  "arrangeCategoriesHint": "Drag a category by its handle to move it. The first ones are the quickest to reach when you add an entry. Switch off the ones you do not need: their entries stay."
+  "arrangeCategoriesHint": "Drag a category by its handle to move it. The first ones are the quickest to reach when you add an entry. Switch off the ones you do not need: their entries stay.",
+  "entryTime": "Time",
+  "withSlip": "With slip",
+  "paoTang": "PaoTang"
 }

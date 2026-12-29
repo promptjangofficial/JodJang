@@ -358,6 +358,7 @@ class EntryRowTile extends StatelessWidget {
     this.picked,
     this.onPick,
     this.day,
+    this.today,
   });
 
   final Entry entry;
@@ -365,6 +366,10 @@ class EntryRowTile extends StatelessWidget {
   /// The name of its day, said instead of the category and wallet where the
   /// list itself does not say it.
   final String? day;
+
+  /// Where the days are mixed: an entry of another day than this one says
+  /// which, instead of its time.
+  final Day? today;
 
   /// The wallet this list is about. A transfer then shows which way the money
   /// went for that wallet.
@@ -384,6 +389,15 @@ class EntryRowTile extends StatelessWidget {
       _ when walletId == null => null,
       final to => to.id == walletId ? '+' : '−',
     };
+    final made = Day(entry.row.day);
+    final when = switch (today) {
+      final today? when today != made => s.dayName(made, today),
+      _ => switch (entry.at) {
+        final at? => s.clock(at),
+        null => null,
+      },
+    };
+    final detail = [?when, s.entryDetail(entry)].join(' · ');
     return Press(
       onTap: picked == null ? () => openEntry(context, entry: entry) : onPick,
       onLongPress: onPick,
@@ -395,15 +409,17 @@ class EntryRowTile extends StatelessWidget {
             ? const _Check()
             : Art(entryPicture(entry), size: 42, tinted: true),
         title: s.entryTitle(entry),
-        detail: day ?? s.entryDetail(entry),
+        detail: day ?? detail,
         badge: entry.attached
             ? Padding(
-                padding: const EdgeInsets.only(right: 2),
+                padding: const EdgeInsets.only(right: 4),
                 child: Icon(
-                  Icons.attach_file_rounded,
+                  entry.slip
+                      ? Icons.receipt_long_rounded
+                      : Icons.attach_file_rounded,
                   size: 15,
                   color: context.colors.textSoft,
-                  semanticLabel: s.withPictures,
+                  semanticLabel: entry.slip ? s.withSlip : s.withPictures,
                 ),
               )
             : null,

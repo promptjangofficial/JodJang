@@ -114,6 +114,18 @@ ThemeData appTheme(AppColors c) {
       headerForegroundColor: c.text,
       dividerColor: c.border,
     ),
+    timePickerTheme: TimePickerThemeData(
+      elevation: 0,
+      backgroundColor: c.bg,
+      dialBackgroundColor: c.surface,
+      hourMinuteColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.coral : c.surface,
+      ),
+      hourMinuteTextColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.onCoral : c.text,
+      ),
+      entryModeIconColor: c.textSoft,
+    ),
     extensions: [c],
   );
 }

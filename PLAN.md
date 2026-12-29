@@ -52,6 +52,7 @@ Rules for working on the code: [CLAUDE.md](CLAUDE.md).
 | 2026-12-23 | The jars stay on Home, where the parrot brings the coins, and leave the Wallets place: there every wallet looked the same. They carry the icon of the bank or app. |
 | 2026-12-23 | The icons of banks and apps are drawn in our own flat shapes with the brand's colour, like every other picture, no image files. They stay the trademarks of their owners, which the licenses page says. The rules of Google Play are looked up before S-5. |
 | 2026-12-23 | New ready-made categories: only the common ones are shown, the others start hidden, so the entry form stays short. Merit and insurance count for no tax by themselves: donations only count through e-Donation, and insurance is of several kinds. |
+| 2026-12-30 | A new entry shows a clock until a time is chosen, as it is simply made now. The time is always written from 00:00 to 23:59, as on slips. |
 
 ## Phase 0: Foundation
 
@@ -91,7 +92,7 @@ Goal: use Onyx every day for real, without needing another app.
 - [x] R-6 All pages, forms, dock, rail and wheel in the new style
 - [x] R-7 Theme and animation settings
 - [x] R-8 App icon and start screen
-- [ ] R-9 Show JodJang on promptjang.com, when the owner wants it there
+- [x] R-9 Show JodJang on promptjang.com: [its page](https://promptjang.com/th/products/jodjang/)
 
 Phone (Redmi Note 14, 8.3 ms a frame at 120 Hz), 10,000 entries: scrolling 2.5 to 3 ms, slowest tenth 3 to 5 ms. Changing pages 5.5 ms, slowest tenth 7 to 8 ms, a few up to 12 ms. Cold start about 1.2 s. With glass, scrolling took 8 to 10 ms. Search results scroll at 3 ms, slowest tenth 4 to 5 ms. The summary scrolls at 2.7 ms and changes months at 4.5 ms, slowest tenth 6 to 8 ms. Net worth, goals, tax and the tax calculator scroll at 2.2 to 3 ms, slowest tenth 2.5 to 4 ms; changing between them 2 to 4.5 ms, slowest tenth 3 to 5.5 ms. Arranging the home page: dragging 3.3 ms with one frame of 16 to 20 ms when a card is dropped, switching a card 5 to 6 ms, slowest tenth 8.4 ms, at most 12 ms. After the polish: the wallets scroll at 2.4 ms, slowest tenth 3 to 4 ms; the categories at 2.6 to 4 ms, slowest tenth 4.5 to 6 ms; changing between the two 3 ms, slowest tenth 4 to 5 ms. Arranging the categories: scrolling and dragging 4 ms, slowest tenth 5 ms, at most 12.5 ms.
 
@@ -189,6 +190,13 @@ What is weak now, seen at phone size with sample data:
   - Found by review, each with a test now: a backup from 0.1.0 made the cash wallet a KBank one, a new credit card became a bank account when it got the icon of a bank, a category of the user kept out a ready-made one of the other kind, and large text pushed the choices out when deleting
 
 Order: U-1, then U-2 to U-6 for wallets, U-7 to U-10 for categories, U-11 last. Speed is measured on the phone again after U-4 and U-11.
+
+## Easier to track
+
+Asked for by the owner on 2026-12-30.
+
+- [x] E-1 The time of an entry, such as 12:42: before the category and wallet in History, and a button beside the day in the form. A slip fills it in, and it stays when only the day is changed. Home says the day instead for entries that are not from today. Checked on the tablet in all three sizes; scrolling speed on the phone is still to be measured
+- [x] E-2 What a slip says stays with its entry: an icon of its own in History, and the bank or app with the reference beside the picture when the entry is opened. Read from the picture, so it is there for older entries too. Checked on the tablet in all three sizes, with a made-up slip
 
 ## Phase 7: Online
 

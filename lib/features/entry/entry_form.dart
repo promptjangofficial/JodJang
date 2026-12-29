@@ -128,15 +128,16 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
   static const TaxTag _noTax = (kind: null, withheld: null);
 
-  /// Only when the user picked a day. Until then a new entry is made now and
-  /// an existing one keeps its time.
+  /// Only when the user picked a day or a time, or a slip said so. Until then
+  /// a new entry is made now and an existing one keeps its time.
   DateTime? _when;
   bool _saving = false;
 
   /// Whether the user did it, so that what is read from the slip leaves it
   /// alone.
   bool _typed = false;
-  bool _picked = false;
+  bool _pickedDay = false;
+  bool _pickedTime = false;
 
   /// The wallet that slips like this one are paid from. Only offered: what the
   /// user picks is in [_wallet].
@@ -238,7 +239,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     if (!_attached.any((a) => a.file == widget.slip?.file)) return;
     final text = reading.text;
     final amount = _typed ? null : text.amount;
-    final at = _picked ? null : text.at;
+    final at = text.at;
     setState(() {
       if (reading.source case final source?) {
         final wallets = ref.read(walletsProvider);
@@ -249,7 +250,12 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       if (amount != null) {
         _amount = AmountInput.of(amount).plusFee(text.fee);
       }
-      if (at != null) _when = at;
+      if (at != null && !(_pickedDay && _pickedTime)) {
+        _when = _join(
+          _pickedDay ? _day : Day.of(at),
+          TimeOfDay.fromDateTime(_pickedTime ? _when! : at),
+        );
+      }
     });
   }
 
@@ -454,14 +460,32 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       lastDate: shown.isAfter(last) ? shown : last,
     );
     if (day == null || !mounted) return;
-    _picked = true;
+    _pickedDay = true;
     if (Day.of(day) == _day) return;
     // Read the clock again: midnight may have passed in the meantime.
-    final at = widget.entry?.row.happenedAt ?? DateTime.now();
-    setState(
-      () => _when = DateTime(day.year, day.month, day.day, at.hour, at.minute),
-    );
+    final at = _when ?? widget.entry?.row.happenedAt ?? DateTime.now();
+    setState(() => _when = _join(Day.of(day), TimeOfDay.fromDateTime(at)));
   }
+
+  Future<void> _pickTime() async {
+    final shown = _at ?? DateTime.now();
+    final time = await pickTime(context, shown);
+    if (time == null || !mounted) return;
+    _pickedTime = true;
+    // A slip may have filled it in meanwhile, or midnight passed.
+    final at = _at;
+    if (at != null && time == TimeOfDay.fromDateTime(at)) return;
+    final day = widget.entry == null && at == null ? Day.of(shown) : _day;
+    setState(() => _when = _join(day, time));
+  }
+
+  static DateTime _join(Day day, TimeOfDay time) {
+    final date = day.date;
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
+  /// The time shown on the form. Null for now, or when it is not known.
+  DateTime? get _at => _when ?? widget.entry?.at;
 
   /// The day shown on the form.
   Day get _day => switch ((_when, widget.entry)) {
@@ -668,46 +692,73 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       child: KindSwitch(kind: _kind, onChanged: _setKind),
     );
     final day = s.dayName(_day, ref.watch(todayProvider));
-    final details = Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            ConstrainedBox(
-              // Some room is left for the note.
-              constraints: BoxConstraints(
-                maxWidth: math.max(0, box.maxWidth - 132),
-              ),
-              child: ChoiceTile(
-                icon: Icons.calendar_today_rounded,
-                label: day,
-                onTap: _pickDay,
-              ),
-            ),
-            const SizedBox(width: Space.s),
-            TaxButton(
-              counts: taxKindFor(_kind, _tax.kind, _categoryRow) != null,
-              onTap: _tagTax,
-            ),
-            const SizedBox(width: Space.s),
-            Expanded(
-              child: TextField(
-                key: _noteField,
-                controller: _note,
-                maxLength: _noteLength,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  hintText: s.note,
-                  isDense: true,
-                  counterText: '',
-                  suffixIcon: AttachButton(onTap: _attaching ? null : _attach),
-                  suffixIconConstraints: const BoxConstraints(),
-                ),
-              ),
-            ),
-          ],
-        ),
+    final note = TextField(
+      key: _noteField,
+      controller: _note,
+      maxLength: _noteLength,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        hintText: s.note,
+        isDense: true,
+        counterText: '',
+        suffixIcon: AttachButton(onTap: _attaching ? null : _attach),
+        suffixIconConstraints: const BoxConstraints(),
       ),
+    );
+    Widget dayTile(String day) => ChoiceTile(
+      // Beside a time it is clear what it is, and room is short.
+      icon: _at == null ? Icons.calendar_today_rounded : null,
+      label: day,
+      onTap: _pickDay,
+    );
+    final whenAndTax = [
+      const SizedBox(width: Space.s),
+      TimeButton(at: _at, onTap: _pickTime),
+      const SizedBox(width: Space.s),
+      TaxButton(
+        counts: taxKindFor(_kind, _tax.kind, _categoryRow) != null,
+        onTap: _tagTax,
+      ),
+    ];
+    // What the day and the note have to share on a line [width] wide.
+    double forDayAndNote(double width) =>
+        width - TimeButton.width(context, _at) - 44 - 3 * Space.s;
+    const leastNote = 72.0;
+    // On one line, or with the note on a line of its own.
+    Widget details(String day, {required bool apart}) => Padding(
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
+      child: apart
+          ? Column(
+              children: [
+                Row(
+                  children: [
+                    Flexible(child: dayTile(day)),
+                    ...whenAndTax,
+                  ],
+                ),
+                const SizedBox(height: Space.s),
+                note,
+              ],
+            )
+          : LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  ConstrainedBox(
+                    // Some room is left for the note.
+                    constraints: BoxConstraints(
+                      maxWidth: math.max(
+                        0,
+                        forDayAndNote(box.maxWidth) - leastNote,
+                      ),
+                    ),
+                    child: dayTile(day),
+                  ),
+                  ...whenAndTax,
+                  const SizedBox(width: Space.s),
+                  Expanded(child: note),
+                ],
+              ),
+            ),
     );
     final attached = switch (widget.entry) {
       final e? => [
@@ -786,9 +837,33 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             ? 0
             : AttachmentStrip.height(
                 MediaQuery.textScalerOf(context),
-                noted: widget.slip != null,
+                // What a picture of a saved entry is comes a moment later.
+                noted: widget.slip != null || widget.entry != null,
               );
-        if (box.maxHeight < (typing ? 340 : 560) + pictures) {
+        final least = (typing ? 340 : 560) + pictures;
+        var shown = day;
+        final room = forDayAndNote(box.maxWidth - 2 * Space.m);
+        final dayWidth =
+            TimeButton.textWidth(context, day) + (_at == null ? 54 : 28);
+        // One that is written already should be readable.
+        final noted = widget.entry?.row.note.isNotEmpty ?? false;
+        var apart = room - dayWidth < (noted ? 220 : 104);
+        // Too large a text for one line needs the second one.
+        final low =
+            box.maxHeight < least ||
+            // Nor does the note get smaller while it is typed.
+            apart &&
+                (typing || room < leastNote + 44) &&
+                box.maxHeight < least + 48 + Space.s;
+        if (apart && !low && box.maxHeight < least + 48 + Space.s) {
+          // A second line would push the keypad off the screen.
+          final today = ref.watch(todayProvider);
+          if (_day != today && _day != today.plusDays(-1)) {
+            shown = s.shortDate(_day);
+          }
+          apart = false;
+        }
+        if (low) {
           return SingleChildScrollView(
             padding: EdgeInsets.only(bottom: end),
             child: Column(
@@ -801,7 +876,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                   parrot: widget.onClose != null && !_twoPane,
                 ),
                 choices,
-                details,
+                details(shown, apart: apart),
                 if (!typing) strip,
                 if (!typing) keypad,
               ],
@@ -818,7 +893,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
               parrot: widget.onClose != null && !_twoPane,
             ),
             Expanded(child: SingleChildScrollView(child: choices)),
-            details,
+            details(shown, apart: apart),
             if (!typing) strip,
             if (!typing) keypad,
             SizedBox(height: typing ? 0 : end),

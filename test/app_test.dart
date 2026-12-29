@@ -883,6 +883,167 @@ void main() {
     expect(await entries(tester, ledger), hasLength(before));
   });
 
+  group('the time of an entry', () {
+    Future<void> choose(WidgetTester tester, String hour, String minute) async {
+      await tap(tester, find.byIcon(Icons.keyboard_outlined));
+      final fields = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, hour);
+      await tester.enterText(fields.last, minute);
+      await tap(tester, find.text('OK'));
+    }
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      testWidgets('is chosen and shown on a $name', (tester) async {
+        final ledger = await open(tester, size);
+        if (size != tablet) await tap(tester, addButton.first);
+        await tap(tester, find.text('9').last);
+        await tap(tester, find.byTooltip('Time'));
+        await choose(tester, '12', '42');
+        expect(tester.takeException(), isNull);
+        expect(find.text('12:42'), findsOneWidget);
+        await tap(tester, saveKey.last);
+        final now = DateTime.now();
+        final made = (await entries(tester, ledger)).single;
+        expect(made.happenedAt, DateTime(now.year, now.month, now.day, 12, 42));
+        await tap(tester, find.text('History').last);
+        expect(find.text('12:42 · Cash'), findsOneWidget);
+      });
+    }
+
+    testWidgets('changes alone, and the day stays', (tester) async {
+      final ledger = await open(tester, phone);
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(20),
+            walletId: 'seed-cash',
+            happenedAt: DateTime(2020, 12, 1, 7, 31),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Days are mixed on the home page, so it says which.
+      await tap(tester, find.text('Tue 1 Dec 2020 · Cash'));
+      await tap(tester, find.text('07:31'));
+      await choose(tester, '23', '5');
+      expect(find.text('23:05'), findsOneWidget);
+      await tap(tester, saveKey.last);
+      final row = (await entries(tester, ledger)).single;
+      expect(row.happenedAt, DateTime(2020, 12, 1, 23, 5));
+      expect(row.day, 20201201);
+    });
+
+    testWidgets('is left out when it belongs to another day', (tester) async {
+      // Made in another time zone.
+      final ledger = await open(tester, phone);
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(20),
+            walletId: 'seed-cash',
+            happenedAt: DateTime(2020, 12, 2, 1, 30),
+            day: const Day(20201201),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('History').last);
+      await tap(tester, find.text('All time'));
+      expect(find.textContaining('01:30'), findsNothing);
+      await tap(tester, find.text('Cash').last);
+      expect(find.text('Tue 1 Dec 2020'), findsWidgets);
+      await tap(tester, find.byTooltip('Time'));
+      await choose(tester, '12', '42');
+      await tap(tester, saveKey.last);
+      expect(find.text('12:42 · Cash'), findsOneWidget);
+      final row = (await entries(tester, ledger)).single;
+      expect(row.happenedAt, DateTime(2020, 12, 1, 12, 42));
+      expect(row.day, 20201201);
+    });
+
+    testWidgets('fits in a form of any height', (tester) async {
+      final ledger = await open(tester, const Size(320, 560));
+      await read(
+        tester,
+        ledger.addEntry(
+          EntryDraft(
+            kind: EntryKind.expense,
+            amount: const Money.baht(20),
+            walletId: 'seed-cash',
+            happenedAt: DateTime(2020, 12, 22, 12, 42),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Tue 22 Dec 2020 · Cash'));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final scale in [1.0, 1.3, 1.6, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        for (final width in [320.0, 360.0, 393.0, 600.0]) {
+          for (var height = 540.0; height <= 900; height += 30) {
+            tester.view.physicalSize = Size(width, height);
+            await tester.pumpAndSettle();
+            final reason = '$width x $height, text x $scale';
+            expect(tester.takeException(), isNull, reason: reason);
+            expect(find.text('12:42'), findsOneWidget, reason: reason);
+            final note = tester.getSize(find.byType(TextField));
+            expect(note.width, greaterThanOrEqualTo(72), reason: reason);
+          }
+        }
+      }
+    });
+
+    testWidgets('leaves a written note room to be read', (tester) async {
+      await open(tester, phone, samples: true);
+      await tap(tester, find.text('ข้าวกะเพราไก่ไข่ดาว').first);
+      final note = find.byType(TextField);
+      expect(tester.getSize(note).width, greaterThan(300));
+      expect(saveKey.last.hitTestable(), findsOneWidget);
+      await tap(tester, find.byTooltip('Close').last);
+      await tap(tester, addButton.first);
+      expect(
+        tester.getCenter(note).dy,
+        closeTo(tester.getCenter(find.byTooltip('Time')).dy, 1),
+      );
+    });
+
+    for (final language in ['en', 'th']) {
+      testWidgets('fits with large text in $language', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final ledger = await open(
+          tester,
+          const Size(320, 700),
+          saved: {'language': language},
+        );
+        await read(
+          tester,
+          ledger.addEntry(
+            EntryDraft(
+              kind: EntryKind.expense,
+              amount: const Money.baht(123456),
+              walletId: 'seed-cash',
+              note: 'note',
+              happenedAt: DateTime(2020, 12, 22, 12, 42),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, find.text('note'));
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.text('12:42'));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   testWidgets('search finds entries by note, category, wallet and amount', (
     tester,
   ) async {
@@ -3929,6 +4090,9 @@ void main() {
       expect(tester.getRect(next).right, lessThanOrEqualTo(320));
     });
 
+    const krungthai =
+        '0041000600000101030060220C20261220123456789015102TH91043029';
+
     String slipText(String amount, {String fee = '0.00', String? at}) =>
         'โอนเงินสำเร็จ\n${at ?? '1 ธ.ค. 2563 07:31'}\n'
         'จำนวนเงิน   $amount บาท\nค่าธรรมเนียม   $fee บาท';
@@ -3959,6 +4123,92 @@ void main() {
       }
       // Looked at once only.
       expect(files.looks, hasLength(3));
+    });
+
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testWidgets('say who sent them once they are entries, on a $name', (
+        tester,
+      ) async {
+        final files = FakeAttachments()
+          ..qr['a'] = [krungthai]
+          ..words['a'] = {ReadingWay.lines: slipText('10.00')};
+        final ledger = await open(tester, size, attachments: files);
+        await files.share(tester, ['a', 'PaoTang_1']);
+        await tap(tester, saveKey.last);
+        await type(tester, '7');
+        await tap(tester, saveKey.last);
+        expect(find.byType(SlipQueue), findsNothing);
+        await tap(tester, find.text('History').last);
+        await tap(tester, find.text('All time'));
+        expect(find.byIcon(Icons.receipt_long_rounded), findsWidgets);
+        expect(
+          find.byIcon(Icons.attach_file_rounded),
+          findsNWidgets(size == tablet ? 1 : 0),
+        );
+
+        // PaoTang has no QR, but a name that tells.
+        await tap(tester, find.textContaining(' · Cash').first);
+        expect(find.text('PaoTang'), findsOneWidget);
+        if (size == phone) await tap(tester, find.byTooltip('Close').last);
+        final old = find.text('07:31 · Cash');
+        await tap(tester, old);
+        expect(find.text('Krungthai'), findsOneWidget);
+        expect(find.textContaining('Ref. '), findsOneWidget);
+        expect(find.bySemanticsLabel('Time 07:31'), findsOneWidget);
+
+        // Not once its picture is taken off.
+        await tap(tester, find.bySemanticsLabel('Picture 1 of 1'));
+        await tap(tester, find.byTooltip('Remove picture'));
+        expect(find.text('Krungthai'), findsNothing);
+        expect(await entries(tester, ledger), hasLength(2));
+      });
+    }
+
+    testWidgets('fill in the day when only the time was chosen', (
+      tester,
+    ) async {
+      final files = FakeAttachments()
+        ..slow['a'] = Completer<void>()
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a']);
+      await tap(tester, find.byTooltip('Time'));
+      await tap(tester, find.byIcon(Icons.keyboard_outlined));
+      final fields = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, '12');
+      await tester.enterText(fields.last, '42');
+      // It is read while the time is still being chosen.
+      files.slow['a']!.complete();
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('OK'));
+      await tap(tester, saveKey.last);
+      final made = (await entries(tester, ledger)).single;
+      expect(made.happenedAt, DateTime(2020, 12, 1, 12, 42));
+    });
+
+    testWidgets('keep their time when the day is changed', (tester) async {
+      final files = FakeAttachments()
+        ..words['a'] = {ReadingWay.lines: slipText('10.00')};
+      final ledger = await open(tester, phone, attachments: files);
+      await files.share(tester, ['a']);
+      await tap(tester, find.text('Tue 1 Dec 2020'));
+      await tap(
+        tester,
+        find
+            .descendant(
+              of: find.byType(DatePickerDialog),
+              matching: find.text('9'),
+            )
+            .hitTestable(),
+      );
+      await tap(tester, find.text('OK'));
+      await tap(tester, saveKey.last);
+      final made = (await entries(tester, ledger)).single;
+      expect(made.happenedAt, DateTime(2020, 12, 9, 7, 31));
+      expect(made.day, 20201209);
     });
 
     testWidgets('stay where they are when the window changes', (tester) async {
@@ -4040,8 +4290,6 @@ void main() {
       expect(made.single.happenedAt.year, lessThan(2050));
     });
 
-    const krungthai =
-        '0041000600000101030060220C20261220123456789015102TH91043029';
     const hint = 'Check the wallet. Next time it is picked for you.';
     Finder chosenWallet(String name) => find.byWidgetPredicate(
       (w) => w is ChoiceTile && w.label == name && w.selected,
@@ -4297,7 +4545,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Slip 2/2'), findsOneWidget);
       expect(
-        find.text('Already written down: ฿10, Tue 1 Dec 2020, Cash'),
+        find.text('Already written down: ฿10, Tue 1 Dec 2020 07:31, Cash'),
         findsOneWidget,
       );
       await tap(tester, saveKey.last);

@@ -52,6 +52,7 @@ class Entry {
     this.toWallet,
     this.category,
     this.attached = false,
+    this.slip = false,
   });
 
   final EntryRow row;
@@ -62,7 +63,15 @@ class Entry {
   /// Whether there are pictures with it.
   final bool attached;
 
+  /// Whether one of them is a payment slip.
+  final bool slip;
+
   Money get amount => Money(row.amount);
+
+  /// When it was, in local time. Null when that is another day than the one it
+  /// was made on, as in another time zone: the two would not fit together.
+  DateTime? get at =>
+      Day.of(row.happenedAt).number == row.day ? row.happenedAt : null;
 }
 
 /// Everything the user fills in for something that counts for tax but is no
@@ -1552,6 +1561,18 @@ class Ledger {
         (a) => a.entryId.equalsExp(db.entries.id) & a.deletedAt.isNull(),
       ),
     );
+    final slip = existsQuery(
+      db.select(db.attachments)..where(
+        (a) =>
+            a.entryId.equalsExp(db.entries.id) &
+            a.deletedAt.isNull() &
+            // Not every slip has a reference.
+            (a.reference.isNotNull() |
+                a.file.isInQuery(
+                  db.selectOnly(db.slips)..addColumns([db.slips.file]),
+                )),
+      ),
+    );
     final query =
         db.select(db.entries).join([
             innerJoin(from, from.id.equalsExp(db.entries.walletId)),
@@ -1569,7 +1590,7 @@ class Ledger {
             OrderingTerm.desc(db.entries.id),
           ])
           ..limit(limit)
-          ..addColumns([attached]);
+          ..addColumns([attached, slip]);
     return query.map(
       (r) => Entry(
         row: r.readTable(db.entries),
@@ -1577,6 +1598,7 @@ class Ledger {
         toWallet: r.readTableOrNull(to),
         category: r.readTableOrNull(db.categories),
         attached: r.read(attached) ?? false,
+        slip: r.read(slip) ?? false,
       ),
     );
   }
@@ -2508,6 +2530,17 @@ class Ledger {
   });
 
   Future<void> deleteSlip(String id) => _setSlipDeleted(id, _now());
+
+  /// What the picture [file] was called when it came as a slip. Null when it
+  /// did not, or that is not known any more.
+  Future<String?> slipName(String file) async {
+    final rows =
+        await (db.select(db.slips)
+              ..where((s) => s.file.equals(file))
+              ..limit(1))
+            .get();
+    return rows.firstOrNull?.name;
+  }
 
   /// Takes a slip out of those that wait, because [entryId] is made from it.
   /// Fails when it does not wait any more, or it would count twice.

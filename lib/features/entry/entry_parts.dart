@@ -9,7 +9,85 @@ import '../../ui/chip.dart';
 import '../../ui/effects.dart';
 import '../../ui/names.dart';
 import '../../ui/picture_grid.dart';
+import '../../ui/press.dart';
 import '../wallets/wallet_editor.dart';
+
+/// The time of an entry, or only a clock while that is simply now.
+class TimeButton extends StatelessWidget {
+  const TimeButton({super.key, required this.at, required this.onTap});
+
+  /// Null for now.
+  final DateTime? at;
+  final VoidCallback onTap;
+
+  static const double _edge = 14;
+  static const double _size = 44;
+
+  static TextStyle _style(BuildContext context) => context.type.labelLarge!;
+
+  /// How much room it takes.
+  static double width(BuildContext context, DateTime? at) => at == null
+      ? _size
+      : 2 * _edge + textWidth(context, Strings.of(context).clock(at));
+
+  /// How wide [text] is on a chip.
+  static double textWidth(BuildContext context, String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _style(context)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final c = context.colors;
+    final time = switch (at) {
+      final at? => s.clock(at),
+      null => null,
+    };
+    return Tooltip(
+      message: s.entryTime,
+      excludeFromSemantics: true,
+      child: Press(
+        label: time == null ? s.entryTime : '${s.entryTime} $time',
+        style: PressStyle.wave,
+        color: c.surface,
+        radius: 22,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: _size, minHeight: _size),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: time == null
+                ? Icon(Icons.schedule_rounded, size: 20, color: c.text)
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: _edge),
+                    child: Text(time, maxLines: 1, style: _style(context)),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for a time of day, always from 0 to 24 as on slips.
+Future<TimeOfDay?> pickTime(BuildContext context, DateTime shown) =>
+    showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(shown),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
 
 /// The wallets to show as chosen: what the user picked as far as it is there,
 /// else [otherwise], else the first ones. Never the same one twice.

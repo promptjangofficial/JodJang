@@ -86,6 +86,43 @@ final slipReadingProvider = StreamProvider.autoDispose
       );
     });
 
+/// What a picture of a saved entry says about the payment. Only what can be
+/// told at once: the amount and the time are in the entry already.
+@immutable
+class SavedSlip {
+  const SavedSlip({this.code, this.source, this.reference});
+
+  final PaidCode? code;
+
+  /// Without a [code], as far as the name of the picture tells it.
+  final SlipSource? source;
+
+  /// Without a [code], the number of a bill.
+  final String? reference;
+}
+
+/// Null for any other picture. Read from the picture each time, so it is there
+/// for entries of older versions and out of a backup as well.
+final savedSlipProvider = FutureProvider.autoDispose
+    .family<SavedSlip?, ({String file, String? reference})>((ref, row) async {
+      final ledger = ref.watch(ledgerProvider);
+      final code = SlipCode.best(
+        await ref.watch(attachmentFilesProvider).codes(row.file),
+      );
+      if (!ref.mounted) return null;
+      // Or it would go and come back with the keyboard.
+      ref.keepAlive();
+      if (code is PaidCode) return SavedSlip(code: code);
+      final source = SlipSource.of(name: await ledger.slipName(row.file));
+      final number = switch (row.reference) {
+        final text? => SlipReference(text).number,
+        null => null,
+      };
+      return source == null && number == null
+          ? null
+          : SavedSlip(source: source, reference: number);
+    });
+
 /// What is known by now about [slip]. Null when its picture is not one of
 /// [attached] any more, as the entry may be about something else.
 SlipReading? readingOf(

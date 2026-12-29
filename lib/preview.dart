@@ -273,7 +273,13 @@ Future<void> fillWithSamples(Ledger ledger, {DateTime? now}) async {
       categoryId: category == null ? null : 'seed-$category',
       note: note,
       personId: person,
-      happenedAt: DateTime(today.year, today.month, today.day - daysAgo, hour),
+      happenedAt: DateTime(
+        today.year,
+        today.month,
+        today.day - daysAgo,
+        hour,
+        satang ~/ 100 % 60,
+      ),
     ),
   );
 

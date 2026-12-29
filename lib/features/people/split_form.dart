@@ -171,10 +171,10 @@ class _SplitFormState extends ConsumerState<SplitForm> {
       lastDate: DateTime(today.year + 1, 12, 31),
     );
     if (day == null || !mounted || Day.of(day) == _day) return;
-    final now = DateTime.now();
+    // The time stays, such as that of a slip.
+    final at = _when ?? DateTime.now();
     setState(
-      () =>
-          _when = DateTime(day.year, day.month, day.day, now.hour, now.minute),
+      () => _when = DateTime(day.year, day.month, day.day, at.hour, at.minute),
     );
   }
 

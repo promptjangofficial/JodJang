@@ -18,6 +18,9 @@ extension type const SlipReference(String text) implements String {
   /// number that was read may be wrong.
   bool get exact => !text.startsWith(bill);
 
+  /// The way it is on the slip.
+  String get number => exact ? text : text.substring(bill.length);
+
   /// `20` in True App and `T0` in TrueMoney, which is often misread. Then the
   /// time down to the second as yymmddhhmmss and six more digits.
   static final _bill = RegExp(

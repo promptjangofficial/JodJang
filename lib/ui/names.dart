@@ -236,6 +236,15 @@ extension Names on Strings {
     return dateName(day, today);
   }
 
+  /// The day of an entry and its time, as far as that is known.
+  String dayAndTime(Entry e, Day today) => [
+    dayName(Day(e.row.day), today),
+    if (e.at case final at?) clock(at),
+  ].join(' ');
+
+  /// The time of day, as on slips: `12:42`.
+  String clock(DateTime at) => DateFormat('HH:mm', 'en').format(at);
+
   /// Only `26 Dec`, where there is little room and the year is clear.
   String shortDate(Day day) => DateFormat('d MMM', localeName).format(day.date);
 

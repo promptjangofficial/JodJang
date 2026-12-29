@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/ledger.dart';
+import '../../data/slip_source.dart';
 import '../../l10n/gen/strings.dart';
 import '../../state/providers.dart';
 import '../../theme/tokens.dart';
@@ -14,6 +15,8 @@ import '../../ui/chip.dart';
 import '../../ui/panel.dart';
 import '../../ui/press.dart';
 import '../../ui/toast.dart';
+import '../slips/slip_note.dart';
+import '../slips/slip_reading.dart';
 import 'attachment_files.dart';
 
 /// The pictures of a saved entry.
@@ -79,8 +82,34 @@ class EntryAttachments extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = Strings.of(context);
     final rows = ref.watch(attachmentsProvider(entryId)).value ?? const [];
+    ({String of, Widget text})? note;
+    // One after another, up to the first slip.
+    for (final r in rows) {
+      final read = ref.watch(
+        savedSlipProvider((file: r.file, reference: r.reference)),
+      );
+      if (read.isLoading) break;
+      if (read.value case final slip?) {
+        final code = slip.code;
+        note = (
+          of: r.file,
+          text: SlipSender(
+            name: code != null
+                ? senderOf(s, code)
+                : switch (slip.source) {
+                    SlipSource.trueMoney => s.trueMoney,
+                    SlipSource.paoTang => s.paoTang,
+                    _ => null,
+                  },
+            reference: code?.reference ?? slip.reference,
+          ),
+        );
+        break;
+      }
+    }
     return AttachmentStrip(
       files: [for (final r in rows) r.file],
+      note: note,
       edge: edge,
       onRemove: (file) {
         for (final r in rows) {
